@@ -1,28 +1,45 @@
-# Render Blueprint: Dashboard → New → Blueprint → escolha este repositório.
-# Versão de TESTE (planos grátis, fábricas de demonstração). Para produção: planos pagos, disco em /data,
-# tire SEED_DEMO e preencha EMPRESA_* e ADMIN_* (veja o README).
+# Render Blueprint de PRODUÇÃO: Dashboard → New → Blueprint → este repositório.
+# Na criação a Render pede os campos marcados com "sync: false" (sua empresa e o seu usuário Administrador/RT).
+# Custo aproximado: app US$ 7 + banco US$ 6 + disco 1 GB US$ 0,25 por mês.
+# Atualizações: cada mudança aprovada no GitHub (merge na main) entra no ar sozinha, só depois da conferência automática passar.
 services:
   - type: web
     name: nutripec-bpf
     runtime: docker
-    plan: free
+    plan: 0.5c-512mb
     region: virginia
     dockerfilePath: ./Dockerfile
     healthCheckPath: /login
-    autoDeploy: true
+    autoDeployTrigger: checksPass
+    disk:
+      name: arquivos
+      mountPath: /data
+      sizeGB: 1
     envVars:
       - key: DATABASE_URL
         fromDatabase:
           name: nutripec-db
           property: connectionString
-      - key: SEED_DEMO
-        value: "1"
       - key: AUTH_SECRET
         generateValue: true
       - key: CRON_SECRET
         generateValue: true
+      - key: EMPRESA_CNPJ
+        sync: false
+      - key: EMPRESA_RAZAO_SOCIAL
+        sync: false
+      - key: EMPRESA_CIDADE_UF
+        sync: false
+      - key: ADMIN_NOME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_SENHA
+        sync: false
+      - key: ADMIN_REGISTRO
+        sync: false
 databases:
   - name: nutripec-db
-    plan: free
+    plan: 0.1c-256mb
     region: virginia
     postgresMajorVersion: "16"

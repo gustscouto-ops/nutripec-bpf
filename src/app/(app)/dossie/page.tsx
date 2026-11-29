@@ -6,6 +6,7 @@ import { ROTULO_FREQUENCIA } from "@/lib/rq/catalogo";
 import { intervalo, MAX_DIAS_DOSSIE, resumoDossie } from "@/lib/servicos/dossie";
 import { Alerta, Cabecalho, Indicador, Selo } from "@/components/ui";
 import { BotaoGerarDossie } from "./gerar";
+import { exigirFuncionalidade } from "@/lib/servicos/funcionalidades";
 
 export const metadata = { title: "Preparar Auditoria MAPA" };
 
@@ -24,6 +25,7 @@ function presets(hoje: Date) {
 
 export default async function Dossie({ searchParams }: { searchParams: Promise<{ inicio?: string; fim?: string }> }) {
   const ctx = await exigirCtx();
+  await exigirFuncionalidade(ctx, "dossie");
   if (!pode(ctx.perfil, "dossie:gerar")) return <Alerta>Seu perfil não gera o dossiê de fiscalização. Peça ao RT ou ao responsável da empresa.</Alerta>;
   const hoje = new Date();
   const opcoes = presets(hoje);

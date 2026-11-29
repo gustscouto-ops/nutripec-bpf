@@ -9,6 +9,7 @@ import { ResultadoRecallView } from "@/components/resultado-recall";
 import { Alerta, Cabecalho, Vazio } from "@/components/ui";
 import { dataHora } from "@/lib/formato";
 import { FormRecall } from "./form";
+import { exigirFuncionalidade } from "@/lib/servicos/funcionalidades";
 
 export const metadata = { title: "Novo simulado de recall" };
 
@@ -16,6 +17,7 @@ type Busca = { inicio?: string; q?: string; mp?: string; op?: string };
 
 export default async function NovoRecall({ searchParams }: { searchParams: Promise<Busca> }) {
   const ctx = await exigirCtx();
+  await exigirFuncionalidade(ctx, "recall");
   if (!pode(ctx.perfil, "recall:registrar")) return <Alerta>Somente o RT ou o consultor registram simulados e recolhimentos.</Alerta>;
   const sp = await searchParams;
   const inicio = Number(sp.inicio);

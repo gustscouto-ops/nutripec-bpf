@@ -1,10 +1,10 @@
 // Service worker do NutriPEC BPF: cache do app shell e página offline.
 // Os rascunhos dos formulários ficam no aparelho (localStorage) e são assinados quando a rede volta.
-const VERSAO = "nutripec-v1";
+const VERSAO = "nutripec-v2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll([OFFLINE, "/icone.svg", "/manifest.webmanifest"])));
+  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll([OFFLINE, "/icone.svg", "/icone-192.png", "/manifest.webmanifest"])));
   self.skipWaiting();
 });
 

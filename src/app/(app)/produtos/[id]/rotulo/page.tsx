@@ -6,11 +6,13 @@ import { dadosRotulo } from "@/lib/servicos/rotulagem";
 import { gerarZpl, pendenciasRotulo, TAMANHOS, type Tamanho } from "@/lib/rotulo";
 import { PreviaRotulo } from "@/components/previa-rotulo";
 import { Alerta, Cabecalho } from "@/components/ui";
+import { exigirFuncionalidade } from "@/lib/servicos/funcionalidades";
 
 export const metadata = { title: "Rótulo" };
 
 export default async function Rotulo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tamanho?: string; ordem?: string }> }) {
   const ctx = await exigirCtx();
+  await exigirFuncionalidade(ctx, "rotulo");
   const { id } = await params;
   const sp = await searchParams;
   const tamanho: Tamanho = sp.tamanho && sp.tamanho in TAMANHOS ? (sp.tamanho as Tamanho) : "100x150";

@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import { prisma } from "../db";
 import { chaveDia } from "../agenda";
 import { tarefas } from "./rq";
+import { funcionalidadeAtiva } from "./funcionalidades";
 
 /**
  * Alertas de pendências para o RT (e quem marcar "receber alertas"): RQs atrasados, NCs vencidas,
@@ -81,6 +82,7 @@ export async function enviarAlertas(opcoes: { tenantId?: string; agora?: Date; u
   const relatorio: { empresa: string; destino: string; canal: string; status: string; erro?: string }[] = [];
 
   for (const t of tenants) {
+    if (!(await funcionalidadeAtiva(t.id, "alertas"))) continue; // desligado pelo Administrador da fábrica
     const p = await pendencias(t.id, agora);
     if (!temPendencia(p)) continue;
     const empresa = t.nomeFantasia ?? t.razaoSocial;

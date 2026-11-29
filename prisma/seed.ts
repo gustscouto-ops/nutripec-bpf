@@ -83,7 +83,9 @@ async function main() {
     });
     ids[u.perfil] = user.id;
     for (const tenantId of u.tenants) {
-      await prisma.membership.create({ data: { userId: user.id, tenantId, perfil: u.perfil, cargo: u.cargo, receberAlertas: !!u.alertas } });
+      await prisma.membership.create({
+        data: { userId: user.id, tenantId, perfil: u.perfil, cargo: u.cargo, receberAlertas: !!u.alertas, administrador: u.perfil === "RT" || (u.perfil === "CONSULTOR" && tenantId === fabrica2.id) },
+      });
     }
   }
 

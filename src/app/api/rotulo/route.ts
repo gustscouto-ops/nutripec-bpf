@@ -4,10 +4,12 @@ import { prisma } from "@/lib/db";
 import { ErroNegocio } from "@/lib/erros";
 import { gerarZpl, TAMANHOS, type Tamanho } from "@/lib/rotulo";
 import { dadosRotulo } from "@/lib/servicos/rotulagem";
+import { exigirFuncionalidade } from "@/lib/servicos/funcionalidades";
 
 /** Arquivo ZPL da etiqueta (modelo do produto ou lote produzido). Só sai para fórmula aprovada pelo RT. */
 export async function GET(req: Request) {
   const ctx = await exigirCtx("operacao:registrar");
+  await exigirFuncionalidade(ctx, "rotulo");
   const u = new URL(req.url).searchParams;
   const tamanho = (u.get("tamanho") ?? "100x150") as Tamanho;
   if (!(tamanho in TAMANHOS)) return new Response("Tamanho inválido", { status: 400 });
