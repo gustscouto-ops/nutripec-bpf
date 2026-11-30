@@ -51,7 +51,7 @@ beforeAll(async () => {
   const forn = await prisma.fornecedor.create({
     data: { tenantId: tenant.id, razaoSocial: "Forn", cnpj: "1", statusQualificacao: "APROVADO", materiasPrimas: { create: [{ materiaPrimaId: mp.id, homologado: true }, { materiaPrimaId: milho.id, homologado: true }] } },
   });
-  // lote com RQ 1.2 (recebimento completo) e lote lançado sem inspeção (gera pendência)
+  // lote com RQ 02 (recebimento completo) e lote lançado sem inspeção (gera pendência)
   ids.fos = (await registrarRecebimento(ctx, { fornecedorId: forn.id, materiaPrimaId: mp.id, numeroNf: "882", loteFornecedor: "LT-882", quantidadeKg: 100, respostas: checklistOk, fotos: [] })).lote.id;
   ids.mil = (
     await prisma.loteMateriaPrima.create({
@@ -177,7 +177,7 @@ describe("dossiê de fiscalização", () => {
     const rq21 = r.pops.find((p) => p.numero === 2)!.rqs.find((x) => x.codigoRq === "RQ 2.1")!;
     expect(rq21.esperados).toBeGreaterThanOrEqual(19); // dias vencidos no intervalo
     expect(rq21.cobertos).toBe(0);
-    expect(r.pops.find((p) => p.numero === 1)!.rqs.find((x) => x.codigoRq === "RQ 1.2")!.esperados).toBeNull();
+    expect(r.pops.find((p) => p.numero === 1)!.rqs.find((x) => x.codigoRq === "RQ 02")!.esperados).toBeNull();
     expect(r.recalls).toBe(3);
     expect(r.cobertura).toBeLessThan(10);
   });
@@ -185,7 +185,7 @@ describe("dossiê de fiscalização", () => {
   it("gera o ZIP com índice, PDFs por POP, planilhas e manifesto SHA-256 conferível", async () => {
     const hoje = chaveDia(new Date());
     const { buffer, registros } = await gerarPacoteDossie(ctx, chaveDia(new Date(Date.now() - 30 * 86_400_000)), hoje);
-    expect(registros).toBe(2); // RQ 1.2 + RQ 9.1
+    expect(registros).toBe(2); // RQ 02 + RQ 9.1
     const zip = await JSZip.loadAsync(buffer);
     const nomes = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
     const raiz = nomes[0].split("/")[0];
@@ -194,7 +194,7 @@ describe("dossiê de fiscalização", () => {
     expect(rel).toContain("Nao-conformidades.pdf");
     expect(rel).toContain("RQs-vigentes-em-branco.pdf");
     expect(rel).toContain("Trilha-de-auditoria.csv");
-    expect(rel.some((n) => n.startsWith("POP-01 ") && n.includes("RQ-1.2 n0001"))).toBe(true);
+    expect(rel.some((n) => n.startsWith("POP-01 ") && n.includes("RQ-02 n0001"))).toBe(true);
     expect(rel.some((n) => n.startsWith("POP-09 ") && n.includes("RQ-9.1"))).toBe(true);
     expect(rel.filter((n) => n.startsWith("Recall/"))).toHaveLength(3);
     const manifesto = await zip.file(`${raiz}/MANIFESTO-SHA256.txt`)!.async("string");

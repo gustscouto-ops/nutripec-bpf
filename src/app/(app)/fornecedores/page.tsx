@@ -4,7 +4,7 @@ import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ehAdminRt, pode } from "@/lib/permissions";
 import { Alerta, Cabecalho, Vazio } from "@/components/ui";
-import { assinaturasVigentes, assinantesDaEmpresa, codigoFicha, REGISTRO3 } from "@/lib/servicos/fornecedor";
+import { assinaturasVigentes, assinantesDaEmpresa, codigoFicha, FICHA_RQ01 } from "@/lib/servicos/fornecedor";
 import { FichaFornecedor, type FichaInicial } from "./ficha";
 import { ExcluirFicha } from "./excluir";
 
@@ -73,7 +73,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
     };
   }
   const salvoF = salvo ? [...fornecedores, ...excluidos].find((f) => f.id === salvo) : null;
-  const dataPop = REGISTRO3.dataPop.split("-").reverse().join("/");
+  const dataPop = FICHA_RQ01.dataPop.split("-").reverse().join("/");
   const mostrarForm = inicial ? podeAssinar : podeEditar;
 
   const tabela = (lista: typeof fornecedores, arquivo: boolean) => (
@@ -148,7 +148,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <Cabecalho
-        titulo="Cadastro de Fornecedores (REGISTRO 3)"
+        titulo="Cadastro de Fornecedores (RQ 01)"
         subtitulo="Ficha cadastral oficial conforme modelo POP (Código, Endereço, Cidade/CEP, Contatos, Produtos e Nº Registro no MAPA), assinatura eletrônica dupla e arquivo permanente."
         acoes={
           <div className="flex flex-wrap gap-2">
@@ -162,7 +162,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
         <Alerta tipo="sucesso">
           Ficha {codigoFicha(salvoF.codigo)} ({salvoF.razaoSocial}) salva.{" "}
           {pdf && (
-            <a href={`/api/fornecedores/fichas?id=${salvoF.id}`} target="_blank" className="font-semibold underline">Abrir o PDF do REGISTRO 3</a>
+            <a href={`/api/fornecedores/fichas?id=${salvoF.id}`} target="_blank" className="font-semibold underline">Abrir o PDF do RQ 01</a>
           )}
         </Alerta>
       )}
@@ -178,7 +178,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
           rts={pessoas.rts}
           usuarioId={ctx.userId}
           podeEditar={podeEditar}
-          registro={`${REGISTRO3.codigo} • Rev. ${String(REGISTRO3.revisao).padStart(2, "0")} • Data POP: ${dataPop}`}
+          registro={`${FICHA_RQ01.codigo} • Rev. ${String(FICHA_RQ01.revisao).padStart(2, "0")} • Data POP: ${dataPop}`}
         />
       )}
 

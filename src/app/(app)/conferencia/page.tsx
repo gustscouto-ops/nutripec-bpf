@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { exigirCtx } from "@/lib/auth";
 import { ehAdminRt } from "@/lib/permissions";
-import { pendentesDeConferencia, ROTULO_TIPO_CONTROLE } from "@/lib/servicos/controles";
+import { pendentesDeConferencia, rotuloPendente } from "@/lib/servicos/controles";
 import { Alerta, Cabecalho, Selo, Vazio } from "@/components/ui";
 import { dataHora } from "@/lib/formato";
 
@@ -38,7 +38,7 @@ export default async function Conferencia() {
                     <div className="text-xs text-slate-500">{p.detalhe}</div>
                   </td>
                   <td>
-                    <Selo cor={p.naoConforme ? "vermelho" : "cinza"}>{ROTULO_TIPO_CONTROLE[p.tipo]}{p.naoConforme ? " · não conforme" : ""}</Selo>
+                    <Selo cor={p.naoConforme ? "vermelho" : "cinza"}>{rotuloPendente(p.tipo)}{p.naoConforme ? " · não conforme" : ""}</Selo>
                   </td>
                   <td>{p.por}</td>
                   <td className="whitespace-nowrap">{dataHora(p.quando)}</td>

@@ -10,7 +10,7 @@ import { excluirFicha, salvarFicha, type LinhaProduto, type PedidoAssinatura } f
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-/** Salva a ficha REGISTRO 3 e grava as assinaturas cuja senha foi digitada. */
+/** Salva a ficha RQ 01 e grava as assinaturas cuja senha foi digitada. */
 export async function acaoSalvarFicha(id: string | null, _: unknown, form: FormData) {
   const gerarPdf = form.get("intencao") === "pdf";
   const resultado = await executar(async () => {

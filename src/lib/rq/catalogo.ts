@@ -66,7 +66,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
       "Critérios de homologação de fornecedores, inspeção no recebimento, especificações de ingredientes e controle de materiais de embalagem primária e secundária.",
     rqs: [
       {
-        codigoRq: "RQ 1.1",
+        codigoRq: "RQ 03",
         titulo: "Qualificação e Auditoria de Fornecedor",
         frequencia: "PERIODICA",
         orientacoes:
@@ -85,7 +85,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         ],
       },
       {
-        codigoRq: "RQ 1.2",
+        codigoRq: "RQ 02",
         titulo: "Recebimento e Inspeção de Carga",
         frequencia: "QUANDO_OCORRE",
         orientacoes:
@@ -93,7 +93,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         campos: CAMPOS_RQ_1_2,
       },
       {
-        codigoRq: "RQ 1.3",
+        codigoRq: "RQ 04",
         titulo: "Armazenamento de Matérias-Primas, Embalagens e Produto Acabado",
         frequencia: "SEMANAL",
         orientacoes:

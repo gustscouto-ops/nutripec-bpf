@@ -1,4 +1,5 @@
 import type { Pop, RqModelo } from "@prisma/client";
+import { codigoAtual } from "../rq/codigos";
 import { prisma } from "../db";
 import { lerArquivo } from "../storage";
 import { ROTULO_PERFIL } from "../permissions";
@@ -55,7 +56,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     revisaoDoRegistro(tenantId, rq.codigoRq, rq.versaoModelo),
     prisma.user.findUnique({ where: { id: rq.userIdAssinatura }, select: { registroProfissional: true } }),
   ]);
-  const recebimento = rq.codigoRq === CODIGO_RQ_RECEBIMENTO;
+  const recebimento = codigoAtual(rq.codigoRq) === CODIGO_RQ_RECEBIMENTO;
   const c = rq.cabecalho as unknown as CabecalhoRecebimento & { periodo?: string };
   const respostas = rq.respostas as unknown as Respostas;
   const camposRq = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[];

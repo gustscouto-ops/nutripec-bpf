@@ -1,4 +1,5 @@
 import { SoAdminRt } from "@/components/so-admin-rt";
+import { codigoAtual } from "@/lib/rq/codigos";
 import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -26,7 +27,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
     include: { modelo: { include: { pop: true } }, fotos: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
   });
   if (!rq) notFound();
-  if (rq.codigoRq === CODIGO_RQ_RECEBIMENTO) redirect(`/recebimento/${rq.id}${novo ? "?novo=1" : ""}`);
+  if (codigoAtual(rq.codigoRq) === CODIGO_RQ_RECEBIMENTO) redirect(`/recebimento/${rq.id}${novo ? "?novo=1" : ""}`);
   const campos = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[];
   const respostas = rq.respostas as unknown as Respostas;
   const periodo = (rq.cabecalho as { periodo?: string }).periodo;

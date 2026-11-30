@@ -5,14 +5,16 @@ import { registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
 import { hashAssinatura } from "../hash";
 import { ehAdminRt, pode } from "../permissions";
+import { CODIGO_RQ_FORNECEDORES } from "../rq/codigos";
 import type { Ctx } from "../auth";
 
 /**
- * POP 01 — Cadastro de Fornecedores no modelo da ficha REGISTRO 3:
+ * POP 01 — Cadastro de Fornecedores no modelo da ficha RQ 01:
  * código, nome da empresa, CNPJ/CPF, endereço, nº, cidade, CEP, e-mail, telefones, produtos fornecidos com o
  * nº de registro no MAPA (até 11 linhas), situação cadastral e observações internas.
  *
- * Assinatura eletrônica dupla: "Monitorado por" (supervisor / qualidade) e "Verificado por" (sempre o RT).
+ * Assinatura eletrônica dupla: "Monitorado por" (supervisor / qualidade) e "Verificado por" (sempre o RT), nesta ordem:
+ * o RT confere e assina só depois que o Monitor assinou e salvou a ficha.
  * Cada um assina com a própria senha. Alterar os dados da ficha abre uma nova revisão, e a ficha precisa ser
  * assinada de novo. Sem as duas assinaturas, o PDF sai com a marca d'água "AGUARDANDO ASSINATURA".
  *
@@ -20,7 +22,7 @@ import type { Ctx } from "../auth";
  * Depois da assinatura do RT, só o RT/Administrador exclui.
  */
 
-export const REGISTRO3 = { codigo: "REGISTRO 3", titulo: "Cadastro de Fornecedores", revisao: 2, dataPop: "2026-11-18" };
+export const FICHA_RQ01 = { codigo: CODIGO_RQ_FORNECEDORES, titulo: "Cadastro de Fornecedores", revisao: 2, dataPop: "2026-11-18" };
 export const MAX_LINHAS_PRODUTO = 11;
 export type PapelFicha = "MONITORADO" | "VERIFICADO";
 export const ROTULO_PAPEL_FICHA: Record<PapelFicha, string> = { MONITORADO: "Monitorado por", VERIFICADO: "Verificado por (RT)" };
@@ -219,6 +221,11 @@ export async function salvarFicha(ctx: Ctx, id: string | null, input: FichaInput
       await registrarAuditoria(tx, ctx, { tabela: "fornecedor", registroId: f.id, acao: "CREATE", depois: { ...f, produtos: validado!.produtos } });
     }
     const completo = await tx.fornecedor.findUniqueOrThrow({ where: { id: f.id }, include: { materiasPrimas: { orderBy: { ordem: "asc" } } } });
+    // o RT (verificador) só confere e assina depois que o Monitor assinou e salvou esta revisão da ficha
+    if (assinantes.some((a) => a.papel === "VERIFICADO")) {
+      const monitor = await tx.fornecedorAssinatura.findUnique({ where: { fornecedorId_papel_revisao: { fornecedorId: f.id, papel: "MONITORADO", revisao: completo.revisao } } });
+      if (!monitor) throw new ErroNegocio("O Verificado por (RT) só assina depois que o Monitor assinar e salvar a ficha.");
+    }
     for (const a of assinantes) await gravarAssinatura(tx, ctx, completo, a, agora);
     return completo;
   });

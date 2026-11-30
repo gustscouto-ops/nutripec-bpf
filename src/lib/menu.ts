@@ -1,4 +1,4 @@
-import { CODIGO_RQ_RECEBIMENTO } from "./rq/codigos";
+import { CODIGO_RQ_FORNECEDORES, CODIGO_RQ_RECEBIMENTO } from "./rq/codigos";
 
 /** Itens do menu lateral. Um grupo (POP) abre ao clicar e mostra as telas e os RQs dele. */
 export type LinkMenu = { href: string; rotulo: string; icone: string; contador?: number };
@@ -24,7 +24,7 @@ export const NOME_CURTO_POP: Record<number, string> = {
  */
 const TELAS_POR_POP: Record<number, LinkMenu[]> = {
   1: [
-    { href: "/fornecedores", rotulo: "Cadastro de Fornecedores", icone: "fornecedor" },
+    { href: "/fornecedores", rotulo: `Cadastro de Fornecedores (${CODIGO_RQ_FORNECEDORES})`, icone: "fornecedor" },
     { href: "/recebimento", rotulo: `Entrada de MP (${CODIGO_RQ_RECEBIMENTO})`, icone: "caminhao" },
     { href: "/venda-direta", rotulo: "Venda Direta MP", icone: "saida" },
   ],

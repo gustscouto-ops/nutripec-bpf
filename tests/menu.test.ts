@@ -5,7 +5,7 @@ import { CATALOGO_POPS } from "@/lib/rq/catalogo";
 const modelos = CATALOGO_POPS.flatMap((p) => p.rqs.map((r) => ({ id: r.codigoRq.replace(" ", "-"), codigoRq: r.codigoRq, titulo: r.titulo, popNumero: p.numeroPop })));
 
 describe("menu Auto controles", () => {
-  const grupos = gruposAutoControles(modelos, { podeRegistrar: true, atrasadasPorRq: new Map([["RQ 2.1", 2], ["RQ 1.2", 1]]) });
+  const grupos = gruposAutoControles(modelos, { podeRegistrar: true, atrasadasPorRq: new Map([["RQ 2.1", 2], ["RQ 02", 1]]) });
   const hrefs = (n: number) => grupos[n - 1].filhos.map((f) => f.href);
 
   it("tem os POPs 01 a 09 em ordem", () => {
@@ -21,10 +21,10 @@ describe("menu Auto controles", () => {
     expect(hrefs(9).slice(0, 4)).toEqual(["/producao", "/expedicao", "/rastreabilidade", "/recall"]);
   });
 
-  it("lista os RQs do POP (o 1.2 fica na tela de Recebimento) e o histórico", () => {
+  it("lista os RQs do POP (o RQ 02 fica na tela de Recebimento) e o histórico", () => {
     const pop1 = grupos[0].filhos.map((f) => f.rotulo);
-    expect(pop1.some((r) => r.startsWith("RQ 1.1"))).toBe(true);
-    expect(pop1.some((r) => r.startsWith("RQ 1.2"))).toBe(false);
+    expect(pop1.some((r) => r.startsWith("RQ 03"))).toBe(true);
+    expect(pop1.some((r) => r.startsWith("RQ 02"))).toBe(false);
     expect(hrefs(2)).toContain("/rqs/novo?modelo=RQ-2.1");
     expect(hrefs(2).at(-1)).toBe("/rqs?pop=2");
   });

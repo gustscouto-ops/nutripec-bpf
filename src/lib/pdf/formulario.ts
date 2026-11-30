@@ -3,6 +3,7 @@ import type { Frequencia } from "@prisma/client";
 import { ROTULO_PERFIL } from "../permissions";
 import { padraoDoCampo, type CampoRq, type Respostas } from "../rq/campos";
 import { ROTULO_FREQUENCIA } from "../rq/catalogo";
+import { CODIGO_RQ_RECEBIMENTO, codigoAtual } from "../rq/codigos";
 import type { Identidade } from "../servicos/identidade";
 import { fmtData, fmtDataHora, paraBuffer } from "./base";
 
@@ -360,7 +361,7 @@ function blocoEmBranco(doc: Doc, m: ModeloImpressao, i: number) {
   doc.font("Times-Roman").fontSize(9).text("Data: ____/____/______      Monitor: __________________________________", M + W * 0.42, y, { width: W * 0.58, align: "right", lineBreak: false });
   doc.y = y + 14;
   doc.x = M;
-  if (m.codigoRq === "RQ 1.2") {
+  if (codigoAtual(m.codigoRq) === CODIGO_RQ_RECEBIMENTO) {
     const pares: Celula[][] = [];
     for (let k = 0; k < CAMPOS_CARGA.length; k += 2) pares.push([{ texto: CAMPOS_CARGA[k], negrito: true }, "", { texto: CAMPOS_CARGA[k + 1], negrito: true }, ""]);
     grade(doc, [{ titulo: "", peso: 1.1 }, { titulo: "", peso: 1.6 }, { titulo: "", peso: 1.1 }, { titulo: "", peso: 1.6 }], pares, { semCabecalho: true, alturaMin: 17 });

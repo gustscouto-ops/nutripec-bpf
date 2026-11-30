@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codigosEquivalentes } from "@/lib/rq/codigos";
 import { notFound, redirect } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -23,7 +24,7 @@ export default async function PersonalizarModelo({ params, searchParams }: { par
   if (!modelo) notFound();
   if (modelo.id !== pedido.id) redirect(`/pops/modelos/${modelo.id}`);
   const [registros, revisoes] = await Promise.all([
-    prisma.rqExecucao.count({ where: { tenantId: ctx.tenantId, codigoRq: modelo.codigoRq } }),
+    prisma.rqExecucao.count({ where: { tenantId: ctx.tenantId, codigoRq: { in: codigosEquivalentes(modelo.codigoRq) } } }),
     historicoRevisoes(ctx.tenantId, modelo.codigoRq),
   ]);
   const rev = (n: number) => String(n).padStart(2, "0");

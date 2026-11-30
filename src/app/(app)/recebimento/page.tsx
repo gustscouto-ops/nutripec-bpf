@@ -33,7 +33,7 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-7xl">
       <Cabecalho
         titulo="Recebimento de matérias-primas"
-        subtitulo="POP 01 · RQ 1.2 — Recebimento e Inspeção de Carga. Cada carga entra no estoque pelo Nº do Lote informado."
+        subtitulo="POP 01 · RQ 02 — Recebimento e Inspeção de Carga. Cada carga entra no estoque pelo Nº do Lote informado."
         acoes={pode(ctx, "operacao:registrar") && <BotaoLink href="/recebimento/novo">+ Registrar carga</BotaoLink>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">

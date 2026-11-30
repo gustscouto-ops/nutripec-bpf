@@ -42,7 +42,7 @@ describe("agenda e registro de RQs", () => {
     const limpezas = t.atrasadas.filter((x) => x.modelo.codigoRq === "RQ 2.1");
     expect(limpezas).toHaveLength(7); // cobra no máximo 7 dias para trás
     expect(t.pendentes.some((x) => x.modelo.codigoRq === "RQ 2.1" && x.periodo.chave === "2026-10-07")).toBe(true);
-    expect(t.quandoOcorre.some((m) => m.codigoRq === "RQ 1.2")).toBe(true);
+    expect(t.quandoOcorre.some((m) => m.codigoRq === "RQ 02")).toBe(true);
   });
 
   it("registra o RQ do dia, assina e tira da lista de pendentes", async () => {
@@ -68,10 +68,10 @@ describe("agenda e registro de RQs", () => {
     expect((execucao.cabecalho as { periodo: string }).periodo).toBe("06/10/2026");
   });
 
-  it("recusa período futuro, checklist incompleto e o RQ 1.2 fora do recebimento", async () => {
+  it("recusa período futuro, checklist incompleto e o RQ 02 fora do recebimento", async () => {
     await expect(registrarExecucaoRq(ctx, { modeloId: await id("RQ 2.1"), referencia: "2026-10-08", respostas: limpeza, fotos: [] }, { agora: AGORA })).rejects.toThrow(/futuro/);
     await expect(registrarExecucaoRq(ctx, { modeloId: await id("RQ 3.1"), respostas: {}, fotos: [] }, { agora: AGORA })).rejects.toThrow(/incompleto/);
-    await expect(registrarExecucaoRq(ctx, { modeloId: await id("RQ 1.2"), respostas: {}, fotos: [] }, { agora: AGORA })).rejects.toThrow(/Recebimento/);
+    await expect(registrarExecucaoRq(ctx, { modeloId: await id("RQ 02"), respostas: {}, fotos: [] }, { agora: AGORA })).rejects.toThrow(/Recebimento/);
   });
 
   it("registro assinado não pode ser alterado no banco", async () => {
@@ -167,7 +167,7 @@ describe("customização de formulários e ITs", () => {
   });
 
   it("valida regras do customizador", async () => {
-    const rq12 = await modeloEfetivo(ctx.tenantId, "RQ 1.2");
+    const rq12 = await modeloEfetivo(ctx.tenantId, "RQ 02");
     await expect(salvarModelo(ctx, rq12!.id, { titulo: "x", frequencia: "DIARIA", ativo: true, campos: rq12!.campos as never })).rejects.toThrow(/quando ocorre/);
     await expect(salvarModelo(ctx, rq12!.id, { titulo: "x", frequencia: "QUANDO_OCORRE", ativo: true, campos: [] })).rejects.toThrow(/pelo menos um item/);
     const pop2 = await prisma.pop.findUniqueOrThrow({ where: { numeroPop: 2 } });

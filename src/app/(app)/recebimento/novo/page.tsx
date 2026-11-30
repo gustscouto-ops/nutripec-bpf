@@ -18,7 +18,7 @@ export default async function NovoRecebimento() {
     modeloEfetivo(ctx.tenantId, CODIGO_RQ_RECEBIMENTO),
     prisma.tenant.findUniqueOrThrow({ where: { id: ctx.tenantId } }),
   ]);
-  if (!modelo?.ativo) return <Alerta>O RQ 1.2 está desativado para esta empresa.</Alerta>;
+  if (!modelo?.ativo) return <Alerta>O RQ 02 está desativado para esta empresa.</Alerta>;
   const opcoes = pares.map((p) => ({
     fornecedorId: p.fornecedorId,
     fornecedor: p.fornecedor.razaoSocial,

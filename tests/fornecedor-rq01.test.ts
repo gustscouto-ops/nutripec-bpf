@@ -1,4 +1,4 @@
-/** POP 01 — Cadastro de Fornecedores no modelo da ficha REGISTRO 3. */
+/** POP 01 — Cadastro de Fornecedores no modelo da ficha RQ 01. */
 import { beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -7,6 +7,7 @@ import type { Ctx } from "@/lib/auth";
 import { assinaturasVigentes, excluirFicha, salvarFicha, type FichaInput } from "@/lib/servicos/fornecedor";
 import { paresHomologados } from "@/lib/servicos/recebimento";
 import { pdfFichasFornecedor } from "@/lib/pdf/fornecedor";
+import { pendentesDeConferencia } from "@/lib/servicos/controles";
 
 const uid = randomUUID().slice(0, 8);
 const SENHA = "senha-teste";
@@ -46,7 +47,7 @@ beforeAll(async () => {
   soja = (await prisma.materiaPrima.create({ data: { tenantId, nomeComercial: "Soja", prefixoLote: "SOJ", categoria: "MACROINGREDIENTE" } })).id;
 });
 
-describe("Ficha REGISTRO 3", () => {
+describe("Ficha RQ 01", () => {
   it("gera o código em sequência e guarda o registro no MAPA por produto", async () => {
     const a = await salvarFicha(consultor, null, ficha());
     const b = await salvarFicha(consultor, null, ficha({ razaoSocial: "Sem CNPJ", cnpj: "", produtos: [{ materiaPrimaId: soja, registroMapa: null }] }));
@@ -74,10 +75,19 @@ describe("Ficha REGISTRO 3", () => {
       salvarFicha(consultor, null, ficha({ cnpj: "x3" }), [{ papel: "VERIFICADO", userId: monitor.userId, senha: SENHA }]),
     ).rejects.toThrow(/Responsável Técnico/);
 
+    // o RT não assina junto com o cadastro: só depois que o Monitor assinar e salvar
+    await expect(
+      salvarFicha(consultor, null, ficha({ cnpj: "x3" }), [
+        { papel: "MONITORADO", userId: monitor.userId, senha: SENHA },
+        { papel: "VERIFICADO", userId: rt.userId, senha: SENHA },
+      ]),
+    ).rejects.toThrow(/depois que o Monitor/);
     const f = await salvarFicha(consultor, null, ficha({ cnpj: "x3" }), [{ papel: "MONITORADO", userId: monitor.userId, senha: SENHA }]);
+    expect((await pendentesDeConferencia(tenantId)).some((p) => p.tipo === "FORNECEDOR" && p.id === f.id)).toBe(true);
     // o Monitor (sem editar cadastros) só assina a ficha já salva; o RT assina como verificador
     await expect(salvarFicha(monitor, f.id, ficha({ cnpj: "x3" }))).rejects.toThrow(/só assina/);
     await salvarFicha(monitor, f.id, null, [{ papel: "VERIFICADO", userId: rt.userId, senha: SENHA }]);
+    expect((await pendentesDeConferencia(tenantId)).some((p) => p.id === f.id)).toBe(false);
     let atual = await prisma.fornecedor.findUniqueOrThrow({ where: { id: f.id }, include: { assinaturas: true } });
     let v = assinaturasVigentes(atual, atual.assinaturas);
     expect(v.monitorado?.nome).toBe("Monitor");
@@ -98,8 +108,9 @@ describe("Ficha REGISTRO 3", () => {
 
   it("exclusão manual: arquiva, sai da entrada de MP e, depois da assinatura do RT, só o RT exclui", async () => {
     const f = await salvarFicha(consultor, null, ficha({ cnpj: "x4", produtos: [{ materiaPrimaId: soja, registroMapa: "R" }] }), [
-      { papel: "VERIFICADO", userId: rt.userId, senha: SENHA },
+      { papel: "MONITORADO", userId: monitor.userId, senha: SENHA },
     ]);
+    await salvarFicha(rt, f.id, null, [{ papel: "VERIFICADO", userId: rt.userId, senha: SENHA }]);
     await expect(excluirFicha(consultor, f.id, "não compramos mais")).rejects.toThrow(/somente o RT/);
     await expect(excluirFicha(rt, f.id, "curto")).rejects.toThrow(/motivo/);
     await excluirFicha(rt, f.id, "fornecedor encerrou as atividades");

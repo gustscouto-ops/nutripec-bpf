@@ -3,13 +3,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Frequencia } from "@prisma/client";
 import { Alerta } from "@/components/ui";
+import { prefixoRqDoPop } from "@/lib/rq/codigos";
 import { acaoCriarIt, acaoCriarModelo } from "./actions";
 
 /** Criação de um RQ ou IT extra dentro de um POP (perfil RT/Consultor). */
 export function NovoItem({ popId, numeroPop }: { popId: string; numeroPop: number }) {
   const router = useRouter();
   const [tipo, setTipo] = useState<"" | "rq" | "it">("");
-  const [codigo, setCodigo] = useState(`RQ ${numeroPop}.`);
+  const [codigo, setCodigo] = useState(prefixoRqDoPop(numeroPop));
   const [titulo, setTitulo] = useState("");
   const [frequencia, setFrequencia] = useState<Frequencia>("MENSAL");
   const [erro, setErro] = useState<string | null>(null);

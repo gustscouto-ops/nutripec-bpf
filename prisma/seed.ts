@@ -117,7 +117,7 @@ async function main() {
     mp[m.prefixoLote] = criado.id;
   }
 
-  // Cadastro de Fornecedores no modelo da ficha REGISTRO 3 (com o nº de registro no MAPA de cada produto)
+  // Cadastro de Fornecedores no modelo da ficha RQ 01 (com o nº de registro no MAPA de cada produto)
   const fornecedores = [
     { razaoSocial: "Cerealista Vale Verde Ltda", cnpj: "11.111.111/0001-11", endereco: "Rodovia Anhanguera, km 372", numero: "s/n", cidadeUf: "Orlândia - SP", cep: "14620-000", email: "vendas@valeverde.demo", telefone: "(16) 3820-1100", situacao: "APROVADO", mps: [["MIL", "SP-00011-9"]], assina: ["MONITORADO", "VERIFICADO"] },
     { razaoSocial: "Agro Soja Comércio S.A.", cnpj: "22.222.222/0001-22", endereco: "Av. Colombo", numero: "5790", cidadeUf: "Maringá - PR", cep: "87020-900", email: "comercial@agrosoja.demo", telefone: "(44) 3011-2200", situacao: "APROVADO", mps: [["FSO", "PR-00022-8"]], assina: ["MONITORADO", "VERIFICADO"] },
@@ -131,9 +131,11 @@ async function main() {
       ctx("RT"),
       null,
       { ...f, produtos: f.mps.map(([p, reg]) => ({ materiaPrimaId: mp[p], registroMapa: reg })) },
-      f.assina.map((papel) => ({ papel, userId: ids[papel === "MONITORADO" ? "MONITOR" : "RT"], senha: "nutripec123" })),
+      (f.assina as readonly string[]).includes("MONITORADO") ? [{ papel: "MONITORADO", userId: ids.MONITOR, senha: "nutripec123" }] : [],
       new Date("2026-01-15T13:00:00Z"),
     );
+    // o RT confere e assina depois que o Monitor assinou e salvou
+    if ((f.assina as readonly string[]).includes("VERIFICADO")) await salvarFicha(ctx("RT"), criado.id, null, [{ papel: "VERIFICADO", userId: ids.RT, senha: "nutripec123" }], new Date("2026-01-16T12:00:00Z"));
     for (const [p] of f.mps) forn[p] ??= criado.id;
   }
 

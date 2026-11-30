@@ -67,10 +67,10 @@ export function ResultadoRecallView({ r }: { r: ResultadoRecall }) {
                   <div className="text-xs">
                     {l.rq ? (
                       <Link href={`/recebimento/${l.rq.id}`} className="link">
-                        RQ 1.2 nº {String(l.rq.numero).padStart(4, "0")}
+                        RQ 02 nº {String(l.rq.numero).padStart(4, "0")}
                       </Link>
                     ) : (
-                      <span className="font-semibold text-red-600">sem RQ 1.2</span>
+                      <span className="font-semibold text-red-600">sem RQ 02</span>
                     )}
                   </div>
                 </td>

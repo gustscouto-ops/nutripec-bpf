@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codigoAtual } from "@/lib/rq/codigos";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { pode } from "@/lib/permissions";
@@ -25,7 +26,13 @@ export default async function Pops() {
     itsEfetivas(ctx.tenantId),
     prisma.rqExecucao.groupBy({ by: ["codigoRq"], where: { tenantId: ctx.tenantId, excluidoEm: null }, _count: true, _max: { dataHoraExecucao: true } }),
   ]);
-  const porCodigo = new Map(execucoes.map((e) => [e.codigoRq, e]));
+  const porCodigo = new Map<string, { _count: number; _max: { dataHoraExecucao: Date | null } }>();
+  for (const e of execucoes) {
+    const c = codigoAtual(e.codigoRq);
+    const a = porCodigo.get(c);
+    const max = [a?._max.dataHoraExecucao, e._max.dataHoraExecucao].filter(Boolean).sort((x, y) => y!.getTime() - x!.getTime())[0] ?? null;
+    porCodigo.set(c, { _count: (a?._count ?? 0) + e._count, _max: { dataHoraExecucao: max } });
+  }
   const agora = Date.now();
   return (
     <div className="mx-auto max-w-6xl">

@@ -1,6 +1,6 @@
 import { prisma } from "../db";
 import { identidadeParaPdf } from "../servicos/identidade";
-import { assinaturasVigentes, codigoFicha, MAX_LINHAS_PRODUTO, REGISTRO3 } from "../servicos/fornecedor";
+import { assinaturasVigentes, codigoFicha, MAX_LINHAS_PRODUTO, FICHA_RQ01 } from "../servicos/fornecedor";
 import { ROTULO_PERFIL } from "../permissions";
 import { fmtDataHora } from "./base";
 import { CINZA, emoldurar, espaco, grade, LARGURA_UTIL as W, MARGEM_LATERAL as M, novoFormulario, paraBuffer, PRETO, subtitulo, t, VERDE, type Doc, type InfoCabecalho } from "./formulario";
@@ -48,7 +48,7 @@ function marcaDagua(doc: Doc, paginas: number[]) {
   }
 }
 
-/** Fichas REGISTRO 3 (uma por página). ids: null = todas; [] = ficha em branco. Sem as duas assinaturas da revisão atual, sai com a marca d'água. */
+/** Fichas RQ 01 (uma por página). ids: null = todas; [] = ficha em branco. Sem as duas assinaturas da revisão atual, sai com a marca d'água. */
 export async function pdfFichasFornecedor(tenantId: string, ids: string[] | null): Promise<Buffer | null> {
   const fornecedores = await prisma.fornecedor.findMany({
     where: { tenantId, excluidoEm: null, ...(ids ? { id: { in: ids } } : {}) },
@@ -57,12 +57,12 @@ export async function pdfFichasFornecedor(tenantId: string, ids: string[] | null
   });
   if (ids?.length && !fornecedores.length) return null;
   const ident = await identidadeParaPdf(tenantId);
-  const doc = novoFormulario(`${REGISTRO3.codigo} - ${REGISTRO3.titulo}`);
+  const doc = novoFormulario(`${FICHA_RQ01.codigo} - ${FICHA_RQ01.titulo}`);
   const info = (rodape: string): InfoCabecalho => ({
-    codigo: `${REGISTRO3.codigo} / POP 01`,
-    revisao: REGISTRO3.revisao,
-    dataRevisao: new Date(`${REGISTRO3.dataPop}T12:00:00-03:00`),
-    titulo: `${REGISTRO3.titulo.toUpperCase()} (FICHA CADASTRAL)`,
+    codigo: `${FICHA_RQ01.codigo} / POP 01`,
+    revisao: FICHA_RQ01.revisao,
+    dataRevisao: new Date(`${FICHA_RQ01.dataPop}T12:00:00-03:00`),
+    titulo: `${FICHA_RQ01.titulo.toUpperCase()} (FICHA CADASTRAL)`,
     rodape,
   });
   const trechos: { inicio: number; info: InfoCabecalho }[] = [];

@@ -1,3 +1,4 @@
+import { codigosEquivalentes, popDoCodigo } from "@/lib/rq/codigos";
 import { describe, expect, it } from "vitest";
 import { avaliarRespostas, type CampoRq } from "@/lib/rq/campos";
 import { aplicarRegraLote, gerarCodigoUnico } from "@/lib/lote";
@@ -39,7 +40,7 @@ describe("checklist RQ", () => {
     expect(r.erros.umidade).toBeDefined();
   });
 
-  it("exige todos os itens do RQ 1.2", () => {
+  it("exige todos os itens do RQ 02", () => {
     const r = avaliarRespostas(CAMPOS_RQ_1_2, {});
     expect(Object.keys(r.erros)).toHaveLength(CAMPOS_RQ_1_2.length);
   });
@@ -98,9 +99,12 @@ describe("catálogo dos 9 POPs", () => {
     expect(CATALOGO_POPS.map((p) => p.numeroPop)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     CATALOGO_POPS.forEach((p, i) => {
       expect(p.titulo).toContain(temas[i]);
-      for (const rq of p.rqs) expect(rq.codigoRq.startsWith(`RQ ${p.numeroPop}.`)).toBe(true);
+      for (const rq of p.rqs) expect(popDoCodigo(rq.codigoRq)).toBe(p.numeroPop);
     });
     for (const it of CATALOGO_ITS) expect(it.codigo.startsWith(`IT 0${it.popNumero}.`)).toBe(true);
     expect(CATALOGO_POPS[8].rqs[0].codigoRq).toBe("RQ 9.1"); // simulado de recall
+    expect(CATALOGO_POPS[0].rqs.map((r) => r.codigoRq).sort()).toEqual(["RQ 02", "RQ 03", "RQ 04"]); // POP 01 em sequência própria
+    expect(codigosEquivalentes("RQ 02")).toEqual(["RQ 02", "RQ 1.2"]); // registros antigos continuam no histórico do RQ
+    expect(popDoCodigo("RQ 1.3")).toBe(1);
   });
 });

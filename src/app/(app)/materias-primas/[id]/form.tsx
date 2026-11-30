@@ -30,8 +30,8 @@ export function FormMateriaPrima({ id, inicial, somenteLeitura }: { id: string |
         </Campo>
         <Campo rotulo="Peso da embalagem (kg)"><input name="pesoEmbalagemKg" inputMode="decimal" defaultValue={v("pesoEmbalagemKg")} className="campo" /></Campo>
         <div />
-        <Campo rotulo="Umidade máxima no recebimento (%)" ajuda="Vazio = padrão do RQ 1.2 (14%)"><input name="umidadeMaxPct" inputMode="decimal" defaultValue={v("umidadeMaxPct")} className="campo" /></Campo>
-        <Campo rotulo="Temperatura máxima da carga (°C)" ajuda="Vazio = padrão do RQ 1.2 (40 °C)"><input name="temperaturaMaxC" inputMode="decimal" defaultValue={v("temperaturaMaxC")} className="campo" /></Campo>
+        <Campo rotulo="Umidade máxima no recebimento (%)" ajuda="Vazio = padrão do RQ 02 (14%)"><input name="umidadeMaxPct" inputMode="decimal" defaultValue={v("umidadeMaxPct")} className="campo" /></Campo>
+        <Campo rotulo="Temperatura máxima da carga (°C)" ajuda="Vazio = padrão do RQ 02 (40 °C)"><input name="temperaturaMaxC" inputMode="decimal" defaultValue={v("temperaturaMaxC")} className="campo" /></Campo>
         <label className="flex items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={inicial ? Boolean(inicial.ativo) : true} className="h-5 w-5" /> Ativa</label>
       </fieldset>
       {estado && !estado.ok && <Alerta>{estado.erro}</Alerta>}

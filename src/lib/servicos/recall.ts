@@ -104,7 +104,7 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
   const lotesMp: LoteMpRecall[] = lotes.map((l) => {
     const consumidoKg = l.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0) + l.vendasDiretas.reduce((s, v) => s + num(v.quantidadeKg), 0);
     const saldoKg = num(l.quantidadeKg) - consumidoKg;
-    if (!l.rqExecucao) pendencias.push(`Lote ${l.codigoLoteInterno} sem registro de recebimento (RQ 1.2) vinculado.`);
+    if (!l.rqExecucao) pendencias.push(`Lote ${l.codigoLoteInterno} sem registro de recebimento (RQ 02) vinculado.`);
     if (saldoKg < -0.001) pendencias.push(`Lote ${l.codigoLoteInterno} com consumo maior que o recebido (${saldoKg.toFixed(1)} kg).`);
     return {
       id: l.id,

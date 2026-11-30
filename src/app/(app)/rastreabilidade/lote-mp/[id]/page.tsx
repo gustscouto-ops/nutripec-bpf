@@ -44,7 +44,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             ["Recebido em", dataHora(lote.dataRecebimento)],
             ["Validade", data(lote.dataValidade)],
             [
-              "Inspeção (RQ 1.2)",
+              "Inspeção (RQ 02)",
               lote.rqExecucao ? (
                 <Link href={`/recebimento/${lote.rqExecucao.id}`} className="link">
                   nº {String(lote.rqExecucao.numero).padStart(4, "0")} · {lote.rqExecucao.status === "CONFORME" ? "conforme" : "não conforme"} · {lote.rqExecucao.nomeAssinatura}

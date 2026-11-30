@@ -8,7 +8,7 @@ export const CATALOGO_ITS: ItCatalogo[] = [
     codigo: "IT 01.01",
     popNumero: 1,
     titulo: "Inspeção de carga no recebimento",
-    objetivo: "Padronizar a inspeção do caminhão e da matéria-prima antes da descarga (RQ 1.2).",
+    objetivo: "Padronizar a inspeção do caminhão e da matéria-prima antes da descarga (RQ 02).",
     passos: [
       { texto: "Confira a nota fiscal com o pedido: produto, quantidade e fornecedor homologado." },
       { texto: "Antes de abrir a lona, verifique a carroceria: limpa, seca e sem cheiro estranho." },
@@ -17,7 +17,7 @@ export const CATALOGO_ITS: ItCatalogo[] = [
       { texto: "Observe mofo, empedramento e odor de fermentação na amostra." },
       { texto: "Confira se o laudo de análise do lote acompanha a carga." },
       { texto: "Fotografe a carga, a lona e qualquer problema encontrado." },
-      { texto: "Registre o RQ 1.2 no tablet e assine com sua senha. O sistema gera o lote interno: escreva-o na identificação do silo ou da pilha." },
+      { texto: "Registre o RQ 02 no tablet e assine com sua senha. Informe o Nº do Lote da matéria-prima: ele identifica o silo ou a pilha." },
     ],
   },
   {

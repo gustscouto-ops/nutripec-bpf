@@ -6,11 +6,12 @@ import { hashAssinatura } from "../hash";
 import { ehAdminRt, pode } from "../permissions";
 import type { Ctx } from "../auth";
 import { verificarRq } from "./verificacao";
+import { CODIGO_RQ_FORNECEDORES } from "../rq/codigos";
 
 /**
  * Conferência (assinatura do verificador, o RT) e exclusão dos controles lançados.
  *
- * - Os RQs (inclusive a Entrada de MP, RQ 1.2) usam a verificação própria (rq_verificacoes).
+ * - Os RQs (inclusive a Entrada de MP, RQ 02) usam a verificação própria (rq_verificacoes).
  * - Ordem do Dia, Produção, Venda Direta e Expedição usam controle_verificacoes.
  * - Excluir não apaga nada: o registro fica guardado com a marca de excluído e o motivo vai para
  *   controle_exclusoes (imutável). Sai das listas, dos saldos de estoque e da rastreabilidade.
@@ -30,6 +31,9 @@ export const ROTULO_TIPO_CONTROLE: Record<TipoControle, string> = {
   VENDA_DIRETA: "Venda Direta de MP",
   EXPEDICAO: "Expedição",
 };
+
+/** Rótulo do tipo na tela de conferência (inclui a ficha de fornecedor, RQ 01). */
+export const rotuloPendente = (tipo: TipoControle | "FORNECEDOR") => (tipo === "FORNECEDOR" ? "Cadastro de Fornecedor" : ROTULO_TIPO_CONTROLE[tipo]);
 
 type Situacao = {
   descricao: string;
@@ -129,7 +133,7 @@ export async function excluirControle(ctx: Ctx, tipo: TipoControle, id: string, 
   if (texto.length < 10) throw new ErroNegocio("Escreva o motivo da exclusão (mínimo 10 caracteres).");
   return prisma.$transaction(async (tx) => {
     const s = await situacaoControle(tx, ctx.tenantId, tipo, id);
-    // RQ 1.2 é a Entrada de MP: exclui o lote junto
+    // RQ 02 é a Entrada de MP: exclui o lote junto
     if (tipo === "RQ") {
       const lote = await tx.loteMateriaPrima.findFirst({ where: { rqExecucaoId: id, tenantId: ctx.tenantId } });
       if (lote) return excluirNaTransacao(tx, ctx, "ENTRADA_MP", lote.id, texto, agora, s);
@@ -270,7 +274,7 @@ export async function saldosMp(db: Tx, tenantId: string, loteIds?: string[]) {
 
 /** Controles aguardando a assinatura do verificador (RT), do mais antigo para o mais novo. */
 export async function pendentesDeConferencia(tenantId: string) {
-  const [rqs, ordensDia, producoes, vendas, expedicoes, conferidos] = await Promise.all([
+  const [rqs, ordensDia, producoes, vendas, expedicoes, conferidos, fornecedores] = await Promise.all([
     prisma.rqExecucao.findMany({
       where: { tenantId, excluidoEm: null, verificacao: null },
       select: { id: true, codigoRq: true, numero: true, status: true, nomeAssinatura: true, dataHoraExecucao: true, modelo: { select: { titulo: true } }, loteMp: { select: { id: true, codigoLoteInterno: true } } },
@@ -290,9 +294,14 @@ export async function pendentesDeConferencia(tenantId: string) {
     }),
     prisma.expedicaoEnvio.findMany({ where: { tenantId, excluidoEm: null }, select: { id: true, numeroNf: true, clienteNome: true, userNome: true, dataHora: true }, orderBy: { dataHora: "asc" } }),
     prisma.controleVerificacao.findMany({ where: { tenantId }, select: { tipo: true, registroId: true } }),
+    // fichas de fornecedor (RQ 01) já assinadas pelo Monitor e aguardando o Verificado por (RT)
+    prisma.fornecedor.findMany({
+      where: { tenantId, excluidoEm: null, assinaturas: { some: { papel: "MONITORADO" } } },
+      select: { id: true, codigo: true, razaoSocial: true, revisao: true, assinaturas: { select: { papel: true, revisao: true, nome: true, dataHora: true } } },
+    }),
   ]);
   const feito = new Set(conferidos.map((c) => `${c.tipo}|${c.registroId}`));
-  type Pendente = { tipo: TipoControle; id: string; titulo: string; detalhe: string; por: string; quando: Date; href: string; naoConforme?: boolean };
+  type Pendente = { tipo: TipoControle | "FORNECEDOR"; id: string; titulo: string; detalhe: string; por: string; quando: Date; href: string; naoConforme?: boolean };
   const lista: Pendente[] = [
     ...rqs.map<Pendente>((r) =>
       r.loteMp
@@ -311,6 +320,13 @@ export async function pendentesDeConferencia(tenantId: string) {
     ...expedicoes
       .filter((e) => !feito.has(`EXPEDICAO|${e.id}`))
       .map<Pendente>((e) => ({ tipo: "EXPEDICAO", id: e.id, titulo: `Expedição · NF ${e.numeroNf}`, detalhe: e.clienteNome, por: e.userNome, quando: e.dataHora, href: `/expedicao/${e.id}` })),
+    ...fornecedores.flatMap<Pendente>((f) => {
+      const atuais = f.assinaturas.filter((a) => a.revisao === f.revisao);
+      const monitor = atuais.find((a) => a.papel === "MONITORADO");
+      if (!monitor || atuais.some((a) => a.papel === "VERIFICADO")) return [];
+      const codigo = f.codigo ? String(f.codigo).padStart(3, "0") : "—";
+      return [{ tipo: "FORNECEDOR", id: f.id, titulo: `${CODIGO_RQ_FORNECEDORES} · Ficha de fornecedor ${codigo}`, detalhe: f.razaoSocial, por: monitor.nome, quando: monitor.dataHora, href: `/fornecedores?editar=${f.id}#assinaturas` }];
+    }),
   ];
   return lista.sort((a, b) => a.quando.getTime() - b.quando.getTime());
 }
@@ -328,6 +344,9 @@ export async function contarPendentesConferencia(tenantId: string): Promise<numb
     + (SELECT count(*) FROM vendas_diretas_mp o WHERE o.tenant_id = ${tenantId} AND o.excluido_em IS NULL
          AND NOT EXISTS (SELECT 1 FROM controle_verificacoes v WHERE v.tipo = 'VENDA_DIRETA' AND v.registro_id = o.id))
     + (SELECT count(*) FROM expedicao_envios o WHERE o.tenant_id = ${tenantId} AND o.excluido_em IS NULL
-         AND NOT EXISTS (SELECT 1 FROM controle_verificacoes v WHERE v.tipo = 'EXPEDICAO' AND v.registro_id = o.id)) AS n`;
+         AND NOT EXISTS (SELECT 1 FROM controle_verificacoes v WHERE v.tipo = 'EXPEDICAO' AND v.registro_id = o.id))
+    + (SELECT count(*) FROM fornecedores f WHERE f.tenant_id = ${tenantId} AND f.excluido_em IS NULL
+         AND EXISTS (SELECT 1 FROM fornecedor_assinaturas a WHERE a.fornecedor_id = f.id AND a.papel = 'MONITORADO' AND a.revisao = f.revisao)
+         AND NOT EXISTS (SELECT 1 FROM fornecedor_assinaturas a WHERE a.fornecedor_id = f.id AND a.papel = 'VERIFICADO' AND a.revisao = f.revisao)) AS n`;
   return Number(r?.n ?? 0);
 }

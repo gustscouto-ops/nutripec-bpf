@@ -67,7 +67,7 @@ export async function RastreioProduto({ tenantId, ordemId }: { tenantId: string;
                 <th>Nº do Lote</th>
                 <th>Fornecedor</th>
                 <th>NF de entrada</th>
-                <th>Recebimento (RQ 1.2)</th>
+                <th>Recebimento (RQ 02)</th>
                 <th className="text-right">Dosado</th>
               </tr>
             </thead>

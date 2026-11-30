@@ -1,4 +1,5 @@
 import { prisma } from "../db";
+import { codigoAtual } from "../rq/codigos";
 import { ErroNegocio } from "../erros";
 import { agendada, deChave, periodoDe } from "../agenda";
 import { modelosEfetivos } from "./rq";
@@ -58,14 +59,14 @@ export async function resumoDossie(tenantId: string, de: Date, ate: Date, agora 
     where: { tenantId, excluidoEm: null, referenciaInicio: { gte: new Date(de.getTime() - 366 * 86_400_000), lt: ate } },
     select: { codigoRq: true, referenciaInicio: true },
   });
-  const feitos = new Set(referencias.map((r) => `${r.codigoRq}|${r.referenciaInicio!.toISOString()}`));
+  const feitos = new Set(referencias.map((r) => `${codigoAtual(r.codigoRq)}|${r.referenciaInicio!.toISOString()}`));
   const limite = new Date(Math.min(ate.getTime(), agora.getTime()));
   const comeco = new Date(Math.max(de.getTime(), tenant.createdAt.getTime()));
 
   let esperadosTotal = 0;
   let cobertosTotal = 0;
   const linhas: (LinhaRq & { popId: string })[] = modelos.map((m) => {
-    const doRq = execucoes.filter((e) => e.codigoRq === m.codigoRq);
+    const doRq = execucoes.filter((e) => codigoAtual(e.codigoRq) === m.codigoRq);
     let esperados: number | null = null;
     let cobertos = 0;
     if (agendada(m.frequencia) && m.ativo) {

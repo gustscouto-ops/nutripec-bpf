@@ -64,7 +64,7 @@ export async function paresHomologados(tenantId: string) {
 }
 
 /**
- * RQ 1.2 — Recebimento e Inspeção de Carga.
+ * RQ 02 — Recebimento e Inspeção de Carga.
  * Valida o checklist, gera o lote interno, grava fotos, assina (hash SHA-256) e cria o lote de MP.
  * Carga conforme → lote LIBERADO. Qualquer não conformidade → lote em QUARENTENA até decisão do RT.
  */
@@ -84,7 +84,7 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput) {
       include: { fornecedor: true, materiaPrima: true },
     }),
   ]);
-  if (!modelo || !modelo.ativo) throw new ErroNegocio("RQ 1.2 indisponível.");
+  if (!modelo || !modelo.ativo) throw new ErroNegocio("RQ 02 indisponível.");
   if (!vinculo || vinculo.fornecedor.tenantId !== ctx.tenantId || vinculo.materiaPrima.tenantId !== ctx.tenantId) {
     throw new ErroNegocio("Esta matéria-prima não está vinculada a este fornecedor.");
   }

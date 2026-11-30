@@ -53,7 +53,7 @@ export function FichaFornecedor({
   const padraoRt = rts.find((r) => r.id === usuarioId)?.id ?? rts[0]?.id ?? "";
   const dataHora = (s: string) => new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
-  const quadroAssinatura = (n: string, titulo: string, papel: "monitor" | "rt", feita: AssinaturaFeita, pessoas: Pessoa[], padrao: string, botao: string) => (
+  const quadroAssinatura = (n: string, titulo: string, papel: "monitor" | "rt", feita: AssinaturaFeita, pessoas: Pessoa[], padrao: string, botao: string, bloqueio?: string) => (
     <div className="rounded-lg border border-amber-200 bg-white p-3">
       <div className="text-xs font-bold tracking-wide text-slate-600 uppercase">{n}. {titulo}</div>
       {feita ? (
@@ -61,6 +61,8 @@ export function FichaFornecedor({
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 font-bold">✓</span>
           Assinado por <b>{feita.nome}</b> em {dataHora(feita.dataHora)}
         </div>
+      ) : bloqueio ? (
+        <p className="mt-2 text-sm text-slate-600">{bloqueio}</p>
       ) : pessoas.length ? (
         <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
           <select name={`${papel}UserId`} defaultValue={padrao} className="campo" aria-label={`${titulo}: quem assina`}>
@@ -80,7 +82,7 @@ export function FichaFornecedor({
   return (
     <form action={acao} className="cartao space-y-5" id="ficha">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">
-        <h2 className="text-lg font-semibold">{inicial ? `Editar Ficha ${inicial.codigo} — ${inicial.razaoSocial}` : "Nova Ficha de Cadastro de Fornecedor (REGISTRO 3)"}</h2>
+        <h2 className="text-lg font-semibold">{inicial ? `Editar Ficha ${inicial.codigo} — ${inicial.razaoSocial}` : "Nova Ficha de Cadastro de Fornecedor (RQ 01)"}</h2>
         <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{registro}</span>
       </div>
 
@@ -151,11 +153,11 @@ export function FichaFornecedor({
 
       <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 sm:p-4" id="assinaturas">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-amber-900">Assinaturas Eletrônicas Obrigatórias — REGISTRO 3 (Monitorado por &amp; Verificado por RT)</h3>
+          <h3 className="font-semibold text-amber-900">Assinaturas Eletrônicas Obrigatórias — RQ 01 (Monitorado por &amp; Verificado por RT)</h3>
           <span className="rounded-md bg-amber-200/70 px-2 py-1 text-xs font-semibold text-amber-900">Sem as 2 assinaturas: salvo com marca d&apos;água &quot;AGUARDANDO ASSINATURA&quot;</span>
         </div>
         {quadroAssinatura("1", "Monitorado por (Supervisor / Qualidade)", "monitor", inicial?.monitorado ?? null, monitores, padraoMonitor, "Assinar Monitorado por")}
-        {quadroAssinatura("2", "Verificado por (Sempre Responsável Técnico)", "rt", inicial?.verificado ?? null, rts, padraoRt, "Assinar Verificado por (RT)")}
+        {quadroAssinatura("2", "Verificado por (Sempre Responsável Técnico)", "rt", inicial?.verificado ?? null, rts, padraoRt, "Assinar Verificado por (RT)", inicial?.monitorado ? undefined : "A conferência e a assinatura do RT ficam liberadas depois que o Monitor assinar e salvar a ficha.")}
         <p className="text-xs text-amber-900">
           Cada pessoa escolhe o próprio nome e digita a própria senha. Alterar os dados de uma ficha já assinada abre uma nova revisão, que precisa ser assinada de novo.
         </p>
@@ -164,7 +166,7 @@ export function FichaFornecedor({
       {estado && !estado.ok && <Alerta>{estado.erro}</Alerta>}
       <div className="flex flex-wrap gap-2">
         <button name="intencao" value="salvar" className="btn-primario" disabled={pendente}>{pendente ? "Salvando…" : podeEditar ? "Salvar Fornecedor" : "Salvar assinatura"}</button>
-        <button name="intencao" value="pdf" className="btn-secundario" disabled={pendente}>{podeEditar ? "Salvar e Gerar PDF (REGISTRO 3)" : "Assinar e Gerar PDF"}</button>
+        <button name="intencao" value="pdf" className="btn-secundario" disabled={pendente}>{podeEditar ? "Salvar e Gerar PDF (RQ 01)" : "Assinar e Gerar PDF"}</button>
         {inicial && <a href="/fornecedores" className="btn-secundario">Cancelar edição</a>}
       </div>
     </form>

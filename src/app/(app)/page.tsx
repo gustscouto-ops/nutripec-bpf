@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { codigoAtual, popDoCodigo } from "@/lib/rq/codigos";
 import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import { exigirCtx } from "@/lib/auth";
@@ -28,7 +29,7 @@ export default async function Painel() {
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" }, select: { numeroPop: true, titulo: true } }),
   ]);
   const conformidadePop = pops.map((p) => {
-    const linhas = porPop30.filter((l) => l.codigoRq.startsWith(`RQ ${p.numeroPop}.`));
+    const linhas = porPop30.filter((l) => popDoCodigo(l.codigoRq) === p.numeroPop);
     const total = linhas.reduce((s, l) => s + l._count, 0);
     const conformes = linhas.filter((l) => l.status === "CONFORME").reduce((s, l) => s + l._count, 0);
     return { ...p, total, pct: total ? Math.round((conformes / total) * 100) : null };
@@ -149,11 +150,11 @@ export default async function Painel() {
                 return (
                   <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
-                      <Link href={r.codigoRq === CODIGO_RQ_RECEBIMENTO ? `/recebimento/${r.id}` : `/rqs/${r.id}`} className="link">
+                      <Link href={codigoAtual(r.codigoRq) === CODIGO_RQ_RECEBIMENTO ? `/recebimento/${r.id}` : `/rqs/${r.id}`} className="link">
                         {r.codigoRq} nº {String(r.numero).padStart(4, "0")}
                       </Link>
                       <div className="truncate text-sm text-slate-600">
-                        {r.codigoRq === CODIGO_RQ_RECEBIMENTO ? `${c.materiaPrima?.nome} · ${c.codigoLoteInterno}` : r.modelo.titulo} · {r.nomeAssinatura}
+                        {codigoAtual(r.codigoRq) === CODIGO_RQ_RECEBIMENTO ? `${c.materiaPrima?.nome} · ${c.codigoLoteInterno}` : r.modelo.titulo} · {r.nomeAssinatura}
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
