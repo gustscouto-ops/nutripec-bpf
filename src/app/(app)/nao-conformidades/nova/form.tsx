@@ -29,7 +29,7 @@ export function FormNovaNc({ pops, fornecedores }: { pops: { numeroPop: number; 
             loteReferencia: d.loteReferencia || null,
           });
           if (!r.ok) return setErro(r.erro);
-          router.push(`/nao-conformidades/${r.dados}`);
+          router.push(`/nao-conformidades/${r.dados}?novo=1`);
         });
       }}
     >

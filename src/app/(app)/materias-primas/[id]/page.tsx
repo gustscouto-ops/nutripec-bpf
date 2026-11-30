@@ -16,7 +16,7 @@ export default async function MateriaPrimaPage({ params }: { params: Promise<{ i
   return (
     <div className="mx-auto max-w-3xl">
       <Cabecalho titulo={novo ? "Nova matéria-prima" : mp!.nomeComercial} />
-      <FormMateriaPrima id={mp?.id ?? null} inicial={mp ? (plain(mp) as unknown as Record<string, string | number | boolean | null>) : null} somenteLeitura={!pode(ctx.perfil, "cadastros:editar")} />
+      <FormMateriaPrima id={mp?.id ?? null} inicial={mp ? (plain(mp) as unknown as Record<string, string | number | boolean | null>) : null} somenteLeitura={!pode(ctx, "cadastros:editar")} />
     </div>
   );
 }

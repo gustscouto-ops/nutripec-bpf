@@ -27,7 +27,7 @@ export default async function FornecedorPage({ params, searchParams }: { params:
         inicial={fornecedor}
         vinculos={fornecedor?.materiasPrimas.map((m) => ({ id: m.materiaPrimaId, homologado: m.homologado })) ?? []}
         mps={mps}
-        somenteLeitura={!pode(ctx.perfil, "cadastros:editar")}
+        somenteLeitura={!pode(ctx, "cadastros:editar")}
       />
     </div>
   );

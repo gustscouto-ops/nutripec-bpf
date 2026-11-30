@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -11,6 +13,8 @@ export const metadata = { title: "Painel" };
 
 export default async function Painel() {
   const ctx = await exigirCtx();
+  // quem só lança dados não vê os indicadores dos controles: vai direto para as tarefas do dia
+  if (!pode(ctx, "controles:ver")) redirect("/tarefas");
   const t = ctx.tenantId;
   const hoje = inicioDoDia(new Date());
   const ha30 = new Date(Date.now() - 30 * 86400000);

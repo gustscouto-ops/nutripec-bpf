@@ -1,3 +1,4 @@
+import { ehAdminRt } from "@/lib/permissions";
 import { exigirCtx } from "@/lib/auth";
 import { prisma, num } from "@/lib/db";
 import { pode } from "@/lib/permissions";
@@ -11,7 +12,7 @@ export const metadata = { title: "Recebimento de carga" };
 
 export default async function NovoRecebimento() {
   const ctx = await exigirCtx();
-  if (!pode(ctx.perfil, "operacao:registrar")) return <Alerta>Seu perfil não registra recebimentos.</Alerta>;
+  if (!pode(ctx, "operacao:registrar")) return <Alerta>Seu perfil não registra recebimentos.</Alerta>;
   const [pares, modelo, tenant] = await Promise.all([
     paresHomologados(ctx.tenantId),
     modeloEfetivo(ctx.tenantId, CODIGO_RQ_RECEBIMENTO),
@@ -36,6 +37,7 @@ export default async function NovoRecebimento() {
       regraLote={tenant.regraLoteMp}
       maxFotos={MAX_FOTOS}
       usuario={ctx.nome}
+      lancamento={!ehAdminRt(ctx)}
       chaveRascunho={`rascunho-rq12-${ctx.tenantId}-${ctx.userId}`}
     />
   );

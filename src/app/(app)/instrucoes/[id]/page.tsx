@@ -35,7 +35,7 @@ export default async function Instrucao({ params }: { params: Promise<{ id: stri
         acoes={
           <>
             <BotaoImprimir rotulo="Imprimir" />
-            {pode(ctx.perfil, "formulario:customizar") && !propria && (
+            {pode(ctx, "formulario:customizar") && !propria && (
               <Link href={`/instrucoes/${it.id}/editar`} className="btn-secundario">
                 Editar
               </Link>

@@ -19,7 +19,7 @@ export default async function Produtos() {
       <Cabecalho
         titulo="Produtos acabados e formulações"
         subtitulo="Fórmulas em base percentual ou batelada. A produção só é liberada após aprovação e assinatura do RT."
-        acoes={pode(ctx.perfil, "cadastros:editar") && <BotaoLink href="/produtos/novo">+ Novo produto</BotaoLink>}
+        acoes={pode(ctx, "cadastros:editar") && <BotaoLink href="/produtos/novo">+ Novo produto</BotaoLink>}
       />
       <div className="cartao overflow-x-auto p-0 sm:p-0">
         {produtos.length ? (

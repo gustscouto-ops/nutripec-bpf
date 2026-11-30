@@ -1,3 +1,4 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
@@ -13,6 +14,7 @@ export const metadata = { title: "Rastreabilidade da matéria-prima" };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Rastreabilidade" />;
   const r = await rastrearParaFrente(ctx.tenantId, id);
   if (!r) notFound();
   const { lote } = r;
@@ -21,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <Cabecalho titulo="Rastreabilidade para frente (recall)" subtitulo={`${ctx.tenantNome} · da matéria-prima ao cliente`} acoes={
           <>
             <BotaoImprimir />
-            {pode(ctx.perfil, "recall:registrar") && (
+            {pode(ctx, "recall:registrar") && (
               <Link href={`/recall/novo?mp=${id}&inicio=${Date.now()}`} className="btn-primario">
                 Simular recall deste lote
               </Link>

@@ -1,3 +1,4 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
@@ -22,9 +23,10 @@ function Etapa({ titulo, feito, children }: { titulo: string; feito: boolean; ch
   );
 }
 
-export default async function NcDetalhe({ params }: { params: Promise<{ id: string }> }) {
+export default async function NcDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
   const { id } = await params;
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Não conformidade" novo={!!(await searchParams).novo} lancar={{ href: "/nao-conformidades/nova", rotulo: "+ Registrar outra NC" }} />;
   const nc = await prisma.naoConformidade.findFirst({
     where: { id, tenantId: ctx.tenantId },
     include: { fornecedor: { select: { id: true, razaoSocial: true } }, rqExecucao: { select: { id: true, codigoRq: true, numero: true } } },
@@ -110,7 +112,7 @@ export default async function NcDetalhe({ params }: { params: Promise<{ id: stri
         status={nc.status}
         nomeUsuario={ctx.nome}
         plano={{ causaRaiz: nc.causaRaiz ?? "", acaoPreventiva: nc.acaoPreventiva ?? "", responsavelAcao: nc.responsavelAcao ?? "", prazo: nc.prazo ? chaveDia(nc.prazo) : "", gravidade: nc.gravidade }}
-        pode={{ tratar: pode(ctx.perfil, "nc:tratar"), executar: pode(ctx.perfil, "operacao:registrar"), encerrar: pode(ctx.perfil, "nc:encerrar") }}
+        pode={{ tratar: pode(ctx, "nc:tratar"), executar: pode(ctx, "operacao:registrar"), encerrar: pode(ctx, "nc:encerrar") }}
       />
     </div>
   );

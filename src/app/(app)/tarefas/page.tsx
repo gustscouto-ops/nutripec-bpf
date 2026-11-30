@@ -12,7 +12,7 @@ function linkPreencher(t: Pick<Tarefa, "modelo" | "periodo">) {
   return `/rqs/novo?modelo=${t.modelo.id}&ref=${t.periodo.chave}`;
 }
 
-function CartaoTarefa({ t, podeRegistrar }: { t: Tarefa; podeRegistrar: boolean }) {
+function CartaoTarefa({ t, podeRegistrar, verControles }: { t: Tarefa; podeRegistrar: boolean; verControles: boolean }) {
   const atrasada = t.status === "ATRASADA";
   return (
     <li className={`cartao flex flex-wrap items-center gap-3 border-l-4 ${atrasada ? "border-l-red-500 bg-red-50/40" : t.status === "CONCLUIDA" ? "border-l-emerald-500" : "border-l-amber-400"}`}>
@@ -28,7 +28,9 @@ function CartaoTarefa({ t, podeRegistrar }: { t: Tarefa; podeRegistrar: boolean 
           {t.status !== "CONCLUIDA" && t.modelo.frequencia !== "DIARIA" && ` · vence ${dataHora(new Date(t.periodo.vencimento.getTime() - 60_000)).split(",")[0]}`}
         </div>
       </div>
-      {t.status === "CONCLUIDA" && t.execucao ? (
+      {t.status === "CONCLUIDA" && t.execucao && !verControles ? (
+        <Selo cor="verde">Lançado</Selo>
+      ) : t.status === "CONCLUIDA" && t.execucao ? (
         <Link href={`/rqs/${t.execucao.id}`} className="text-right text-sm">
           <Selo cor={t.execucao.status === "CONFORME" ? "verde" : "vermelho"}>{t.execucao.status === "CONFORME" ? "Conforme" : "Não conforme"}</Selo>
           <div className="mt-1 text-slate-500">nº {String(t.execucao.numero).padStart(4, "0")} · {t.execucao.nomeAssinatura}</div>
@@ -47,7 +49,8 @@ function CartaoTarefa({ t, podeRegistrar }: { t: Tarefa; podeRegistrar: boolean 
 export default async function Tarefas() {
   const ctx = await exigirCtx();
   const t = await tarefas(ctx.tenantId);
-  const podeRegistrar = pode(ctx.perfil, "operacao:registrar");
+  const podeRegistrar = pode(ctx, "operacao:registrar");
+  const verControles = pode(ctx, "controles:ver");
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <Cabecalho titulo="Tarefas do dia" subtitulo="RQs pendentes calculados pela frequência de cada POP. O que fica para trás aparece como atrasado." />
@@ -57,7 +60,7 @@ export default async function Tarefas() {
           Atrasadas <Selo cor={t.atrasadas.length ? "vermelho" : "verde"}>{t.atrasadas.length}</Selo>
         </h2>
         {t.atrasadas.length ? (
-          <ul className="space-y-2">{t.atrasadas.map((x) => <CartaoTarefa key={`${x.modelo.codigoRq}-${x.periodo.chave}`} t={x} podeRegistrar={podeRegistrar} />)}</ul>
+          <ul className="space-y-2">{t.atrasadas.map((x) => <CartaoTarefa key={`${x.modelo.codigoRq}-${x.periodo.chave}`} t={x} podeRegistrar={podeRegistrar} verControles={verControles} />)}</ul>
         ) : (
           <Vazio>Nenhum RQ atrasado. 👏</Vazio>
         )}
@@ -68,7 +71,7 @@ export default async function Tarefas() {
           Pendentes neste período <Selo cor="amarelo">{t.pendentes.length}</Selo>
         </h2>
         {t.pendentes.length ? (
-          <ul className="space-y-2">{t.pendentes.map((x) => <CartaoTarefa key={`${x.modelo.codigoRq}-${x.periodo.chave}`} t={x} podeRegistrar={podeRegistrar} />)}</ul>
+          <ul className="space-y-2">{t.pendentes.map((x) => <CartaoTarefa key={`${x.modelo.codigoRq}-${x.periodo.chave}`} t={x} podeRegistrar={podeRegistrar} verControles={verControles} />)}</ul>
         ) : (
           <Vazio>Tudo em dia neste período.</Vazio>
         )}
@@ -96,7 +99,7 @@ export default async function Tarefas() {
       {t.concluidas.length > 0 && (
         <section>
           <h2 className="mb-2 font-semibold text-emerald-700">Concluídas neste período ({t.concluidas.length})</h2>
-          <ul className="space-y-2">{t.concluidas.map((x) => <CartaoTarefa key={`${x.modelo.codigoRq}-${x.periodo.chave}`} t={x} podeRegistrar={podeRegistrar} />)}</ul>
+          <ul className="space-y-2">{t.concluidas.map((x) => <CartaoTarefa key={`${x.modelo.codigoRq}-${x.periodo.chave}`} t={x} podeRegistrar={podeRegistrar} verControles={verControles} />)}</ul>
         </section>
       )}
     </div>

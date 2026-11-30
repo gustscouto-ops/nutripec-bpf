@@ -1,3 +1,4 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
 import Link from "next/link";
 import type { StatusLote } from "@prisma/client";
 import { exigirCtx } from "@/lib/auth";
@@ -11,6 +12,7 @@ export const metadata = { title: "Recebimento" };
 
 export default async function Recebimentos({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Recebimento de cargas" lancar={{ href: "/recebimento/novo", rotulo: "+ Registrar carga" }} />;
   const { status, q } = await searchParams;
   const filtroStatus = (["LIBERADO", "QUARENTENA", "REPROVADO"] as StatusLote[]).find((s) => s === status);
   const lotes = await prisma.loteMateriaPrima.findMany({
@@ -31,7 +33,7 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
       <Cabecalho
         titulo="Recebimento de matérias-primas"
         subtitulo="POP 01 · RQ 1.2 — Recebimento e Inspeção de Carga. Cada carga gera um lote interno rastreável."
-        acoes={pode(ctx.perfil, "operacao:registrar") && <BotaoLink href="/recebimento/novo">+ Registrar carga</BotaoLink>}
+        acoes={pode(ctx, "operacao:registrar") && <BotaoLink href="/recebimento/novo">+ Registrar carga</BotaoLink>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {filtros.map(([rot, s]) => (

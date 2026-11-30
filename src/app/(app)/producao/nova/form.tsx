@@ -37,7 +37,7 @@ function sugerir(p: Produto, bateladas: number, lotes: Lote[]): Consumo[] {
   return out;
 }
 
-export function FormOrdem({ produtos, lotes, tolerancia, usuario, pendentes }: { produtos: Produto[]; lotes: Lote[]; tolerancia: number; usuario: string; pendentes: number }) {
+export function FormOrdem({ produtos, lotes, tolerancia, usuario, pendentes, lancamento }: { produtos: Produto[]; lotes: Lote[]; tolerancia: number; usuario: string; pendentes: number; lancamento?: boolean }) {
   const router = useRouter();
   const [produtoId, setProdutoId] = useState("");
   const [bateladas, setBateladas] = useState("1");
@@ -194,7 +194,8 @@ export function FormOrdem({ produtos, lotes, tolerancia, usuario, pendentes }: {
         ) : (
           <Assinatura
             declaracao={`Eu, ${usuario}, declaro que produzi ${nBat} batelada(s) de ${produto.nome} com os lotes de matéria-prima acima.`}
-            rotuloBotao="Assinar ordem de produção"
+            titulo={lancamento ? "Confirmar lançamento" : undefined}
+            rotuloBotao={lancamento ? "Lançar dados" : "Assinar ordem de produção"}
             pendente={pendente}
             onAssinar={assinar}
           />

@@ -25,11 +25,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   for (const t of agenda.atrasadas) atrasadasPorRq.set(t.modelo.codigoRq, (atrasadasPorRq.get(t.modelo.codigoRq) ?? 0) + 1);
   const autoControles = gruposAutoControles(
     modelos.map((m) => ({ id: m.id, codigoRq: m.codigoRq, titulo: m.titulo, popNumero: m.pop.numeroPop })),
-    { podeRegistrar: pode(ctx.perfil, "operacao:registrar"), atrasadasPorRq },
+    { podeRegistrar: pode(ctx, "operacao:registrar"), atrasadasPorRq },
   );
 
+  const verControles = pode(ctx, "controles:ver");
+  // telas que mostram controles já lançados: só para o Administrador/RT (e o auditor, em leitura)
+  const SO_QUEM_VE_CONTROLES = ["/", "/rqs", "/rastreabilidade", "/recall"];
   const liberada = (href: string) => {
-    const f = funcionalidadeDaRota(href.split("?")[0]);
+    const base = href.split("?")[0];
+    if (!verControles && SO_QUEM_VE_CONTROLES.includes(base)) return false;
+    const f = funcionalidadeDaRota(base);
     return !f || !desligadas.has(f.chave);
   };
   const todos: ItemMenu[] = [
@@ -39,15 +44,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...autoControles,
     { secao: "Qualidade" },
     { href: "/rqs", rotulo: "Registros (RQs)", icone: "pop" },
-    { href: "/nao-conformidades", rotulo: "Não conformidades", icone: "alerta", contador: ncsAbertas || undefined },
+    { href: "/nao-conformidades", rotulo: "Não conformidades", icone: "alerta", contador: (verControles && ncsAbertas) || undefined },
     { href: "/pops", rotulo: "POPs, RQs e ITs", icone: "livro" },
     { secao: "Gestão" },
-    ...(pode(ctx.perfil, "dossie:gerar") ? [{ href: "/dossie", rotulo: "Preparar Auditoria MAPA", icone: "pop" } as ItemMenu] : []),
-    ...(pode(ctx.perfil, "dossie:gerar") ? [{ href: "/manual-bpf", rotulo: "Manual de BPF (PDF)", icone: "livro" } as ItemMenu] : []),
-    ...(pode(ctx.perfil, "auditoria:ver") ? [{ href: "/auditoria", rotulo: "Trilha de auditoria", icone: "auditoria" } as ItemMenu] : []),
+    ...(pode(ctx, "dossie:gerar") ? [{ href: "/dossie", rotulo: "Preparar Auditoria MAPA", icone: "pop" } as ItemMenu] : []),
+    ...(pode(ctx, "dossie:gerar") || pode(ctx, "empresa:configurar") ? [{ href: "/manual-bpf", rotulo: "Manual de BPF (PDF)", icone: "livro" } as ItemMenu] : []),
+    ...(pode(ctx, "auditoria:ver") ? [{ href: "/auditoria", rotulo: "Trilha de auditoria", icone: "auditoria" } as ItemMenu] : []),
     ...(ctx.administrador ? [{ href: "/usuarios", rotulo: "Usuários", icone: "usuarios" } as ItemMenu] : []),
     ...(ctx.administrador ? [{ href: "/funcionalidades", rotulo: "Funcionalidades", icone: "config" } as ItemMenu] : []),
-    ...(pode(ctx.perfil, "empresa:configurar") ? [{ href: "/configuracoes", rotulo: "Configurações", icone: "config" } as ItemMenu] : []),
+    ...(pode(ctx, "empresa:configurar") ? [{ href: "/configuracoes", rotulo: "Configurações", icone: "config" } as ItemMenu] : []),
   ];
   // funcionalidade desligada pelo Administrador some do menu (inclusive de dentro dos grupos dos POPs)
   const itens = todos
@@ -62,9 +67,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {ctx.administrador && " · Administrador"}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        {multiEmpresa && (
+        {(multiEmpresa || ctx.administrador) && (
           <Link href="/selecionar-empresa" className="rounded-md bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20">
-            Trocar fábrica
+            {multiEmpresa ? "Trocar fábrica" : "Empresas"}
           </Link>
         )}
         <Link href="/minha-senha" className="rounded-md bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20">

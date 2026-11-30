@@ -4,13 +4,15 @@ import { registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
 import { hashAssinatura } from "../hash";
 import type { Ctx } from "../auth";
+import { pode } from "../permissions";
 
 /**
  * Verificação dos registros (IN 04/2007, 7.2, 7.3 e 7.15): depois que o monitor assina o RQ,
- * uma segunda pessoa (RT ou consultor) confere e assina eletronicamente. A verificação fica em
+ * uma segunda pessoa (o Administrador/RT da fábrica) confere e assina eletronicamente. A verificação fica em
  * tabela própria e imutável, porque o registro do monitor não pode ser alterado depois de assinado.
  */
 export async function verificarRq(ctx: Ctx, rqExecucaoId: string, parecer?: string | null, agora = new Date()): Promise<RqVerificacao> {
+  if (!pode(ctx, "rq:verificar")) throw new ErroNegocio("Somente o Administrador/RT da fábrica assina e confere os controles.");
   const rq = await prisma.rqExecucao.findFirst({ where: { id: rqExecucaoId, tenantId: ctx.tenantId }, include: { verificacao: true } });
   if (!rq) throw new ErroNegocio("Registro não encontrado.");
   if (rq.verificacao) throw new ErroNegocio(`Este registro já foi verificado por ${rq.verificacao.nome}.`);

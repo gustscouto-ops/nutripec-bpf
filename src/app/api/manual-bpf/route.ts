@@ -1,3 +1,4 @@
+import { pode } from "@/lib/permissions";
 import { exigirCtx } from "@/lib/auth";
 import { ErroNegocio } from "@/lib/erros";
 import { emitirManual } from "@/lib/servicos/manual-bpf";
@@ -7,7 +8,8 @@ export const maxDuration = 300;
 
 /** Emite (ou baixa de novo, se os dados não mudaram) o Manual de BPF da fábrica em PDF. */
 export async function GET() {
-  const ctx = await exigirCtx("dossie:gerar");
+  const ctx = await exigirCtx();
+  if (!pode(ctx, "dossie:gerar") && !pode(ctx, "empresa:configurar")) return new Response("Seu perfil não emite o Manual de BPF.", { status: 403 });
   await exigirFuncionalidade(ctx, "manual-bpf");
   try {
     const { pdf, nome } = await emitirManual(ctx);

@@ -23,10 +23,10 @@ export function BlocoVerificacao({ ctx, rq }: { ctx: Ctx; rq: { id: string; stat
             ["Hash SHA-256 da verificação", <span key="h" className="font-mono text-xs break-all">{v.hash}</span>],
           ]}
         />
-      ) : !pode(ctx.perfil, "rq:verificar") ? (
-        <p className="text-sm text-slate-600">O RT ou o consultor confere este registro e assina a verificação.</p>
+      ) : !pode(ctx, "rq:verificar") ? (
+        <p className="text-sm text-slate-600">O Administrador/RT da fábrica confere este registro e assina a verificação.</p>
       ) : rq.userIdAssinatura === ctx.userId ? (
-        <p className="text-sm text-slate-600">Você monitorou e assinou este registro. A verificação precisa ser feita por outra pessoa (RT ou consultor).</p>
+        <p className="text-sm text-slate-600">Você monitorou e assinou este registro. A verificação precisa ser feita por outra pessoa (outro Administrador/RT).</p>
       ) : (
         <VerificarRq rqId={rq.id} naoConforme={rq.status === "NAO_CONFORME"} />
       )}

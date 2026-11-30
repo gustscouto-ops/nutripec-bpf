@@ -45,8 +45,8 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
         id={produto?.id ?? null}
         inicial={produto ? (plain(produto) as unknown as ProdutoEditor) : null}
         mps={mps}
-        podeEditar={pode(ctx.perfil, "cadastros:editar")}
-        podeAprovar={pode(ctx.perfil, "formula:aprovar")}
+        podeEditar={pode(ctx, "cadastros:editar")}
+        podeAprovar={pode(ctx, "formula:aprovar")}
         nomeUsuario={ctx.nome}
       />
     </div>

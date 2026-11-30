@@ -11,9 +11,10 @@ export const metadata = { title: "Expedição" };
 export default async function Expedicao({ searchParams }: { searchParams: Promise<{ lote?: string }> }) {
   const ctx = await exigirCtx();
   const { lote } = await searchParams;
+  const verControles = pode(ctx, "controles:ver");
   const [envios, ordens] = await Promise.all([
     prisma.expedicaoEnvio.findMany({
-      where: { tenantId: ctx.tenantId },
+      where: { tenantId: ctx.tenantId, ...(verControles ? {} : { id: "" }) },
       include: { ordem: { select: { id: true, codigoLoteProduzido: true, produto: { select: { codigo: true, nome: true } } } } },
       orderBy: { dataHora: "desc" },
       take: 200,
@@ -37,9 +38,11 @@ export default async function Expedicao({ searchParams }: { searchParams: Promis
     <div className="mx-auto max-w-7xl">
       <Cabecalho titulo="Expedição / venda" subtitulo="Saída do produto acabado: fecha a rastreabilidade até o cliente." />
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
-        {pode(ctx.perfil, "operacao:registrar") && <FormExpedicao lotes={disponiveis} loteInicial={lote} />}
+        {pode(ctx, "operacao:registrar") && <FormExpedicao lotes={disponiveis} loteInicial={lote} />}
         <div className="cartao overflow-x-auto p-0 sm:p-0 lg:col-start-2">
-          {envios.length ? (
+          {!verControles ? (
+            <p className="p-4 text-sm text-slate-600">As expedições já lançadas só são vistas pelo Administrador/RT da fábrica.</p>
+          ) : envios.length ? (
             <table className="tabela">
               <thead><tr><th>Data</th><th>Cliente</th><th>NF / placa</th><th>Lote</th><th className="text-right">Sacas</th></tr></thead>
               <tbody>
