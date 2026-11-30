@@ -228,7 +228,7 @@ export function FormRecebimento({
           <Campo rotulo="Fornecedor *">
             <select value={carga.fornecedorId} onChange={(e) => setCarga((c) => ({ ...c, fornecedorId: e.target.value, materiaPrimaId: "" }))} className="campo">
               <option value="">Selecione…</option>
-              {fornecedores.map((f) => <option key={f.fornecedorId} value={f.fornecedorId}>{f.fornecedor} · {f.cnpj}</option>)}
+              {fornecedores.map((f) => <option key={f.fornecedorId} value={f.fornecedorId}>{f.fornecedor}{f.cnpj ? ` · ${f.cnpj}` : ""}</option>)}
             </select>
           </Campo>
           <Campo rotulo="Matéria-prima *" erro={erros.materiaPrimaId} ajuda="Só aparecem as homologadas para o fornecedor.">

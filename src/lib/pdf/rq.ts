@@ -100,7 +100,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
   if (recebimento) {
     subtitulo(doc, "Dados da carga");
     const pares: [string, string | null | undefined][] = [
-      ["Fornecedor", `${c.fornecedor.razaoSocial} - CNPJ ${c.fornecedor.cnpj}`],
+      ["Fornecedor", `${c.fornecedor.razaoSocial} - CNPJ/CPF ${c.fornecedor.cnpj ?? "-"}`],
       ["Registro MAPA do fornecedor", c.fornecedor.registroMapa],
       ["Matéria-prima", c.materiaPrima.nome],
       ["Nota fiscal", c.numeroNf],

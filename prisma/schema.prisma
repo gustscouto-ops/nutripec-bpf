@@ -117,9 +117,14 @@ enum StatusQualificacao {
 model Fornecedor {
   id                 String             @id @default(cuid())
   tenantId           String             @map("tenant_id")
-  razaoSocial        String             @map("razao_social")
+  /** Código da ficha (REGISTRO 3), sequencial por empresa: 001, 002… Preenchido pelo banco. */
+  codigo             Int?
+  razaoSocial        String             @map("razao_social") // "Nome da empresa" na ficha
   nomeFantasia       String?            @map("nome_fantasia")
-  cnpj               String
+  cnpj               String? // CNPJ ou CPF
+  endereco           String?
+  numero             String? // nº do endereço
+  cep                String?
   registroMapa       String?            @map("registro_mapa") // SIF / SIPEAGRO
   contato            String?
   email              String?
@@ -130,13 +135,18 @@ model Fornecedor {
   observacoes        String?
   ativo              Boolean            @default(true)
   createdAt          DateTime           @default(now()) @map("created_at")
+  /** Sobe a cada alteração da ficha; as assinaturas valem para a revisão em que foram feitas. */
+  revisao            Int                @default(1)
+  excluidoEm         DateTime?          @map("excluido_em")
 
   tenant           Tenant                   @relation(fields: [tenantId], references: [id])
   materiasPrimas   FornecedorMateriaPrima[]
   lotes            LoteMateriaPrima[]
   naoConformidades NaoConformidade[]
+  assinaturas      FornecedorAssinatura[]
 
   @@unique([tenantId, cnpj])
+  @@unique([tenantId, codigo])
   @@map("fornecedores")
 }
 
@@ -186,10 +196,34 @@ model MateriaPrima {
   @@map("materias_primas")
 }
 
+/** Assinaturas da ficha de fornecedor (REGISTRO 3): Monitorado por e Verificado por (RT). Imutável. */
+model FornecedorAssinatura {
+  id                   String   @id @default(cuid())
+  fornecedorId         String   @map("fornecedor_id")
+  papel                String // MONITORADO | VERIFICADO
+  revisao              Int
+  userId               String   @map("user_id")
+  nome                 String
+  perfil               Perfil
+  registroProfissional String?  @map("registro_profissional")
+  dataHora             DateTime @default(now()) @map("data_hora")
+  hash                 String
+  ip                   String?
+  /** Quem estava logado quando a assinatura foi feita (pode ser outro usuário digitando a própria senha). */
+  sessaoUserId         String   @map("sessao_user_id")
+
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id])
+
+  @@unique([fornecedorId, papel, revisao])
+  @@map("fornecedor_assinaturas")
+}
+
 model FornecedorMateriaPrima {
   fornecedorId   String  @map("fornecedor_id")
   materiaPrimaId String  @map("materia_prima_id")
   homologado     Boolean @default(false)
+  registroMapa   String? @map("registro_mapa") // nº do registro no MAPA do produto fornecido
+  ordem          Int     @default(0)
 
   fornecedor   Fornecedor   @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
   materiaPrima MateriaPrima @relation(fields: [materiaPrimaId], references: [id], onDelete: Cascade)

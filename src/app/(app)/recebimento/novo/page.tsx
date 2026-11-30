@@ -22,7 +22,7 @@ export default async function NovoRecebimento() {
   const opcoes = pares.map((p) => ({
     fornecedorId: p.fornecedorId,
     fornecedor: p.fornecedor.razaoSocial,
-    cnpj: p.fornecedor.cnpj,
+    cnpj: p.fornecedor.cnpj ?? "",
     materiaPrimaId: p.materiaPrimaId,
     materiaPrima: p.materiaPrima.nomeComercial,
     prefixo: p.materiaPrima.prefixoLote,

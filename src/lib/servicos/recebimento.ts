@@ -29,7 +29,7 @@ export type RecebimentoInput = {
 };
 
 export type CabecalhoRecebimento = {
-  fornecedor: { id: string; razaoSocial: string; cnpj: string; registroMapa: string | null };
+  fornecedor: { id: string; razaoSocial: string; cnpj: string | null; registroMapa: string | null };
   materiaPrima: { id: string; nome: string; categoria: string; unidade: string };
   numeroNf: string;
   quantidadeKg: number;
@@ -55,7 +55,7 @@ export async function paresHomologados(tenantId: string) {
   return prisma.fornecedorMateriaPrima.findMany({
     where: {
       homologado: true,
-      fornecedor: { tenantId, ativo: true, statusQualificacao: "APROVADO" },
+      fornecedor: { tenantId, ativo: true, excluidoEm: null, statusQualificacao: "APROVADO" },
       materiaPrima: { tenantId, ativo: true },
     },
     include: { fornecedor: true, materiaPrima: true },
@@ -88,6 +88,7 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput) {
   if (!vinculo || vinculo.fornecedor.tenantId !== ctx.tenantId || vinculo.materiaPrima.tenantId !== ctx.tenantId) {
     throw new ErroNegocio("Esta matéria-prima não está vinculada a este fornecedor.");
   }
+  if (vinculo.fornecedor.excluidoEm) throw new ErroNegocio("Fornecedor excluído do cadastro. Recebimento bloqueado.");
   if (vinculo.fornecedor.statusQualificacao !== "APROVADO") {
     throw new ErroNegocio("Fornecedor não homologado (POP 01). Recebimento bloqueado.");
   }
@@ -125,7 +126,7 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput) {
             id: vinculo.fornecedor.id,
             razaoSocial: vinculo.fornecedor.razaoSocial,
             cnpj: vinculo.fornecedor.cnpj,
-            registroMapa: vinculo.fornecedor.registroMapa,
+            registroMapa: vinculo.registroMapa ?? vinculo.fornecedor.registroMapa,
           },
           materiaPrima: { id: mp.id, nome: mp.nomeComercial, categoria: mp.categoria, unidade: mp.unidadeMedida },
           numeroNf,

@@ -39,7 +39,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Dl
           itens={[
             ["Matéria-prima", lote.materiaPrima.nomeComercial],
-            ["Fornecedor", `${lote.fornecedor.razaoSocial} · CNPJ ${lote.fornecedor.cnpj}`],
+            ["Fornecedor", `${lote.fornecedor.razaoSocial} · CNPJ/CPF ${lote.fornecedor.cnpj ?? "—"}`],
             ["NF de entrada", lote.numeroNf],
             ["Recebido em", dataHora(lote.dataRecebimento)],
             ["Validade", data(lote.dataValidade)],

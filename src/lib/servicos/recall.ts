@@ -111,7 +111,7 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
       codigo: l.codigoLoteInterno,
       materiaPrima: l.materiaPrima.nomeComercial,
       fornecedor: l.fornecedor.razaoSocial,
-      cnpj: l.fornecedor.cnpj,
+      cnpj: l.fornecedor.cnpj ?? "—",
       nf: l.numeroNf,
       loteFornecedor: l.loteFornecedor,
       recebidoEm: l.dataRecebimento.toISOString(),

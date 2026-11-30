@@ -121,15 +121,17 @@ export async function gerarPacoteDossie(ctx: Ctx, inicio: string, fim: string) {
   add(
     "Cadastros/fornecedores-qualificacao.csv",
     csv([
-      ["Fornecedor", "CNPJ", "Registro MAPA", "Situação", "Qualificado em", "Matérias-primas homologadas", "Ativo"],
+      ["Código", "Fornecedor", "CNPJ/CPF", "Registro MAPA", "Situação", "Qualificado em", "Matérias-primas homologadas", "Ativo", "Excluído em"],
       ...fornecedores.map((f) => [
+        f.codigo ? String(f.codigo).padStart(3, "0") : "",
         f.razaoSocial,
         f.cnpj,
-        f.registroMapa,
+        f.materiasPrimas.map((m) => `${m.materiaPrima.nomeComercial}: ${m.registroMapa ?? "-"}`).join("; ") || f.registroMapa,
         f.statusQualificacao,
         d(f.dataQualificacao),
         f.materiasPrimas.filter((m) => m.homologado).map((m) => m.materiaPrima.nomeComercial).join(", "),
         f.ativo ? "sim" : "não",
+        d(f.excluidoEm),
       ]),
     ]),
   );

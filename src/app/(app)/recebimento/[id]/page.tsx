@@ -64,7 +64,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
         </div>
         <Dl
           itens={[
-            ["Fornecedor", <>{c.fornecedor.razaoSocial}<div className="text-xs text-slate-500">CNPJ {c.fornecedor.cnpj} · MAPA {c.fornecedor.registroMapa ?? "—"}</div></>],
+            ["Fornecedor", <>{c.fornecedor.razaoSocial}<div className="text-xs text-slate-500">CNPJ/CPF {c.fornecedor.cnpj ?? "—"} · MAPA {c.fornecedor.registroMapa ?? "—"}</div></>],
             ["Matéria-prima", c.materiaPrima.nome],
             ["Nota fiscal", c.numeroNf],
             ["Peso da carga", kg(c.quantidadeKg)],

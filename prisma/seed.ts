@@ -10,6 +10,7 @@ import { chaveDia, meiaNoite, partesBrt } from "../src/lib/agenda";
 import { salvarProduto, aprovarFormula, definirGrupoSensibilidade } from "../src/lib/servicos/formula";
 import { criarOrdemDia, flushingDisponivel } from "../src/lib/servicos/ordem-dia";
 import { registrarVendaDireta } from "../src/lib/servicos/venda-direta";
+import { salvarFicha } from "../src/lib/servicos/fornecedor";
 import { registrarRecebimento } from "../src/lib/servicos/recebimento";
 import { registrarOrdem, registrarExpedicao, lotesDisponiveis } from "../src/lib/servicos/producao";
 import type { Ctx } from "../src/lib/auth";
@@ -116,28 +117,24 @@ async function main() {
     mp[m.prefixoLote] = criado.id;
   }
 
+  // Cadastro de Fornecedores no modelo da ficha REGISTRO 3 (com o nº de registro no MAPA de cada produto)
   const fornecedores = [
-    { razaoSocial: "Cerealista Vale Verde Ltda", cnpj: "11.111.111/0001-11", registroMapa: "SP-00011-9", cidadeUf: "Orlândia/SP", status: "APROVADO", mps: ["MIL"] },
-    { razaoSocial: "Agro Soja Comércio S.A.", cnpj: "22.222.222/0001-22", registroMapa: "PR-00022-8", cidadeUf: "Maringá/PR", status: "APROVADO", mps: ["FSO"] },
-    { razaoSocial: "Mineração Calcário Paulista", cnpj: "33.333.333/0001-33", registroMapa: "SP-00033-7", cidadeUf: "Sorocaba/SP", status: "APROVADO", mps: ["CAL", "SAL"] },
-    { razaoSocial: "FosfaBrasil Nutrição Animal", cnpj: "44.444.444/0001-44", registroMapa: "MG-00044-6", cidadeUf: "Uberaba/MG", status: "APROVADO", mps: ["BIC", "PMX", "URE"] },
-    { razaoSocial: "Insumos Rápidos ME", cnpj: "55.555.555/0001-55", registroMapa: null, cidadeUf: "Franca/SP", status: "EM_AVALIACAO", mps: ["MIL"] },
+    { razaoSocial: "Cerealista Vale Verde Ltda", cnpj: "11.111.111/0001-11", endereco: "Rodovia Anhanguera, km 372", numero: "s/n", cidadeUf: "Orlândia - SP", cep: "14620-000", email: "vendas@valeverde.demo", telefone: "(16) 3820-1100", situacao: "APROVADO", mps: [["MIL", "SP-00011-9"]], assina: ["MONITORADO", "VERIFICADO"] },
+    { razaoSocial: "Agro Soja Comércio S.A.", cnpj: "22.222.222/0001-22", endereco: "Av. Colombo", numero: "5790", cidadeUf: "Maringá - PR", cep: "87020-900", email: "comercial@agrosoja.demo", telefone: "(44) 3011-2200", situacao: "APROVADO", mps: [["FSO", "PR-00022-8"]], assina: ["MONITORADO", "VERIFICADO"] },
+    { razaoSocial: "Mineração Calcário Paulista", cnpj: "33.333.333/0001-33", endereco: "Estrada Municipal SOR-120", numero: "800", cidadeUf: "Sorocaba - SP", cep: "18087-000", email: "calcario@mcp.demo", telefone: "(15) 3224-3300", situacao: "APROVADO", mps: [["CAL", "SP-00033-7"], ["SAL", "SP-00033-8"]], assina: ["MONITORADO", "VERIFICADO"] },
+    { razaoSocial: "FosfaBrasil Nutrição Animal", cnpj: "44.444.444/0001-44", endereco: "Distrito Industrial III, Rua 4", numero: "120", cidadeUf: "Uberaba - MG", cep: "38064-750", email: "pedidos@fosfabrasil.demo", telefone: "(34) 3319-4400 / (34) 99800-4400", situacao: "APROVADO", mps: [["BIC", "MG-00044-6"], ["PMX", "MG-00044-7"], ["URE", "MG-00044-9"]], assina: ["MONITORADO"] },
+    { razaoSocial: "Insumos Rápidos ME", cnpj: "55.555.555/0001-55", endereco: "Rua Major Claudiano", numero: "1500", cidadeUf: "Franca - SP", cep: "14400-690", email: null, telefone: "(16) 3722-5500", situacao: "EM_AVALIACAO", mps: [["MIL", null]], assina: [] },
   ] as const;
   const forn: Record<string, string> = {};
   for (const f of fornecedores) {
-    const criado = await prisma.fornecedor.create({
-      data: {
-        tenantId: fabrica.id,
-        razaoSocial: f.razaoSocial,
-        cnpj: f.cnpj,
-        registroMapa: f.registroMapa,
-        cidadeUf: f.cidadeUf,
-        statusQualificacao: f.status,
-        dataQualificacao: f.status === "APROVADO" ? new Date("2026-01-15") : null,
-        materiasPrimas: { create: f.mps.map((p) => ({ materiaPrimaId: mp[p], homologado: f.status === "APROVADO" })) },
-      },
-    });
-    for (const p of f.mps) forn[p] ??= criado.id;
+    const criado = await salvarFicha(
+      ctx("RT"),
+      null,
+      { ...f, produtos: f.mps.map(([p, reg]) => ({ materiaPrimaId: mp[p], registroMapa: reg })) },
+      f.assina.map((papel) => ({ papel, userId: ids[papel === "MONITORADO" ? "MONITOR" : "RT"], senha: "nutripec123" })),
+      new Date("2026-01-15T13:00:00Z"),
+    );
+    for (const [p] of f.mps) forn[p] ??= criado.id;
   }
 
   const c130 = await salvarProduto(ctx("RT"), null, {
