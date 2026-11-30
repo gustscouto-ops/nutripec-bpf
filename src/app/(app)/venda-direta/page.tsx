@@ -4,7 +4,7 @@ import { prisma, num } from "@/lib/db";
 import { pode } from "@/lib/permissions";
 import { chaveDia } from "@/lib/agenda";
 import { lotesComSaldo } from "@/lib/servicos/venda-direta";
-import { podeExcluir } from "@/lib/servicos/controles";
+import { podeExcluir, saldosMp } from "@/lib/servicos/controles";
 import { Cabecalho, Selo, Vazio } from "@/components/ui";
 import { FormVendaDireta } from "./form";
 import { EstornarVenda } from "./estornar";
@@ -32,28 +32,26 @@ export default async function VendasDiretas() {
         })
       : Promise.resolve([]),
   ]);
+  // Quando todos os lotes de uma venda zeram, ela sai do histórico ativo (fica guardada em "lotes encerrados")
+  const loteIds = [...new Set(vendas.flatMap((v) => v.lotes.map((l) => l.loteMateriaPrimaId)))];
+  const lotesInfo = await prisma.loteMateriaPrima.findMany({ where: { id: { in: loteIds } }, select: { id: true, quantidadeKg: true } });
+  const saidas = await saldosMp(prisma, ctx.tenantId, loteIds);
+  const zerado = new Set(
+    lotesInfo.filter((l) => { const s = saidas.get(l.id); return num(l.quantidadeKg) - (s ? s.producao + s.venda : 0) <= 0.0005; }).map((l) => l.id),
+  );
+  const encerrada = (v: (typeof vendas)[number]) => v.lotes.every((l) => zerado.has(l.loteMateriaPrimaId));
+  const ativas = vendas.filter((v) => !encerrada(v));
+  const encerradas = vendas.filter(encerrada);
   const conferidas = new Set(
     (await prisma.controleVerificacao.findMany({ where: { tenantId: ctx.tenantId, tipo: "VENDA_DIRETA", registroId: { in: vendas.map((v) => v.id) } }, select: { registroId: true } })).map((v) => v.registroId),
   );
-  return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <Cabecalho
-        titulo="Vendas Diretas de Matéria-Prima"
-        subtitulo="Saída direta de grãos e ingredientes por FIFO automático ou lote específico, com rastreabilidade de fornecedor e estorno seguro."
-      />
-      {pode(ctx, "operacao:registrar") && <FormVendaDireta lotes={lotes} hoje={chaveDia(new Date())} verTudo={verTudo} />}
-
-      <section className="cartao overflow-x-auto p-0 sm:p-0">
-        <h2 className="border-b border-slate-200 px-5 py-4 font-semibold">Histórico de Vendas Diretas ({vendas.length})</h2>
-        {!verTudo ? (
-          <p className="p-5 text-sm text-slate-600">As vendas já lançadas só são vistas pelo Administrador/RT da fábrica.</p>
-        ) : vendas.length ? (
+  const TabelaVendas = ({ lista }: { lista: typeof vendas }) => (
           <table className="tabela">
             <thead>
               <tr><th>Data</th><th>Cliente</th><th>Matéria-Prima</th><th>Lotes &amp; Fornecedores</th><th className="text-right">Qtd (kg)</th><th className="text-center">Ações</th></tr>
             </thead>
             <tbody>
-              {vendas.map((v) => {
+              {lista.map((v) => {
                 const conferida = conferidas.has(v.id);
                 return (
                   <tr key={v.id}>
@@ -84,10 +82,33 @@ export default async function VendasDiretas() {
               })}
             </tbody>
           </table>
+  );
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <Cabecalho
+        titulo="Vendas Diretas de Matéria-Prima"
+        subtitulo="Saída direta de grãos e ingredientes por FIFO automático ou lote específico, com rastreabilidade de fornecedor e estorno seguro."
+      />
+      {pode(ctx, "operacao:registrar") && <FormVendaDireta lotes={lotes} hoje={chaveDia(new Date())} verTudo={verTudo} />}
+
+      <section className="cartao overflow-x-auto p-0 sm:p-0">
+        <h2 className="border-b border-slate-200 px-5 py-4 font-semibold">Histórico de Vendas Diretas ({ativas.length})</h2>
+        {!verTudo ? (
+          <p className="p-5 text-sm text-slate-600">As vendas já lançadas só são vistas pelo Administrador/RT da fábrica.</p>
+        ) : ativas.length ? (
+          <TabelaVendas lista={ativas} />
         ) : (
           <Vazio>Nenhuma venda direta registrada.</Vazio>
         )}
       </section>
+
+      {verTudo && encerradas.length > 0 && (
+        <details className="cartao overflow-x-auto p-0 sm:p-0">
+          <summary className="cursor-pointer px-5 py-4 font-semibold">Vendas de lotes encerrados ({encerradas.length})</summary>
+          <p className="px-5 pb-3 text-sm text-slate-600">O lote destas vendas zerou, por isso elas saíram do histórico. Ficam guardadas aqui para consulta e auditoria.</p>
+          <TabelaVendas lista={encerradas} />
+        </details>
+      )}
     </div>
   );
 }
