@@ -47,7 +47,7 @@ export async function resumoDossie(tenantId: string, de: Date, ate: Date, agora 
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" } }),
     modelosEfetivos(tenantId, { incluirInativos: true }),
     prisma.rqExecucao.findMany({
-      where: { tenantId, dataHoraExecucao: { gte: de, lt: ate } },
+      where: { tenantId, excluidoEm: null, dataHoraExecucao: { gte: de, lt: ate } },
       select: { codigoRq: true, status: true, atrasado: true, referenciaInicio: true },
     }),
     prisma.naoConformidade.groupBy({ by: ["status"], where: { tenantId, abertaEm: { gte: de, lt: ate } }, _count: true }),
@@ -55,7 +55,7 @@ export async function resumoDossie(tenantId: string, de: Date, ate: Date, agora 
   ]);
   // registros que cobrem períodos do intervalo, mesmo assinados depois (atrasados)
   const referencias = await prisma.rqExecucao.findMany({
-    where: { tenantId, referenciaInicio: { gte: new Date(de.getTime() - 366 * 86_400_000), lt: ate } },
+    where: { tenantId, excluidoEm: null, referenciaInicio: { gte: new Date(de.getTime() - 366 * 86_400_000), lt: ate } },
     select: { codigoRq: true, referenciaInicio: true },
   });
   const feitos = new Set(referencias.map((r) => `${r.codigoRq}|${r.referenciaInicio!.toISOString()}`));

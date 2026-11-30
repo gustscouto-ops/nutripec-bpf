@@ -18,6 +18,7 @@ enum Perfil {
   CONSULTOR
   OPERADOR
   AUDITOR
+  MONITOR
 }
 
 enum TipoPlano {
@@ -61,6 +62,11 @@ model Tenant {
   rqRevisoes       RqModeloRevisao[]
   rqVerificacoes   RqVerificacao[]
   funcionalidades  FuncionalidadeEmpresa[]
+  ordensDia        OrdemDia[]
+  vendasDiretas    VendaDiretaMp[]
+  verificacoes     ControleVerificacao[]
+  exclusoes        ControleExclusao[]
+  manuaisAnexados  ManualBpfAnexo[]
 
   @@map("tenants")
 }
@@ -198,38 +204,41 @@ enum StatusFormula {
 }
 
 model Produto {
-  id                String        @id @default(cuid())
-  tenantId          String        @map("tenant_id")
-  codigo            String
-  nome              String
-  especieDestino    String?       @map("especie_destino")
-  categoria         String? // ração, concentrado, núcleo, suplemento mineral...
-  tipoEmbalagem     String?       @map("tipo_embalagem")
-  pesoSacariaKg     Decimal       @default(25) @map("peso_sacaria") @db.Decimal(10, 3)
-  tamanhoBateladaKg Decimal       @default(1000) @map("tamanho_batelada_kg") @db.Decimal(12, 3)
-  modeloEtiqueta    String?       @map("modelo_etiqueta")
-  indicacaoUso      String?       @map("indicacao_uso")
-  modoUso           String?       @map("modo_uso")
-  composicaoBasica  String?       @map("composicao_basica")
-  substitutivos     String?
-  restricoes        String? // restrições de uso / período de carência
-  registroProduto   String?       @map("registro_produto") // nº de registro do produto no MAPA (ou "isento")
-  validadeDias      Int?          @map("validade_dias") // prazo de validade a partir da fabricação
-  conservacao       String? // instruções de armazenamento impressas no rótulo
+  id                 String        @id @default(cuid())
+  tenantId           String        @map("tenant_id")
+  codigo             String
+  nome               String
+  especieDestino     String?       @map("especie_destino")
+  categoria          String? // ração, concentrado, núcleo, suplemento mineral...
+  tipoEmbalagem      String?       @map("tipo_embalagem")
+  pesoSacariaKg      Decimal       @default(25) @map("peso_sacaria") @db.Decimal(10, 3)
+  tamanhoBateladaKg  Decimal       @default(1000) @map("tamanho_batelada_kg") @db.Decimal(12, 3)
+  modeloEtiqueta     String?       @map("modelo_etiqueta")
+  indicacaoUso       String?       @map("indicacao_uso")
+  modoUso            String?       @map("modo_uso")
+  composicaoBasica   String?       @map("composicao_basica")
+  substitutivos      String?
+  restricoes         String? // restrições de uso / período de carência
+  registroProduto    String?       @map("registro_produto") // nº de registro do produto no MAPA (ou "isento")
+  validadeDias       Int?          @map("validade_dias") // prazo de validade a partir da fabricação
+  conservacao        String? // instruções de armazenamento impressas no rótulo
   // [{ "nutriente": "Proteína Bruta (mín.)", "valor": 130, "unidade": "g/kg" }]
-  niveisGarantia    Json          @default("[]") @map("niveis_garantia")
-  statusFormula     StatusFormula @default(RASCUNHO) @map("status_formula")
-  versaoFormula     Int           @default(1) @map("versao_formula")
-  aprovadoRtUserId  String?       @map("aprovado_rt_user_id")
-  aprovadoRtNome    String?       @map("aprovado_rt_nome")
-  dataAprovacaoRt   DateTime?     @map("data_aprovacao_rt")
-  hashFormula       String?       @map("hash_formula") // SHA-256 da fórmula aprovada
-  ativo             Boolean       @default(true)
-  createdAt         DateTime      @default(now()) @map("created_at")
+  niveisGarantia     Json          @default("[]") @map("niveis_garantia")
+  // Matriz de sensibilidade (POP 05): grupo 1 = mais sensível, vem primeiro na Ordem do Dia
+  grupoSensibilidade Int?          @map("grupo_sensibilidade")
+  statusFormula      StatusFormula @default(RASCUNHO) @map("status_formula")
+  versaoFormula      Int           @default(1) @map("versao_formula")
+  aprovadoRtUserId   String?       @map("aprovado_rt_user_id")
+  aprovadoRtNome     String?       @map("aprovado_rt_nome")
+  dataAprovacaoRt    DateTime?     @map("data_aprovacao_rt")
+  hashFormula        String?       @map("hash_formula") // SHA-256 da fórmula aprovada
+  ativo              Boolean       @default(true)
+  createdAt          DateTime      @default(now()) @map("created_at")
 
-  tenant Tenant          @relation(fields: [tenantId], references: [id])
-  itens  FormulaItem[]
-  ordens ProducaoOrdem[]
+  tenant        Tenant          @relation(fields: [tenantId], references: [id])
+  itens         FormulaItem[]
+  ordens        ProducaoOrdem[]
+  itensOrdemDia OrdemDiaItem[]
 
   @@unique([tenantId, codigo])
   @@map("produtos")
@@ -337,6 +346,8 @@ model RqExecucao {
   hashAssinatura   String    @map("hash_assinatura") // SHA-256 do conteúdo assinado
   ipOrigem         String?   @map("ip_origem")
   pdfUrl           String?   @map("pdf_url")
+  // Exclusão (motivo e responsável em controle_exclusoes, imutável). O registro excluído sai das listas e dos saldos.
+  excluidoEm       DateTime? @map("excluido_em")
 
   tenant Tenant            @relation(fields: [tenantId], references: [id])
   modelo RqModelo          @relation(fields: [rqModeloId], references: [id])
@@ -567,12 +578,14 @@ model LoteMateriaPrima {
   decisaoRtEm       DateTime?  @map("decisao_rt_em")
   decisaoRtMotivo   String?    @map("decisao_rt_motivo")
   rqExecucaoId      String?    @unique @map("rq_execucao_id")
+  excluidoEm        DateTime?  @map("excluido_em")
 
-  tenant       Tenant                @relation(fields: [tenantId], references: [id])
-  materiaPrima MateriaPrima          @relation(fields: [materiaPrimaId], references: [id])
-  fornecedor   Fornecedor            @relation(fields: [fornecedorId], references: [id])
-  rqExecucao   RqExecucao?           @relation(fields: [rqExecucaoId], references: [id])
-  consumos     ProducaoConsumoLote[]
+  tenant        Tenant                @relation(fields: [tenantId], references: [id])
+  materiaPrima  MateriaPrima          @relation(fields: [materiaPrimaId], references: [id])
+  fornecedor    Fornecedor            @relation(fields: [fornecedorId], references: [id])
+  rqExecucao    RqExecucao?           @relation(fields: [rqExecucaoId], references: [id])
+  consumos      ProducaoConsumoLote[]
+  vendasDiretas VendaDiretaMp[]
 
   @@unique([tenantId, codigoLoteInterno])
   @@map("lotes_materia_prima")
@@ -601,11 +614,22 @@ model ProducaoOrdem {
   operadorNome              String    @map("operador_nome")
   hashAssinatura            String    @map("hash_assinatura")
   observacoes               String?
+  // Produção conforme a Ordem do Dia (POP 05 → POP 09)
+  ordemDiaItemId            String?   @unique @map("ordem_dia_item_id")
+  quantidadeKg              Decimal?  @map("quantidade_kg") @db.Decimal(14, 3)
+  // Flushing (fubá da limpeza) reaproveitado no lugar de um ingrediente da fórmula
+  flushingItemId            String?   @map("flushing_item_id")
+  flushingKg                Decimal?  @map("flushing_kg") @db.Decimal(14, 3)
+  flushingSubstituiMpId     String?   @map("flushing_substitui_mp_id")
+  tempoMisturaMin           Int?      @map("tempo_mistura_min")
+  excluidoEm                DateTime? @map("excluido_em")
 
-  tenant     Tenant                @relation(fields: [tenantId], references: [id])
-  produto    Produto               @relation(fields: [produtoId], references: [id])
-  consumos   ProducaoConsumoLote[]
-  expedicoes ExpedicaoEnvio[]
+  tenant       Tenant                @relation(fields: [tenantId], references: [id])
+  produto      Produto               @relation(fields: [produtoId], references: [id])
+  consumos     ProducaoConsumoLote[]
+  expedicoes   ExpedicaoEnvio[]
+  ordemDiaItem OrdemDiaItem?         @relation("ProducaoDaOrdem", fields: [ordemDiaItemId], references: [id])
+  flushingItem OrdemDiaItem?         @relation("FlushingReaproveitado", fields: [flushingItemId], references: [id])
 
   @@unique([tenantId, codigoLoteProduzido])
   @@map("producao_ordens")
@@ -624,18 +648,19 @@ model ProducaoConsumoLote {
 }
 
 model ExpedicaoEnvio {
-  id               String   @id @default(cuid())
-  tenantId         String   @map("tenant_id")
-  clienteNome      String   @map("cliente_nome")
-  clienteDocumento String?  @map("cliente_documento")
-  clienteCidadeUf  String?  @map("cliente_cidade_uf")
-  numeroNf         String   @map("numero_nf")
-  placaVeiculo     String?  @map("placa_veiculo")
-  producaoOrdemId  String   @map("producao_ordem_id")
-  quantidadeSacas  Int      @map("quantidade_sacas")
-  dataHora         DateTime @default(now()) @map("data_hora")
-  userId           String   @map("user_id")
-  userNome         String   @map("user_nome")
+  id               String    @id @default(cuid())
+  tenantId         String    @map("tenant_id")
+  clienteNome      String    @map("cliente_nome")
+  clienteDocumento String?   @map("cliente_documento")
+  clienteCidadeUf  String?   @map("cliente_cidade_uf")
+  numeroNf         String    @map("numero_nf")
+  placaVeiculo     String?   @map("placa_veiculo")
+  producaoOrdemId  String    @map("producao_ordem_id")
+  quantidadeSacas  Int       @map("quantidade_sacas")
+  dataHora         DateTime  @default(now()) @map("data_hora")
+  userId           String    @map("user_id")
+  userNome         String    @map("user_nome")
+  excluidoEm       DateTime? @map("excluido_em")
 
   tenant Tenant        @relation(fields: [tenantId], references: [id])
   ordem  ProducaoOrdem @relation(fields: [producaoOrdemId], references: [id])
@@ -772,4 +797,173 @@ model FuncionalidadeEmpresa {
 
   @@unique([tenantId, chave])
   @@map("funcionalidades_empresa")
+}
+
+// ───────────────────────── POP 05: Ordem do Dia (planejamento sequencial da produção) ─────────────────────────
+
+/// Ordem do Dia (Registro 02 do POP 05 — montagem da ordem de produção): sequência das rações do dia pela matriz de sensibilidade.
+model OrdemDia {
+  id                  String    @id @default(cuid())
+  tenantId            String    @map("tenant_id")
+  numero              Int
+  data                String // AAAA-MM-DD (dia de produção)
+  fubaPorLimpezaKg    Decimal   @map("fuba_por_limpeza_kg") @db.Decimal(10, 3)
+  ultimaRacaoAnterior String?   @map("ultima_racao_anterior") // produto da última ração do dia anterior (texto)
+  grupoAnterior       Int?      @map("grupo_anterior")
+  observacoes         String?
+  userId              String    @map("user_id")
+  userNome            String    @map("user_nome")
+  perfil              Perfil
+  hash                String
+  createdAt           DateTime  @default(now()) @map("created_at")
+  excluidoEm          DateTime? @map("excluido_em")
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id])
+  itens  OrdemDiaItem[]
+
+  @@unique([tenantId, numero])
+  @@index([tenantId, data])
+  @@map("ordens_dia")
+}
+
+model OrdemDiaItem {
+  id            String  @id @default(cuid())
+  ordemDiaId    String  @map("ordem_dia_id")
+  sequencia     Int
+  produtoId     String  @map("produto_id")
+  quantidadeKg  Decimal @map("quantidade_kg") @db.Decimal(14, 3)
+  sacos         Decimal @db.Decimal(10, 2)
+  grupo         Int?
+  limpezaPrevia Boolean @default(false) @map("limpeza_previa")
+  fubaKg        Decimal @default(0) @map("fuba_kg") @db.Decimal(10, 3)
+  // Lote do fubá da limpeza (flushing), reaproveitável em rações do mesmo grupo
+  loteFlushing  String? @map("lote_flushing")
+  // grupo da ração que deixou o resíduo: o flushing só volta para rações desse grupo
+  grupoFlushing Int?    @map("grupo_flushing")
+
+  ordemDia     OrdemDia        @relation(fields: [ordemDiaId], references: [id])
+  produto      Produto         @relation(fields: [produtoId], references: [id])
+  producao     ProducaoOrdem?  @relation("ProducaoDaOrdem")
+  reaproveitos ProducaoOrdem[] @relation("FlushingReaproveitado")
+
+  @@unique([ordemDiaId, sequencia])
+  @@map("ordens_dia_itens")
+}
+
+// ───────────────────────── POP 01: Venda direta de matéria-prima ─────────────────────────
+
+/// Saída de matéria-prima vendida sem transformação (revenda): baixa o saldo do lote e leva a rastreabilidade até o cliente.
+model VendaDiretaMp {
+  id                 String    @id @default(cuid())
+  tenantId           String    @map("tenant_id")
+  numero             Int
+  loteMateriaPrimaId String    @map("lote_materia_prima_id")
+  clienteNome        String    @map("cliente_nome")
+  clienteDocumento   String?   @map("cliente_documento")
+  clienteCidadeUf    String?   @map("cliente_cidade_uf")
+  numeroNf           String    @map("numero_nf")
+  quantidadeKg       Decimal   @map("quantidade_kg") @db.Decimal(14, 3)
+  placaVeiculo       String?   @map("placa_veiculo")
+  observacoes        String?
+  dataHora           DateTime  @default(now()) @map("data_hora")
+  userId             String    @map("user_id")
+  userNome           String    @map("user_nome")
+  perfil             Perfil
+  hash               String
+  excluidoEm         DateTime? @map("excluido_em")
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id])
+  lote   LoteMateriaPrima @relation(fields: [loteMateriaPrimaId], references: [id])
+
+  @@unique([tenantId, numero])
+  @@map("vendas_diretas_mp")
+}
+
+// ───────────────────────── Conferência (verificador) e exclusão dos controles ─────────────────────────
+
+/// Conferência do RT (verificador) dos controles que não são RQ: Ordem do Dia, Produção, Venda Direta e Expedição. Imutável.
+model ControleVerificacao {
+  id                   String   @id @default(cuid())
+  tenantId             String   @map("tenant_id")
+  tipo                 String // ORDEM_DIA | PRODUCAO | VENDA_DIRETA | EXPEDICAO
+  registroId           String   @map("registro_id")
+  userId               String   @map("user_id")
+  nome                 String
+  perfil               Perfil
+  registroProfissional String?  @map("registro_profissional")
+  dataHora             DateTime @default(now()) @map("data_hora")
+  parecer              String?
+  hash                 String
+  ip                   String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tipo, registroId])
+  @@index([tenantId])
+  @@map("controle_verificacoes")
+}
+
+/// Exclusão de um controle lançado: quem, quando e por quê. Imutável; o registro original fica guardado e marcado como excluído.
+model ControleExclusao {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  tipo           String // RQ | ENTRADA_MP | ORDEM_DIA | PRODUCAO | VENDA_DIRETA | EXPEDICAO
+  registroId     String   @map("registro_id")
+  descricao      String // ex.: "RQ 2.1 nº 0004"
+  motivo         String
+  estavaAssinado Boolean  @map("estava_assinado") // já tinha a assinatura do verificador
+  userId         String   @map("user_id")
+  nome           String
+  perfil         Perfil
+  dataHora       DateTime @default(now()) @map("data_hora")
+  hash           String
+  ip             String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tipo, registroId])
+  @@index([tenantId])
+  @@map("controle_exclusoes")
+}
+
+// ───────────────────────── Manual de BPF anexado (PDF) e assinaturas ─────────────────────────
+
+/// Manual de BPF em PDF enviado pela fábrica, visualizado e impresso no próprio app.
+model ManualBpfAnexo {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  numero      Int
+  titulo      String
+  nomeArquivo String    @map("nome_arquivo")
+  arquivo     String // chave no armazenamento (PDF original)
+  hashPdf     String    @map("hash_pdf")
+  tamanho     Int
+  userId      String    @map("user_id")
+  userNome    String    @map("user_nome")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  excluidoEm  DateTime? @map("excluido_em")
+
+  tenant      Tenant                     @relation(fields: [tenantId], references: [id])
+  assinaturas ManualBpfAnexoAssinatura[]
+
+  @@unique([tenantId, numero])
+  @@map("manual_bpf_anexos")
+}
+
+/// Assinatura eletrônica do manual anexado pelo RT e pelo Proprietário. Imutável.
+model ManualBpfAnexoAssinatura {
+  id                   String   @id @default(cuid())
+  anexoId              String   @map("anexo_id")
+  papel                String // RT | PROPRIETARIO
+  userId               String   @map("user_id")
+  nome                 String
+  registroProfissional String?  @map("registro_profissional")
+  dataHora             DateTime @default(now()) @map("data_hora")
+  hash                 String
+  ip                   String?
+
+  anexo ManualBpfAnexo @relation(fields: [anexoId], references: [id])
+
+  @@unique([anexoId, papel])
+  @@map("manual_bpf_anexo_assinaturas")
 }

@@ -18,14 +18,17 @@ export const NOME_CURTO_POP: Record<number, string> = {
   9: "Rastreabilidade e recall",
 };
 
-/** Telas operacionais e de cadastro que ficam dentro de cada POP, antes dos RQs. */
+/**
+ * Telas que ficam dentro de cada POP, antes dos RQs. Amarradas para a rastreabilidade:
+ * Cadastro de Fornecedores → Entrada de MP → (Venda Direta MP | Ordem do Dia → Produção) → Expedição.
+ */
 const TELAS_POR_POP: Record<number, LinkMenu[]> = {
   1: [
-    { href: "/fornecedores", rotulo: "Fornecedores", icone: "fornecedor" },
-    { href: "/materias-primas", rotulo: "Matérias-primas", icone: "saco" },
-    { href: "/recebimento", rotulo: `Recebimento (${CODIGO_RQ_RECEBIMENTO})`, icone: "caminhao" },
+    { href: "/fornecedores", rotulo: "Cadastro de Fornecedores", icone: "fornecedor" },
+    { href: "/recebimento", rotulo: `Entrada de MP (${CODIGO_RQ_RECEBIMENTO})`, icone: "caminhao" },
+    { href: "/venda-direta", rotulo: "Venda Direta MP", icone: "saida" },
   ],
-  5: [{ href: "/produtos", rotulo: "Produtos e fórmulas", icone: "formula" }],
+  5: [{ href: "/ordem-do-dia", rotulo: "Ordem do Dia", icone: "tarefas" }],
   9: [
     { href: "/producao", rotulo: "Produção", icone: "fabrica" },
     { href: "/expedicao", rotulo: "Expedição", icone: "saida" },
@@ -33,6 +36,15 @@ const TELAS_POR_POP: Record<number, LinkMenu[]> = {
     { href: "/recall", rotulo: "Recall e simulados", icone: "alerta" },
   ],
 };
+
+/** RQs substituídos por uma tela própria (a Ordem do Dia faz o sequenciamento diário das bateladas). */
+export const RQS_SUBSTITUIDOS = new Set([CODIGO_RQ_RECEBIMENTO, "RQ 5.1"]);
+
+/** Cadastros fora dos POPs (usados por vários controles). */
+export const TELAS_CADASTRO: LinkMenu[] = [
+  { href: "/produtos", rotulo: "Produtos e fórmulas", icone: "formula" },
+  { href: "/materias-primas", rotulo: "Matérias-primas", icone: "saco" },
+];
 
 export type ModeloMenu = { id: string; codigoRq: string; titulo: string; popNumero: number };
 
@@ -48,7 +60,7 @@ export function gruposAutoControles(
   const pops = [...new Set([...Object.keys(NOME_CURTO_POP).map(Number), ...modelos.map((m) => m.popNumero)])].sort((a, b) => a - b);
   return pops.map((n) => {
     const rqs = modelos
-      .filter((m) => m.popNumero === n && m.codigoRq !== CODIGO_RQ_RECEBIMENTO)
+      .filter((m) => m.popNumero === n && !RQS_SUBSTITUIDOS.has(m.codigoRq))
       .sort((a, b) => a.codigoRq.localeCompare(b.codigoRq, "pt-BR", { numeric: true }))
       .map<LinkMenu>((m) => ({
         href: opcoes.podeRegistrar ? `/rqs/novo?modelo=${m.id}` : `/rqs?rq=${encodeURIComponent(m.codigoRq)}`,

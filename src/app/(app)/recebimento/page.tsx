@@ -18,6 +18,7 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
   const lotes = await prisma.loteMateriaPrima.findMany({
     where: {
       tenantId: ctx.tenantId,
+      excluidoEm: null,
       ...(filtroStatus ? { status: filtroStatus } : {}),
       ...(q ? { OR: [{ codigoLoteInterno: { contains: q, mode: "insensitive" } }, { numeroNf: { contains: q } }, { loteFornecedor: { contains: q, mode: "insensitive" } }] } : {}),
     },

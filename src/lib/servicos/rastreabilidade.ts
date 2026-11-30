@@ -11,7 +11,7 @@ export async function buscarLotes(tenantId: string, termo: string) {
   if (!t) return { produtos: [], materiasPrimas: [] };
   const [produtos, materiasPrimas] = await Promise.all([
     prisma.producaoOrdem.findMany({
-      where: { tenantId, codigoLoteProduzido: { contains: t, mode: "insensitive" } },
+      where: { tenantId, excluidoEm: null, codigoLoteProduzido: { contains: t, mode: "insensitive" } },
       include: { produto: { select: { nome: true, codigo: true } } },
       orderBy: { dataHoraInicio: "desc" },
       take: 20,
@@ -19,6 +19,7 @@ export async function buscarLotes(tenantId: string, termo: string) {
     prisma.loteMateriaPrima.findMany({
       where: {
         tenantId,
+        excluidoEm: null,
         OR: [
           { codigoLoteInterno: { contains: t, mode: "insensitive" } },
           { loteFornecedor: { contains: t, mode: "insensitive" } },
@@ -38,6 +39,8 @@ export async function rastrearParaTras(tenantId: string, ordemId: string) {
     where: { id: ordemId, tenantId },
     include: {
       produto: true,
+      ordemDiaItem: { include: { ordemDia: { select: { id: true, numero: true, data: true } } } },
+      flushingItem: { include: { ordemDia: { select: { id: true, numero: true, data: true } }, produto: { select: { nome: true } } } },
       consumos: {
         include: {
           lote: {
@@ -49,7 +52,7 @@ export async function rastrearParaTras(tenantId: string, ordemId: string) {
           },
         },
       },
-      expedicoes: { orderBy: { dataHora: "asc" } },
+      expedicoes: { where: { excluidoEm: null }, orderBy: { dataHora: "asc" } },
     },
   });
   if (!ordem) return null;
@@ -65,20 +68,23 @@ export async function rastrearParaFrente(tenantId: string, loteId: string) {
       fornecedor: true,
       rqExecucao: { select: { id: true, numero: true, status: true, dataHoraExecucao: true, nomeAssinatura: true } },
       consumos: {
+        where: { ordem: { excluidoEm: null } },
         include: {
           ordem: {
             include: {
               produto: { select: { id: true, codigo: true, nome: true, pesoSacariaKg: true } },
-              expedicoes: { orderBy: { dataHora: "asc" } },
+              expedicoes: { where: { excluidoEm: null }, orderBy: { dataHora: "asc" } },
             },
           },
         },
         orderBy: { ordem: { dataHoraInicio: "asc" } },
       },
+      vendasDiretas: { where: { excluidoEm: null }, orderBy: { dataHora: "asc" } },
     },
   });
   if (!lote) return null;
   const consumidoKg = lote.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0);
+  const vendidoKg = lote.vendasDiretas.reduce((s, v) => s + num(v.quantidadeKg), 0);
   const ordens = lote.consumos.map((c) => {
     const expedido = c.ordem.expedicoes.reduce((s, e) => s + e.quantidadeSacas, 0);
     return {
@@ -98,12 +104,24 @@ export async function rastrearParaFrente(tenantId: string, loteId: string) {
       clientes.set(chave, c);
     }
   }
+  // Venda direta (POP 01): a MP vai ao cliente sem transformação
+  const clientesVendaDireta = lote.vendasDiretas.map((v) => ({
+    cliente: v.clienteNome,
+    documento: v.clienteDocumento,
+    cidadeUf: v.clienteCidadeUf,
+    kg: num(v.quantidadeKg),
+    nf: v.numeroNf,
+    data: v.dataHora,
+    id: v.id,
+  }));
   return {
     lote,
     consumidoKg,
-    saldoKg: num(lote.quantidadeKg) - consumidoKg,
+    vendidoKg,
+    saldoKg: num(lote.quantidadeKg) - consumidoKg - vendidoKg,
     ordens,
     clientes: [...clientes.values()],
+    clientesVendaDireta,
     sacasEmEstoque: ordens.reduce((s, o) => s + o.saldoSacas, 0),
   };
 }

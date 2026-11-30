@@ -51,7 +51,9 @@ export type ClienteRecall = {
   documento: string | null;
   cidadeUf: string | null;
   sacas: number;
-  envios: { nf: string; data: string; lote: string; sacas: number; placa: string | null }[];
+  /** MP vendida direto ao cliente (Venda Direta, POP 01). */
+  kgVendaDireta?: number;
+  envios: { nf: string; data: string; lote: string; sacas: number; placa: string | null; kg?: number }[];
 };
 
 export type ResultadoRecall = {
@@ -84,19 +86,25 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
   const [lotes, ordensDb] = await Promise.all([
     prisma.loteMateriaPrima.findMany({
       where: { tenantId, id: { in: suspeitos } },
-      include: { materiaPrima: true, fornecedor: true, consumos: true, rqExecucao: { select: { id: true, numero: true, status: true } } },
+      include: {
+        materiaPrima: true,
+        fornecedor: true,
+        consumos: { where: { ordem: { excluidoEm: null } } },
+        vendasDiretas: { where: { excluidoEm: null }, orderBy: { dataHora: "asc" } },
+        rqExecucao: { select: { id: true, numero: true, status: true } },
+      },
       orderBy: { dataRecebimento: "asc" },
     }),
     prisma.producaoOrdem.findMany({
-      where: { tenantId, OR: [{ consumos: { some: { loteMateriaPrimaId: { in: suspeitos } } } }, ...(alvoTipo === "LOTE_PRODUTO" ? [{ id: alvoId }] : [])] },
-      include: { produto: true, consumos: { include: { lote: { select: { codigoLoteInterno: true } } } }, expedicoes: { orderBy: { dataHora: "asc" } } },
+      where: { tenantId, excluidoEm: null, OR: [{ consumos: { some: { loteMateriaPrimaId: { in: suspeitos } } } }, ...(alvoTipo === "LOTE_PRODUTO" ? [{ id: alvoId }] : [])] },
+      include: { produto: true, consumos: { include: { lote: { select: { codigoLoteInterno: true } } } }, expedicoes: { where: { excluidoEm: null }, orderBy: { dataHora: "asc" } } },
       orderBy: { dataHoraInicio: "asc" },
     }),
   ]);
 
   const pendencias: string[] = [];
   const lotesMp: LoteMpRecall[] = lotes.map((l) => {
-    const consumidoKg = l.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0);
+    const consumidoKg = l.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0) + l.vendasDiretas.reduce((s, v) => s + num(v.quantidadeKg), 0);
     const saldoKg = num(l.quantidadeKg) - consumidoKg;
     if (!l.rqExecucao) pendencias.push(`Lote ${l.codigoLoteInterno} sem registro de recebimento (RQ 1.2) vinculado.`);
     if (saldoKg < -0.001) pendencias.push(`Lote ${l.codigoLoteInterno} com consumo maior que o recebido (${saldoKg.toFixed(1)} kg).`);
@@ -123,7 +131,7 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
   const ordens: OrdemRecall[] = ordensDb.map((o) => {
     const expedidas = o.expedicoes.reduce((s, e) => s + e.quantidadeSacas, 0);
     const consumoTotal = o.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0);
-    const esperado = o.numeroBateladas * num(o.produto.tamanhoBateladaKg);
+    const esperado = (o.quantidadeKg ? num(o.quantidadeKg) : o.numeroBateladas * num(o.produto.tamanhoBateladaKg)) - num(o.flushingKg);
     if (!o.consumos.length) pendencias.push(`Lote ${o.codigoLoteProduzido} sem consumo de matéria-prima apontado.`);
     else if (esperado > 0 && consumoTotal < esperado * TOLERANCIA_CONSUMO) {
       pendencias.push(`Lote ${o.codigoLoteProduzido}: apontados ${consumoTotal.toFixed(0)} kg de ${esperado.toFixed(0)} kg esperados; parte da origem não está rastreada.`);
@@ -151,6 +159,16 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
     };
   });
 
+  // Venda direta de MP suspeita: o cliente recebeu a matéria-prima sem transformação
+  for (const l of lotes) {
+    for (const v of l.vendasDiretas) {
+      const chave = `${v.clienteNome.trim().toLowerCase()}|${v.clienteDocumento ?? ""}`;
+      const c = clientes.get(chave) ?? { nome: v.clienteNome, documento: v.clienteDocumento, cidadeUf: v.clienteCidadeUf, sacas: 0, envios: [] };
+      c.kgVendaDireta = (c.kgVendaDireta ?? 0) + num(v.quantidadeKg);
+      c.envios.push({ nf: v.numeroNf, data: v.dataHora.toISOString(), lote: `${l.codigoLoteInterno} (venda direta de MP)`, sacas: 0, placa: v.placaVeiculo, kg: num(v.quantidadeKg) });
+      clientes.set(chave, c);
+    }
+  }
   const listaClientes = [...clientes.values()].sort((a, b) => b.sacas - a.sacas);
   return {
     alvo,

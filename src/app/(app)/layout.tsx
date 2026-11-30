@@ -3,21 +3,24 @@ import { prisma } from "@/lib/db";
 import { pode } from "@/lib/permissions";
 import { ROTULO_PERFIL } from "@/lib/permissions";
 import { Navegacao } from "@/components/navegacao";
-import { gruposAutoControles, type ItemMenu } from "@/lib/menu";
+import { gruposAutoControles, TELAS_CADASTRO, type ItemMenu } from "@/lib/menu";
+import { ehAdminRt } from "@/lib/permissions";
 import { sair } from "../login/actions";
 import Link from "next/link";
 import { modelosEfetivos, tarefas } from "@/lib/servicos/rq";
 import { funcionalidadesDesligadas } from "@/lib/servicos/funcionalidades";
 import { funcionalidadeDaRota } from "@/lib/funcionalidades";
+import { contarPendentesConferencia } from "@/lib/servicos/controles";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await exigirCtx();
-  const [vinculos, agenda, ncsAbertas, modelos, desligadas] = await Promise.all([
+  const [vinculos, agenda, ncsAbertas, modelos, desligadas, pendentesConferencia] = await Promise.all([
     prisma.membership.count({ where: { userId: ctx.userId, ativo: true } }),
     tarefas(ctx.tenantId),
     prisma.naoConformidade.count({ where: { tenantId: ctx.tenantId, status: { in: ["ABERTA", "EM_TRATAMENTO", "AGUARDANDO_VERIFICACAO"] } } }),
     modelosEfetivos(ctx.tenantId),
     funcionalidadesDesligadas(ctx.tenantId),
+    ehAdminRt(ctx) ? contarPendentesConferencia(ctx.tenantId) : Promise.resolve(0),
   ]);
   const multiEmpresa = vinculos > 1;
   const atrasadas = agenda.atrasadas.length;
@@ -30,7 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const verControles = pode(ctx, "controles:ver");
   // telas que mostram controles já lançados: só para o Administrador/RT (e o auditor, em leitura)
-  const SO_QUEM_VE_CONTROLES = ["/", "/rqs", "/rastreabilidade", "/recall"];
+  const SO_QUEM_VE_CONTROLES = ["/", "/rqs", "/rastreabilidade", "/recall", "/conferencia"];
   const liberada = (href: string) => {
     const base = href.split("?")[0];
     if (!verControles && SO_QUEM_VE_CONTROLES.includes(base)) return false;
@@ -42,13 +45,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/tarefas", rotulo: "Tarefas do dia", icone: "tarefas", contador: atrasadas || undefined },
     { secao: "Auto controles" },
     ...autoControles,
+    { secao: "Cadastros" },
+    ...TELAS_CADASTRO,
     { secao: "Qualidade" },
+    ...(ehAdminRt(ctx) ? [{ href: "/conferencia", rotulo: "Conferência do RT", icone: "auditoria", contador: pendentesConferencia || undefined } as ItemMenu] : []),
     { href: "/rqs", rotulo: "Registros (RQs)", icone: "pop" },
     { href: "/nao-conformidades", rotulo: "Não conformidades", icone: "alerta", contador: (verControles && ncsAbertas) || undefined },
     { href: "/pops", rotulo: "POPs, RQs e ITs", icone: "livro" },
     { secao: "Gestão" },
     ...(pode(ctx, "dossie:gerar") ? [{ href: "/dossie", rotulo: "Preparar Auditoria MAPA", icone: "pop" } as ItemMenu] : []),
-    ...(pode(ctx, "dossie:gerar") || pode(ctx, "empresa:configurar") ? [{ href: "/manual-bpf", rotulo: "Manual de BPF (PDF)", icone: "livro" } as ItemMenu] : []),
+    ...(pode(ctx, "manual:ver") ? [{ href: "/manual-bpf", rotulo: "Manual de BPF", icone: "livro" } as ItemMenu] : []),
     ...(pode(ctx, "auditoria:ver") ? [{ href: "/auditoria", rotulo: "Trilha de auditoria", icone: "auditoria" } as ItemMenu] : []),
     ...(ctx.administrador ? [{ href: "/usuarios", rotulo: "Usuários", icone: "usuarios" } as ItemMenu] : []),
     ...(ctx.administrador ? [{ href: "/funcionalidades", rotulo: "Funcionalidades", icone: "config" } as ItemMenu] : []),

@@ -16,7 +16,7 @@ export function FormEmpresa({ inicial }: { inicial: Dados }) {
       <section className="cartao grid gap-4 sm:grid-cols-2">
         <Campo rotulo="Razão social"><input name="razaoSocial" defaultValue={inicial.razaoSocial} className="campo" /></Campo>
         <Campo rotulo="Nome fantasia"><input name="nomeFantasia" defaultValue={inicial.nomeFantasia} className="campo" /></Campo>
-        <Campo rotulo="CNPJ" ajuda="Alteração de CNPJ é feita pelo suporte."><input value={inicial.cnpj} disabled className="campo" /></Campo>
+        <Campo rotulo="CNPJ" ajuda="14 números. A alteração fica registrada na trilha de auditoria."><input name="cnpj" defaultValue={inicial.cnpj} inputMode="numeric" required className="campo" /></Campo>
         <Campo rotulo="Registro no MAPA"><input name="registroMapa" defaultValue={inicial.registroMapa} className="campo" /></Campo>
         <Campo rotulo="Endereço"><input name="endereco" defaultValue={inicial.endereco} className="campo" /></Campo>
         <Campo rotulo="Cidade/UF"><input name="cidadeUf" defaultValue={inicial.cidadeUf} className="campo" /></Campo>

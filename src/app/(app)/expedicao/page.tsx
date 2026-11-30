@@ -14,14 +14,14 @@ export default async function Expedicao({ searchParams }: { searchParams: Promis
   const verControles = pode(ctx, "controles:ver");
   const [envios, ordens] = await Promise.all([
     prisma.expedicaoEnvio.findMany({
-      where: { tenantId: ctx.tenantId, ...(verControles ? {} : { id: "" }) },
+      where: { tenantId: ctx.tenantId, excluidoEm: null, ...(verControles ? {} : { id: "" }) },
       include: { ordem: { select: { id: true, codigoLoteProduzido: true, produto: { select: { codigo: true, nome: true } } } } },
       orderBy: { dataHora: "desc" },
       take: 200,
     }),
     prisma.producaoOrdem.findMany({
-      where: { tenantId: ctx.tenantId },
-      include: { produto: { select: { codigo: true, nome: true } }, expedicoes: { select: { quantidadeSacas: true } } },
+      where: { tenantId: ctx.tenantId, excluidoEm: null },
+      include: { produto: { select: { codigo: true, nome: true } }, expedicoes: { where: { excluidoEm: null }, select: { quantidadeSacas: true } } },
       orderBy: { dataHoraInicio: "desc" },
       take: 300,
     }),
@@ -48,7 +48,7 @@ export default async function Expedicao({ searchParams }: { searchParams: Promis
               <tbody>
                 {envios.map((e) => (
                   <tr key={e.id}>
-                    <td className="whitespace-nowrap">{dataHora(e.dataHora)}<div className="text-xs text-slate-500">{e.userNome}</div></td>
+                    <td className="whitespace-nowrap"><Link href={`/expedicao/${e.id}`} className="link">{dataHora(e.dataHora)}</Link><div className="text-xs text-slate-500">{e.userNome}</div></td>
                     <td>{e.clienteNome}<div className="text-xs text-slate-500">{[e.clienteDocumento, e.clienteCidadeUf].filter(Boolean).join(" · ")}</div></td>
                     <td>NF {e.numeroNf}<div className="text-xs text-slate-500">{e.placaVeiculo}</div></td>
                     <td className="font-mono"><Link href={`/rastreabilidade/lote-produto/${e.ordem.id}`} className="link">{e.ordem.codigoLoteProduzido}</Link><div className="font-sans text-xs text-slate-500">{e.ordem.produto.nome}</div></td>

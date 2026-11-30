@@ -53,6 +53,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             ],
             ["Recebido", kg(num(lote.quantidadeKg))],
             ["Consumido em produção", kg(r.consumidoKg)],
+            ["Vendido direto (Venda Direta MP)", kg(r.vendidoKg)],
             ["Saldo no estoque de MP", kg(r.saldoKg)],
           ]}
         />
@@ -60,11 +61,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="cartao"><div className="text-xs font-semibold text-slate-500 uppercase">Lotes de produto afetados</div><div className="text-3xl font-bold">{r.ordens.length}</div></div>
-        <div className="cartao"><div className="text-xs font-semibold text-slate-500 uppercase">Clientes atingidos</div><div className="text-3xl font-bold">{r.clientes.length}</div></div>
+        <div className="cartao"><div className="text-xs font-semibold text-slate-500 uppercase">Clientes atingidos</div><div className="text-3xl font-bold">{r.clientes.length + r.clientesVendaDireta.length}</div></div>
         <div className="cartao"><div className="text-xs font-semibold text-slate-500 uppercase">Sacas ainda em estoque</div><div className="text-3xl font-bold">{numero(r.sacasEmEstoque)}</div></div>
       </div>
       {r.ordens.length > 0 && (
-        <Alerta tipo="aviso">Em caso de recall: bloqueie as {numero(r.sacasEmEstoque)} sacas em estoque e contate os {r.clientes.length} cliente(s) abaixo.</Alerta>
+        <Alerta tipo="aviso">Em caso de recall: bloqueie as {numero(r.sacasEmEstoque)} sacas em estoque e contate os {r.clientes.length + r.clientesVendaDireta.length} cliente(s) abaixo.</Alerta>
       )}
 
       <section className="cartao">
@@ -112,6 +113,29 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </table>
         ) : (
           <Vazio>Nenhuma expedição com este lote.</Vazio>
+        )}
+      </section>
+
+      <section className="cartao">
+        <h2 className="mb-3 font-semibold">Clientes que compraram a matéria-prima direto (Venda Direta MP)</h2>
+        {r.clientesVendaDireta.length ? (
+          <table className="tabela">
+            <thead><tr><th>Data</th><th>Cliente</th><th>CPF/CNPJ</th><th>Cidade/UF</th><th>NF</th><th className="text-right">Quantidade</th></tr></thead>
+            <tbody>
+              {r.clientesVendaDireta.map((c) => (
+                <tr key={c.id}>
+                  <td className="whitespace-nowrap">{dataHora(c.data)}</td>
+                  <td className="font-medium"><Link href={`/venda-direta/${c.id}`} className="link">{c.cliente}</Link></td>
+                  <td>{c.documento ?? "—"}</td>
+                  <td>{c.cidadeUf ?? "—"}</td>
+                  <td>{c.nf}</td>
+                  <td className="text-right tabular-nums">{kg(c.kg)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <Vazio>Nenhuma venda direta deste lote.</Vazio>
         )}
       </section>
     </div>

@@ -40,7 +40,7 @@ export async function gerarPacoteDossie(ctx: Ctx, inicio: string, fim: string) {
 
   // 1. Registros da qualidade, por POP
   const execucoes = await prisma.rqExecucao.findMany({
-    where: { tenantId: ctx.tenantId, dataHoraExecucao: { gte: de, lt: ate } },
+    where: { tenantId: ctx.tenantId, excluidoEm: null, dataHoraExecucao: { gte: de, lt: ate } },
     select: { id: true, codigoRq: true, numero: true, dataHoraExecucao: true, modelo: { select: { pop: { select: { numeroPop: true, titulo: true } } } } },
     orderBy: [{ codigoRq: "asc" }, { numero: "asc" }],
   });
@@ -67,13 +67,13 @@ export async function gerarPacoteDossie(ctx: Ctx, inicio: string, fim: string) {
 
   // 4. Rastreabilidade do período (entrada, produção com consumo, saída)
   const [lotes, ordens, envios] = await Promise.all([
-    prisma.loteMateriaPrima.findMany({ where: { tenantId: ctx.tenantId, dataRecebimento: { gte: de, lt: ate } }, include: { materiaPrima: true, fornecedor: true }, orderBy: { dataRecebimento: "asc" } }),
+    prisma.loteMateriaPrima.findMany({ where: { tenantId: ctx.tenantId, excluidoEm: null, dataRecebimento: { gte: de, lt: ate } }, include: { materiaPrima: true, fornecedor: true }, orderBy: { dataRecebimento: "asc" } }),
     prisma.producaoOrdem.findMany({
-      where: { tenantId: ctx.tenantId, dataHoraInicio: { gte: de, lt: ate } },
+      where: { tenantId: ctx.tenantId, excluidoEm: null, dataHoraInicio: { gte: de, lt: ate } },
       include: { produto: true, consumos: { include: { lote: { include: { materiaPrima: true } } } } },
       orderBy: { dataHoraInicio: "asc" },
     }),
-    prisma.expedicaoEnvio.findMany({ where: { tenantId: ctx.tenantId, dataHora: { gte: de, lt: ate } }, include: { ordem: { include: { produto: true } } }, orderBy: { dataHora: "asc" } }),
+    prisma.expedicaoEnvio.findMany({ where: { tenantId: ctx.tenantId, excluidoEm: null, dataHora: { gte: de, lt: ate } }, include: { ordem: { include: { produto: true } } }, orderBy: { dataHora: "asc" } }),
   ]);
   add(
     "Rastreabilidade/1-entrada-lotes-mp.csv",

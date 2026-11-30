@@ -14,6 +14,7 @@ export function FormUsuario() {
       <Campo rotulo="Perfil *">
         <select name="perfil" className="campo" defaultValue="OPERADOR">
           <option value="OPERADOR">Operador</option>
+          <option value="MONITOR">Monitor (preenche e assina os controles)</option>
           <option value="RT">Responsável Técnico</option>
           <option value="CEO">CEO / Proprietário</option>
           <option value="CONSULTOR">Consultor de BPF</option>

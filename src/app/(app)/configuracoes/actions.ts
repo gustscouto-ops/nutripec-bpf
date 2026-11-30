@@ -8,6 +8,7 @@ import { atualizarAuditado } from "@/lib/audit";
 import { ErroNegocio, executar } from "@/lib/erros";
 import { enviarAlertas } from "@/lib/servicos/alertas";
 import { salvarIdentidade } from "@/lib/servicos/identidade";
+import { formatarCnpj } from "@/lib/servicos/empresas";
 
 export async function salvarEmpresa(_: unknown, form: FormData) {
   const r = await executar(async () => {
@@ -17,8 +18,13 @@ export async function salvarEmpresa(_: unknown, form: FormData) {
     const regraLoteProd = t("regraLoteProd");
     if (!regraLoteMp?.includes("{PREFIXO}")) throw new ErroNegocio("A regra do lote de matéria-prima precisa conter {PREFIXO}.");
     if (!regraLoteProd?.includes("{CODIGO}")) throw new ErroNegocio("A regra do lote de produto precisa conter {CODIGO}.");
-    await prisma.$transaction((tx) =>
-      atualizarAuditado<Tenant>(tx, ctx, "tenant", ctx.tenantId, {
+    const cnpj = formatarCnpj(t("cnpj") ?? "");
+    await prisma.$transaction(async (tx) => {
+      // o CNPJ identifica a fábrica: não pode repetir o de outra empresa cadastrada
+      const repetida = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM tenants WHERE regexp_replace(cnpj, '\\D', '', 'g') = ${cnpj.replace(/\D/g, "")} AND id <> ${ctx.tenantId} LIMIT 1`;
+      if (repetida.length) throw new ErroNegocio("Já existe outra empresa cadastrada com este CNPJ.");
+      return atualizarAuditado<Tenant>(tx, ctx, "tenant", ctx.tenantId, {
+        cnpj,
         razaoSocial: t("razaoSocial") ?? undefined,
         nomeFantasia: t("nomeFantasia"),
         registroMapa: t("registroMapa"),
@@ -26,8 +32,8 @@ export async function salvarEmpresa(_: unknown, form: FormData) {
         cidadeUf: t("cidadeUf"),
         regraLoteMp,
         regraLoteProd,
-      }),
-    );
+      });
+    });
   }, "Configurações salvas.");
   if (r.ok) revalidatePath("/", "layout");
   return r;

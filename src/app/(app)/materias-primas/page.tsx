@@ -16,7 +16,7 @@ export default async function MateriasPrimas() {
       include: { fornecedores: { where: { homologado: true, fornecedor: { statusQualificacao: "APROVADO" } } } },
       orderBy: { nomeComercial: "asc" },
     }),
-    prisma.loteMateriaPrima.findMany({ where: { tenantId: ctx.tenantId, status: "LIBERADO" }, select: { id: true, materiaPrimaId: true, quantidadeKg: true } }),
+    prisma.loteMateriaPrima.findMany({ where: { tenantId: ctx.tenantId, status: "LIBERADO", excluidoEm: null }, select: { id: true, materiaPrimaId: true, quantidadeKg: true } }),
     saldosLotes(ctx.tenantId),
   ]);
   const estoque = new Map<string, number>();

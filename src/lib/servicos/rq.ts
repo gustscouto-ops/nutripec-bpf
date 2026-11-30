@@ -152,7 +152,7 @@ export async function registrarExecucaoRq(ctx: Ctx, input: ExecucaoInput, opcoes
   const corpo = async (tx: Tx) => {
     await travarRq(tx, ctx.tenantId, modelo.codigoRq);
     if (agendada(modelo.frequencia)) {
-      const existente = await tx.rqExecucao.findFirst({ where: { tenantId: ctx.tenantId, codigoRq: modelo.codigoRq, referenciaInicio: periodo.inicio } });
+      const existente = await tx.rqExecucao.findFirst({ where: { tenantId: ctx.tenantId, codigoRq: modelo.codigoRq, referenciaInicio: periodo.inicio, excluidoEm: null } });
       if (existente) throw new ErroNegocio(`O ${modelo.codigoRq} de ${periodo.rotulo} já foi registrado (nº ${String(existente.numero).padStart(4, "0")}).`);
     }
     const numero = await proximoNumero(tx, ctx.tenantId, modelo.codigoRq);
@@ -234,7 +234,7 @@ export async function tarefas(tenantId: string, agora = new Date()) {
   });
   const maisAntigo = Math.min(...periodosPorModelo.flatMap((x) => x.lista.map((p) => p.inicio.getTime())), agora.getTime());
   const execucoes = await prisma.rqExecucao.findMany({
-    where: { tenantId, codigoRq: { in: agendados.map((m) => m.codigoRq) }, referenciaInicio: { gte: new Date(maisAntigo) } },
+    where: { tenantId, excluidoEm: null, codigoRq: { in: agendados.map((m) => m.codigoRq) }, referenciaInicio: { gte: new Date(maisAntigo) } },
     select: { id: true, codigoRq: true, numero: true, status: true, nomeAssinatura: true, atrasado: true, referenciaInicio: true },
   });
   const feitas = new Map(execucoes.map((e) => [`${e.codigoRq}|${e.referenciaInicio!.toISOString()}`, e]));

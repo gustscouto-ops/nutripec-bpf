@@ -7,6 +7,7 @@ import { gerarCodigoUnico } from "../lote";
 import { periodoDoDia } from "../agenda";
 import { avaliarRespostas, type CampoRq, type Respostas } from "../rq/campos";
 import type { Ctx } from "../auth";
+import { saldosMp } from "./controles";
 import { CODIGO_RQ_RECEBIMENTO, MAX_FOTOS, abrirNcsDaExecucao, gravarFotos, modeloEfetivo, proximoNumero, travarRq, validarFotos } from "./rq";
 
 export { CODIGO_RQ_RECEBIMENTO, MAX_FOTOS };
@@ -220,6 +221,7 @@ export async function decidirLote(ctx: Ctx, loteId: string, decisao: "LIBERADO" 
   return prisma.$transaction(async (tx) => {
     const lote = await tx.loteMateriaPrima.findFirst({ where: { id: loteId, tenantId: ctx.tenantId }, include: { consumos: true } });
     if (!lote) throw new ErroNegocio("Lote não encontrado.");
+    if (lote.excluidoEm) throw new ErroNegocio("Esta entrada de matéria-prima foi excluída.");
     if (lote.status !== "QUARENTENA") throw new ErroNegocio("Somente lotes em quarentena aguardam decisão.");
     const depois = await tx.loteMateriaPrima.update({
       where: { id: lote.id },
@@ -239,11 +241,8 @@ export async function decidirLote(ctx: Ctx, loteId: string, decisao: "LIBERADO" 
 }
 
 /** Saldo em estoque (kg) de cada lote = recebido − consumido em produção. */
+/** Saída (kg) de cada lote = dosado em produção + vendido diretamente (controles excluídos não contam). */
 export async function saldosLotes(tenantId: string, loteIds?: string[]) {
-  const consumos = await prisma.producaoConsumoLote.groupBy({
-    by: ["loteMateriaPrimaId"],
-    where: { lote: { tenantId }, ...(loteIds ? { loteMateriaPrimaId: { in: loteIds } } : {}) },
-    _sum: { quantidadeUtilizadaKg: true },
-  });
-  return new Map(consumos.map((c) => [c.loteMateriaPrimaId, num(c._sum.quantidadeUtilizadaKg)]));
+  const saidas = await saldosMp(prisma, tenantId, loteIds);
+  return new Map([...saidas].map(([id, s]) => [id, s.producao + s.venda]));
 }

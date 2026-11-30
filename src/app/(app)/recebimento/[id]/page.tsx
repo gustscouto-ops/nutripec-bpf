@@ -10,7 +10,8 @@ import { Alerta, Cabecalho, Dl, Selo } from "@/components/ui";
 import { COR_STATUS_LOTE, ROTULO_STATUS_LOTE, data, dataHora, kg } from "@/lib/formato";
 import { COR_STATUS_NC, ROTULO_STATUS_NC } from "@/lib/servicos/nc";
 import { DecisaoRt } from "./decisao";
-import { BlocoVerificacao } from "@/components/bloco-verificacao";
+import { AvisoExcluido, BlocoControle } from "@/components/bloco-controle";
+import { exclusaoDe, situacaoControle } from "@/lib/servicos/controles";
 
 export const metadata = { title: "Recebimento" };
 
@@ -30,6 +31,10 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
   const respostas = rq.respostas as unknown as Respostas;
   const campos = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[]; // campos da revisão em que foi assinado
   const lote = rq.loteMp;
+  const [exclusao, situacao] = await Promise.all([
+    lote ? exclusaoDe("ENTRADA_MP", lote.id) : exclusaoDe("RQ", rq.id),
+    situacaoControle(prisma, ctx.tenantId, "RQ", rq.id),
+  ]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -43,6 +48,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
           </>
         }
       />
+      <AvisoExcluido exclusao={exclusao} />
       {novo && (
         <Alerta tipo={rq.status === "CONFORME" ? "sucesso" : "aviso"}>
           Registro assinado. Lote interno <b className="font-mono">{c.codigoLoteInterno}</b>{" "}
@@ -141,7 +147,17 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
         />
       </section>
 
-      <BlocoVerificacao ctx={ctx} rq={rq} />
+      <BlocoControle
+        ctx={ctx}
+        tipo="ENTRADA_MP"
+        id={rq.id}
+        autorId={rq.userIdAssinatura}
+        verificacao={rq.verificacao}
+        excluido={!!rq.excluidoEm}
+        naoConforme={rq.status === "NAO_CONFORME"}
+        bloqueioExclusao={situacao.bloqueio}
+        voltarPara="/recebimento"
+      />
 
       {lote && lote.status !== "QUARENTENA" && lote.decisaoRtEm && (
         <section className="cartao">

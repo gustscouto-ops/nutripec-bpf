@@ -17,6 +17,7 @@ export default async function Rqs({ searchParams }: { searchParams: Promise<{ po
   const pagina = Math.max(1, Number(p) || 1);
   const where: Prisma.RqExecucaoWhereInput = {
     tenantId: ctx.tenantId,
+    excluidoEm: null,
     ...(pop ? { modelo: { pop: { numeroPop: Number(pop) } } } : {}),
     ...(rq ? { codigoRq: rq } : {}),
     ...(status === "NAO_CONFORME" || status === "CONFORME" ? { status } : {}),

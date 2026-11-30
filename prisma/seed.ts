@@ -7,7 +7,9 @@ import bcrypt from "bcryptjs";
 import { sincronizarCatalogo } from "../src/lib/rq/sincronizar";
 import { registrarExecucaoRq, modeloEfetivo } from "../src/lib/servicos/rq";
 import { chaveDia, meiaNoite, partesBrt } from "../src/lib/agenda";
-import { salvarProduto, aprovarFormula } from "../src/lib/servicos/formula";
+import { salvarProduto, aprovarFormula, definirGrupoSensibilidade } from "../src/lib/servicos/formula";
+import { criarOrdemDia, flushingDisponivel } from "../src/lib/servicos/ordem-dia";
+import { registrarVendaDireta } from "../src/lib/servicos/venda-direta";
 import { registrarRecebimento } from "../src/lib/servicos/recebimento";
 import { registrarOrdem, registrarExpedicao, lotesDisponiveis } from "../src/lib/servicos/producao";
 import type { Ctx } from "../src/lib/auth";
@@ -73,6 +75,7 @@ async function main() {
     { nome: "Carlos Mendes", email: "ceo@nutripec.demo", perfil: "CEO", cargo: "Diretor", tenants: [fabrica.id] },
     { nome: "Dra. Ana Ribeiro", email: "rt@nutripec.demo", perfil: "RT", reg: "CRMV-SP 12345", cargo: "Médica Veterinária RT", tenants: [fabrica.id], alertas: true },
     { nome: "João Silva", email: "operador@nutripec.demo", perfil: "OPERADOR", cargo: "Operador de recebimento", tenants: [fabrica.id] },
+    { nome: "Paula Souza", email: "monitor@nutripec.demo", perfil: "MONITOR", cargo: "Monitora de BPF", tenants: [fabrica.id] },
     { nome: "Marina Costa", email: "consultor@nutripec.demo", perfil: "CONSULTOR", reg: "CRZ 4567", cargo: "Consultora BPF", tenants: [fabrica.id, fabrica2.id] },
     { nome: "Fiscal MAPA", email: "auditor@nutripec.demo", perfil: "AUDITOR", cargo: "Auditor Fiscal Federal Agropecuário", tenants: [fabrica.id] },
   ];
@@ -173,7 +176,7 @@ async function main() {
   });
   await aprovarFormula(ctx("RT"), c130.id);
 
-  await salvarProduto(ctx("RT"), null, {
+  const sm80 = await salvarProduto(ctx("RT"), null, {
     codigo: "SM80",
     nome: "Sal Mineral 80 P",
     especieDestino: "Bovinos",
@@ -190,6 +193,11 @@ async function main() {
       { materiaPrimaId: mp.PMX, quantidadeBateladaKg: 120 },
     ],
   });
+
+  await aprovarFormula(ctx("RT"), sm80.id);
+  // POP 05 — matriz de sensibilidade: o sal mineral (grupo 2) vem antes do concentrado com ureia (grupo 3)
+  await definirGrupoSensibilidade(ctx("RT"), sm80.id, 2);
+  await definirGrupoSensibilidade(ctx("RT"), c130.id, 3);
 
   // Recebimentos de demonstração (todos conformes, exceto um milho com umidade alta → quarentena)
   const conforme = (umidade: number) => ({
@@ -222,14 +230,34 @@ async function main() {
     fotos: [],
   });
 
-  // Produção e expedição de demonstração
+  // POP 05 — Ordem do Dia de hoje: ontem terminou no C130 (grupo 3), então o SM80 (grupo 2) exige limpeza com fubá
+  const ordemDia = await criarOrdemDia(ctx("MONITOR"), {
+    data: chaveDia(new Date()),
+    ultimaRacaoAnteriorId: c130.id,
+    itens: [{ produtoId: c130.id, quantidadeKg: 4000 }, { produtoId: sm80.id, quantidadeKg: 1500 }],
+  });
+  const itemC130 = ordemDia.itens.find((i) => i.produtoId === c130.id)!;
+
+  // POP 09 — Produção do C130 amarrada à Ordem do Dia, reaproveitando o flushing do grupo 3 no lugar do milho
   const produto = await prisma.produto.findUniqueOrThrow({ where: { id: c130.id }, include: { itens: true } });
   const disp = await lotesDisponiveis(fabrica.id, produto.itens.map((i) => i.materiaPrimaId));
+  const flushing = (await flushingDisponivel(prisma, fabrica.id)).find((f) => f.grupo === 3);
   const consumos = produto.itens.map((i) => ({
     loteMateriaPrimaId: disp.find((l) => l.materiaPrimaId === i.materiaPrimaId)!.id,
-    quantidadeKg: Number(i.quantidadeBateladaKg) * 4,
+    quantidadeKg: Number(i.quantidadeBateladaKg) * 4 - (flushing && i.materiaPrimaId === mp.MIL ? flushing.saldoKg : 0),
   }));
-  const ordem = await registrarOrdem(ctx("OPERADOR"), { produtoId: c130.id, turno: "MANHA", misturador: "Misturador horizontal 1 t", numeroBateladas: 4, consumos });
+  const ordem = await registrarOrdem(ctx("MONITOR"), {
+    produtoId: c130.id, turno: "MANHA", misturador: "Misturador horizontal 1 t", ordemDiaItemId: itemC130.id, tempoMisturaMin: 5,
+    flushing: flushing ? { itemId: flushing.id, kg: flushing.saldoKg, substituiMpId: mp.MIL } : null,
+    consumos,
+  });
+
+  // POP 01 — Venda direta de parte de um lote de milho
+  const loteMilho = disp.find((l) => l.materiaPrimaId === mp.MIL)!;
+  await registrarVendaDireta(ctx("MONITOR"), {
+    loteMateriaPrimaId: loteMilho.id, clienteNome: "Sítio Boa Esperança", clienteDocumento: "987.654.321-00", clienteCidadeUf: "Orlândia/SP",
+    numeroNf: "45100", quantidadeKg: 2000, placaVeiculo: "RTY5U67",
+  });
   await registrarExpedicao(ctx("OPERADOR"), {
     producaoOrdemId: ordem.id, clienteNome: "Fazenda Santa Luzia", clienteDocumento: "123.456.789-00", clienteCidadeUf: "Barretos/SP",
     numeroNf: "45001", placaVeiculo: "QWE4R56", quantidadeSacas: 100,

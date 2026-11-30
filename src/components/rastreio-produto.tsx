@@ -23,7 +23,30 @@ export async function RastreioProduto({ tenantId, ordemId }: { tenantId: string;
             ["Sequência do dia", `${ordem.sequenciaDia}ª ordem`],
             ["Turno / misturador", `${ROTULO_TURNO[ordem.turno]} · ${ordem.misturador ?? "—"}`],
             ["Operador responsável", ordem.operadorNome],
-            ["Bateladas", `${ordem.numeroBateladas} × ${kg(num(ordem.produto.tamanhoBateladaKg))}`],
+            [
+              "Ordem do Dia (POP 05)",
+              ordem.ordemDiaItem ? (
+                <Link href={`/ordem-do-dia/${ordem.ordemDiaItem.ordemDia.id}`} className="link">
+                  nº {String(ordem.ordemDiaItem.ordemDia.numero).padStart(4, "0")} de {ordem.ordemDiaItem.ordemDia.data.split("-").reverse().join("/")} · {ordem.ordemDiaItem.sequencia}ª ração
+                  {ordem.ordemDiaItem.limpezaPrevia ? " · com limpeza prévia" : ""}
+                </Link>
+              ) : (
+                "Lançada sem Ordem do Dia"
+              ),
+            ],
+            ["Total da ordem", ordem.quantidadeKg ? kg(num(ordem.quantidadeKg)) : kg(ordem.numeroBateladas * num(ordem.produto.tamanhoBateladaKg))],
+            ["Batidas", `${ordem.numeroBateladas} (batida de referência ${kg(num(ordem.produto.tamanhoBateladaKg))})`],
+            ["Tempo de mistura", ordem.tempoMisturaMin ? `${ordem.tempoMisturaMin} min` : "—"],
+            [
+              "Flushing reaproveitado",
+              ordem.flushingItem && ordem.flushingKg ? (
+                <Link href={`/ordem-do-dia/${ordem.flushingItem.ordemDia.id}`} className="link">
+                  {kg(num(ordem.flushingKg))} do lote {ordem.flushingItem.loteFlushing} ({ordem.flushingItem.ordemDia.data.split("-").reverse().join("/")})
+                </Link>
+              ) : (
+                "—"
+              ),
+            ],
             ["Fórmula", `versão ${ordem.versaoFormula}${ordem.produto.aprovadoRtNome ? ` · RT ${ordem.produto.aprovadoRtNome}` : ""}`],
             ["Sacas produzidas", numero(ordem.quantidadeSacasProduzidas)],
             ["Expedidas / em estoque", `${numero(r.expedido)} / ${numero(r.saldoSacas)}`],

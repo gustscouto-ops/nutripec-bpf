@@ -24,7 +24,7 @@ export default async function Painel() {
     tarefas(t),
     prisma.naoConformidade.count({ where: { tenantId: t, status: { in: ["ABERTA", "EM_TRATAMENTO", "AGUARDANDO_VERIFICACAO"] } } }),
     prisma.naoConformidade.count({ where: { tenantId: t, status: { in: ["ABERTA", "EM_TRATAMENTO"] }, prazo: { lt: new Date() } } }),
-    prisma.rqExecucao.groupBy({ by: ["codigoRq", "status"], where: { tenantId: t, dataHoraExecucao: { gte: ha30 } }, _count: true }),
+    prisma.rqExecucao.groupBy({ by: ["codigoRq", "status"], where: { tenantId: t, excluidoEm: null, dataHoraExecucao: { gte: ha30 } }, _count: true }),
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" }, select: { numeroPop: true, titulo: true } }),
   ]);
   const conformidadePop = pops.map((p) => {
@@ -35,13 +35,13 @@ export default async function Painel() {
   });
 
   const [rqsHoje, rqs30, quarentena, formulasPendentes, ordensHoje, producao30, ultimos, ncs90] = await Promise.all([
-    prisma.rqExecucao.groupBy({ by: ["status"], where: { tenantId: t, dataHoraExecucao: { gte: hoje } }, _count: true }),
-    prisma.rqExecucao.groupBy({ by: ["status"], where: { tenantId: t, dataHoraExecucao: { gte: ha30 } }, _count: true }),
-    prisma.loteMateriaPrima.count({ where: { tenantId: t, status: "QUARENTENA" } }),
+    prisma.rqExecucao.groupBy({ by: ["status"], where: { tenantId: t, excluidoEm: null, dataHoraExecucao: { gte: hoje } }, _count: true }),
+    prisma.rqExecucao.groupBy({ by: ["status"], where: { tenantId: t, excluidoEm: null, dataHoraExecucao: { gte: ha30 } }, _count: true }),
+    prisma.loteMateriaPrima.count({ where: { tenantId: t, excluidoEm: null, status: "QUARENTENA" } }),
     prisma.produto.count({ where: { tenantId: t, ativo: true, statusFormula: { not: "APROVADA" } } }),
     prisma.producaoOrdem.aggregate({ where: { tenantId: t, dataHoraInicio: { gte: hoje } }, _count: true, _sum: { quantidadeSacasProduzidas: true } }),
     prisma.producaoOrdem.groupBy({ by: ["produtoId"], where: { tenantId: t, dataHoraInicio: { gte: ha30 } }, _sum: { quantidadeSacasProduzidas: true, numeroBateladas: true } }),
-    prisma.rqExecucao.findMany({ where: { tenantId: t }, include: { modelo: true }, orderBy: { dataHoraExecucao: "desc" }, take: 6 }),
+    prisma.rqExecucao.findMany({ where: { tenantId: t, excluidoEm: null }, include: { modelo: true }, orderBy: { dataHoraExecucao: "desc" }, take: 6 }),
     prisma.loteMateriaPrima.groupBy({ by: ["fornecedorId", "status"], where: { tenantId: t, dataRecebimento: { gte: ha90 } }, _count: true }),
   ]);
 

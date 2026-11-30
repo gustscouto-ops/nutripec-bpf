@@ -24,9 +24,7 @@ export function BlocoVerificacao({ ctx, rq }: { ctx: Ctx; rq: { id: string; stat
           ]}
         />
       ) : !pode(ctx, "rq:verificar") ? (
-        <p className="text-sm text-slate-600">O Administrador/RT da fábrica confere este registro e assina a verificação.</p>
-      ) : rq.userIdAssinatura === ctx.userId ? (
-        <p className="text-sm text-slate-600">Você monitorou e assinou este registro. A verificação precisa ser feita por outra pessoa (outro Administrador/RT).</p>
+        <p className="text-sm text-slate-600">O RT (verificador) da fábrica confere este registro e assina a verificação.</p>
       ) : (
         <VerificarRq rqId={rq.id} naoConforme={rq.status === "NAO_CONFORME"} />
       )}

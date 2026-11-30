@@ -23,7 +23,7 @@ export default async function Pops() {
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" } }),
     modelosEfetivos(ctx.tenantId, { incluirInativos: true }),
     itsEfetivas(ctx.tenantId),
-    prisma.rqExecucao.groupBy({ by: ["codigoRq"], where: { tenantId: ctx.tenantId }, _count: true, _max: { dataHoraExecucao: true } }),
+    prisma.rqExecucao.groupBy({ by: ["codigoRq"], where: { tenantId: ctx.tenantId, excluidoEm: null }, _count: true, _max: { dataHoraExecucao: true } }),
   ]);
   const porCodigo = new Map(execucoes.map((e) => [e.codigoRq, e]));
   const agora = Date.now();
