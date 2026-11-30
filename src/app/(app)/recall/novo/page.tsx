@@ -18,7 +18,7 @@ type Busca = { inicio?: string; q?: string; mp?: string; op?: string };
 export default async function NovoRecall({ searchParams }: { searchParams: Promise<Busca> }) {
   const ctx = await exigirCtx();
   await exigirFuncionalidade(ctx, "recall");
-  if (!pode(ctx.perfil, "recall:registrar")) return <Alerta>Somente o RT ou o consultor registram simulados e recolhimentos.</Alerta>;
+  if (!pode(ctx, "recall:registrar")) return <Alerta>Somente o Administrador/RT da fábrica registra simulados e recolhimentos.</Alerta>;
   const sp = await searchParams;
   const inicio = Number(sp.inicio);
   if (!inicio) redirect(`/recall/novo?${new URLSearchParams({ ...(sp as Record<string, string>), inicio: String(Date.now()) })}`);

@@ -1,3 +1,5 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
+import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
@@ -17,6 +19,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
   const { id } = await params;
   const { novo } = await searchParams;
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Registro da qualidade" novo={!!novo} />;
   const rq = await prisma.rqExecucao.findFirst({
     where: { id, tenantId: ctx.tenantId },
     include: { modelo: { include: { pop: true } }, fotos: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },

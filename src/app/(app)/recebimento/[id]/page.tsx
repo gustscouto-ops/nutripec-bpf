@@ -1,3 +1,4 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
@@ -19,6 +20,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
   const { id } = await params;
   const { novo } = await searchParams;
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Recebimento de carga" novo={!!novo} lancar={{ href: "/recebimento/novo", rotulo: "+ Registrar outra carga" }} />;
   const rq = await prisma.rqExecucao.findFirst({
     where: { id, tenantId: ctx.tenantId },
     include: { modelo: { include: { pop: true } }, fotos: true, loteMp: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
@@ -152,7 +154,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
       )}
 
       {lote?.status === "QUARENTENA" &&
-        (pode(ctx.perfil, "lote:decidir") ? (
+        (pode(ctx, "lote:decidir") ? (
           <DecisaoRt loteId={lote.id} nomeUsuario={ctx.nome} />
         ) : (
           <Alerta tipo="aviso">Lote em quarentena: aguarda decisão do Responsável Técnico. Não pode ser usado na produção.</Alerta>

@@ -1,3 +1,5 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
+import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
@@ -13,6 +15,7 @@ export const metadata = { title: "Recall" };
 
 export default async function RecallDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Recall e simulados" />;
   await exigirFuncionalidade(ctx, "recall");
   const { id } = await params;
   const { novo } = await searchParams;

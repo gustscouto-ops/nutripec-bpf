@@ -27,7 +27,7 @@ export default async function MateriasPrimas() {
       <Cabecalho
         titulo="Matérias-primas e insumos"
         subtitulo="O prefixo define o código do lote interno gerado no recebimento (ex.: BIC-03102026)."
-        acoes={pode(ctx.perfil, "cadastros:editar") && <BotaoLink href="/materias-primas/novo">+ Nova matéria-prima</BotaoLink>}
+        acoes={pode(ctx, "cadastros:editar") && <BotaoLink href="/materias-primas/novo">+ Nova matéria-prima</BotaoLink>}
       />
       <div className="cartao overflow-x-auto p-0 sm:p-0">
         {mps.length ? (

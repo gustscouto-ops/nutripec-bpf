@@ -19,7 +19,7 @@ export default async function Fornecedores() {
       <Cabecalho
         titulo="Fornecedores"
         subtitulo="Qualificação de fornecedores e matérias-primas autorizadas (POP 01). Só fornecedores aprovados podem entregar."
-        acoes={pode(ctx.perfil, "cadastros:editar") && <BotaoLink href="/fornecedores/novo">+ Novo fornecedor</BotaoLink>}
+        acoes={pode(ctx, "cadastros:editar") && <BotaoLink href="/fornecedores/novo">+ Novo fornecedor</BotaoLink>}
       />
       <div className="cartao overflow-x-auto p-0 sm:p-0">
         {fornecedores.length ? (

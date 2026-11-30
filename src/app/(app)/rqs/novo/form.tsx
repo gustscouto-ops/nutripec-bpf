@@ -16,6 +16,7 @@ export function FormRq({
   referencia,
   maxFotos,
   usuario,
+  lancamento,
   chaveRascunho,
   its,
 }: {
@@ -24,6 +25,8 @@ export function FormRq({
   referencia: { rotulo: string; atrasado: boolean; chave: string };
   maxFotos: number;
   usuario: string;
+  /** Quem não é Administrador/RT só lança os dados; o Administrador/RT confere e assina. */
+  lancamento?: boolean;
   chaveRascunho: string;
   its: { id: string; codigo: string; titulo: string }[];
 }) {
@@ -172,6 +175,7 @@ export function FormRq({
             declaracao={`Eu, ${usuario}, declaro que realizei as verificações do ${modelo.codigoRq} referentes a ${referencia.rotulo} e que as informações são verdadeiras.`}
             pendente={pendente || !online}
             onAssinar={assinar}
+            {...(lancamento ? { titulo: "Confirmar lançamento", rotuloBotao: "Lançar dados" } : {})}
           />
         </div>
       )}

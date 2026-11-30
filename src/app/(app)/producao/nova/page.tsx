@@ -1,3 +1,4 @@
+import { ehAdminRt } from "@/lib/permissions";
 import { exigirCtx } from "@/lib/auth";
 import { prisma, num } from "@/lib/db";
 import { pode } from "@/lib/permissions";
@@ -9,7 +10,7 @@ export const metadata = { title: "Nova ordem de produção" };
 
 export default async function NovaOrdem() {
   const ctx = await exigirCtx();
-  if (!pode(ctx.perfil, "operacao:registrar")) return <Alerta>Seu perfil não registra produção.</Alerta>;
+  if (!pode(ctx, "operacao:registrar")) return <Alerta>Seu perfil não registra produção.</Alerta>;
   const produtos = await prisma.produto.findMany({
     where: { tenantId: ctx.tenantId, ativo: true, statusFormula: "APROVADA" },
     include: { itens: { include: { materiaPrima: { select: { nomeComercial: true } } }, orderBy: { ordemDosagem: "asc" } } },
@@ -31,6 +32,7 @@ export default async function NovaOrdem() {
       lotes={lotes}
       tolerancia={TOLERANCIA_DESVIO_PCT}
       usuario={ctx.nome}
+      lancamento={!ehAdminRt(ctx)}
       pendentes={pendentes}
     />
   );

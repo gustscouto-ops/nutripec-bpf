@@ -46,7 +46,7 @@ export function Assinatura({
           }}
         />
         <button type="button" disabled={!senha || pendente} onClick={() => onAssinar(senha)} className={perigo ? "btn-perigo" : "btn-primario"}>
-          {pendente ? "Assinando…" : rotuloBotao}
+          {pendente ? "Enviando…" : rotuloBotao}
         </button>
       </div>
     </div>

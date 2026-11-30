@@ -72,7 +72,7 @@ export default async function Rotulo({ params, searchParams }: { params: Promise
               ))}
             </div>
             <p className="text-xs text-slate-500">Fonte do corpo no ZPL: {fonteCorpo} dots (203 dpi).</p>
-            {r.aprovada && pode(ctx.perfil, "operacao:registrar") ? (
+            {r.aprovada && pode(ctx, "operacao:registrar") ? (
               <form action="/api/rotulo" method="get" className="space-y-2">
                 <input type="hidden" name="produto" value={id} />
                 <input type="hidden" name="tamanho" value={tamanho} />

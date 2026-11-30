@@ -1,14 +1,15 @@
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ROTULO_PERFIL } from "@/lib/permissions";
-import { Cabecalho, Selo } from "@/components/ui";
+import { Alerta, Cabecalho, Selo } from "@/components/ui";
 import { alternarAcesso, alternarAdministrador, salvarAlertas } from "./actions";
 import { FormUsuario } from "./form";
 
 export const metadata = { title: "Usuários" };
 
-export default async function Usuarios() {
+export default async function Usuarios({ searchParams }: { searchParams: Promise<{ empresa?: string }> }) {
   const ctx = await exigirCtx("usuarios:gerenciar");
+  const { empresa } = await searchParams;
   const membros = await prisma.membership.findMany({
     where: { tenantId: ctx.tenantId },
     include: { user: true },
@@ -17,6 +18,11 @@ export default async function Usuarios() {
   return (
     <div className="mx-auto max-w-6xl">
       <Cabecalho titulo="Usuários e perfis" subtitulo="Só o Administrador da fábrica libera, revoga e reativa acessos. Controle de acesso por empresa. Um mesmo login pode atuar em várias fábricas (ex.: consultor). Quem tem alertas marcados recebe o resumo diário de RQs atrasados e NCs por e-mail e WhatsApp." />
+      {empresa === "nova" && (
+        <div className="mb-4">
+          <Alerta tipo="sucesso">Empresa {ctx.tenantNome} cadastrada. Agora adicione os usuários dela: só você (Administrador/RT) vê, assina e confere os controles; os demais lançam os dados.</Alerta>
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="cartao overflow-x-auto p-0 sm:p-0">
           <table className="tabela">

@@ -1,3 +1,5 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
+import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import { exigirCtx } from "@/lib/auth";
 import { buscarLotes } from "@/lib/servicos/rastreabilidade";
@@ -8,6 +10,7 @@ export const metadata = { title: "Rastreabilidade" };
 
 export default async function Rastreabilidade({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Rastreabilidade" />;
   const { q = "" } = await searchParams;
   const r = await buscarLotes(ctx.tenantId, q);
   return (

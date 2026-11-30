@@ -1,3 +1,4 @@
+import { ehAdminRt } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -15,7 +16,7 @@ export const metadata = { title: "Registrar RQ" };
 export default async function NovoRq({ searchParams }: { searchParams: Promise<{ modelo?: string; ref?: string }> }) {
   const ctx = await exigirCtx();
   const { modelo: modeloId, ref } = await searchParams;
-  if (!pode(ctx.perfil, "operacao:registrar")) return <Alerta>Seu perfil não registra RQs.</Alerta>;
+  if (!pode(ctx, "operacao:registrar")) return <Alerta>Seu perfil não registra RQs.</Alerta>;
   const pedido = modeloId ? await prisma.rqModelo.findFirst({ where: { id: modeloId, OR: [{ tenantId: null }, { tenantId: ctx.tenantId }] } }) : null;
   if (!pedido) redirect("/tarefas");
   if (pedido.codigoRq === CODIGO_RQ_RECEBIMENTO) redirect("/recebimento/novo");
@@ -39,6 +40,7 @@ export default async function NovoRq({ searchParams }: { searchParams: Promise<{
       referencia={referencia}
       maxFotos={MAX_FOTOS}
       usuario={ctx.nome}
+      lancamento={!ehAdminRt(ctx)}
       chaveRascunho={`rascunho-${modelo.codigoRq}-${referencia.chave}-${ctx.tenantId}-${ctx.userId}`}
       its={its.filter((i) => i.ativo).map((i) => ({ id: i.id, codigo: i.codigo, titulo: i.titulo }))}
     />

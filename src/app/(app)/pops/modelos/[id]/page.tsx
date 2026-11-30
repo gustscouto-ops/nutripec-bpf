@@ -14,7 +14,7 @@ export const metadata = { title: "Personalizar RQ" };
 
 export default async function PersonalizarModelo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salvo?: string }> }) {
   const ctx = await exigirCtx();
-  if (!pode(ctx.perfil, "formulario:customizar")) return <Alerta>Somente o RT ou o consultor personalizam formulários.</Alerta>;
+  if (!pode(ctx, "formulario:customizar")) return <Alerta>Somente o RT ou o consultor personalizam formulários.</Alerta>;
   const { id } = await params;
   const { salvo } = await searchParams;
   const pedido = await prisma.rqModelo.findFirst({ where: { id, OR: [{ tenantId: null }, { tenantId: ctx.tenantId }] } });

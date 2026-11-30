@@ -57,6 +57,7 @@ export function FormRecebimento({
   regraLote,
   maxFotos,
   usuario,
+  lancamento,
   chaveRascunho,
 }: {
   opcoes: Opcao[];
@@ -65,6 +66,7 @@ export function FormRecebimento({
   regraLote: string;
   maxFotos: number;
   usuario: string;
+  lancamento?: boolean;
   chaveRascunho: string;
 }) {
   const router = useRouter();
@@ -304,6 +306,7 @@ export function FormRecebimento({
             declaracao={`Eu, ${usuario}, declaro que realizei a inspeção desta carga e que as informações registradas são verdadeiras.`}
             pendente={pendente || !online}
             onAssinar={assinar}
+            {...(lancamento ? { titulo: "Confirmar lançamento", rotuloBotao: "Lançar dados" } : {})}
           />
         </section>
       )}

@@ -1,3 +1,4 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
 import Link from "next/link";
 import type { StatusNc } from "@prisma/client";
 import { exigirCtx } from "@/lib/auth";
@@ -12,6 +13,7 @@ const ABERTAS: StatusNc[] = ["ABERTA", "EM_TRATAMENTO", "AGUARDANDO_VERIFICACAO"
 
 export default async function Ncs({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Não conformidades" lancar={{ href: "/nao-conformidades/nova", rotulo: "+ Registrar NC" }} />;
   const { filtro = "abertas" } = await searchParams;
   const agora = new Date();
   const where =
@@ -35,7 +37,7 @@ export default async function Ncs({ searchParams }: { searchParams: Promise<{ fi
       <Cabecalho
         titulo="Não conformidades"
         subtitulo="Ação imediata → causa raiz e ação preventiva → execução → verificação de eficácia pelo RT."
-        acoes={pode(ctx.perfil, "operacao:registrar") && <BotaoLink href="/nao-conformidades/nova">+ Registrar NC</BotaoLink>}
+        acoes={pode(ctx, "operacao:registrar") && <BotaoLink href="/nao-conformidades/nova">+ Registrar NC</BotaoLink>}
       />
       <div className="mb-4 flex flex-wrap gap-2">
         {filtros.map(([v, r]) => (

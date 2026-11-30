@@ -1,3 +1,4 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
 import Link from "next/link";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -9,6 +10,7 @@ export const metadata = { title: "Produção" };
 
 export default async function Producao() {
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Produção" lancar={{ href: "/producao/nova", rotulo: "+ Nova ordem de produção" }} />;
   const ordens = await prisma.producaoOrdem.findMany({
     where: { tenantId: ctx.tenantId },
     include: { produto: { select: { codigo: true, nome: true } }, expedicoes: { select: { quantidadeSacas: true } }, _count: { select: { consumos: true } } },
@@ -20,7 +22,7 @@ export default async function Producao() {
       <Cabecalho
         titulo="Produção e sequenciamento"
         subtitulo="POP 05 — cada ordem registra a sequência do dia e os lotes de matéria-prima dosados (base da rastreabilidade)."
-        acoes={pode(ctx.perfil, "operacao:registrar") && <BotaoLink href="/producao/nova">+ Nova ordem de produção</BotaoLink>}
+        acoes={pode(ctx, "operacao:registrar") && <BotaoLink href="/producao/nova">+ Nova ordem de produção</BotaoLink>}
       />
       <div className="cartao overflow-x-auto p-0 sm:p-0">
         {ordens.length ? (

@@ -15,7 +15,7 @@ export const metadata = { title: "Manual de BPF" };
 export default async function ManualBpf() {
   const ctx = await exigirCtx();
   await exigirFuncionalidade(ctx, "manual-bpf");
-  if (!pode(ctx.perfil, "dossie:gerar")) return <Alerta>Seu perfil não emite o Manual de BPF. Peça ao RT ou ao responsável da empresa.</Alerta>;
+  if (!pode(ctx, "dossie:gerar") && !pode(ctx, "empresa:configurar")) return <Alerta>Seu perfil não emite o Manual de BPF. Peça ao RT ou ao responsável da empresa.</Alerta>;
   const hoje = new Date();
   const [{ dados, salvo }, emissoes] = await Promise.all([
     dadosManual(ctx.tenantId, hoje),
@@ -42,7 +42,7 @@ export default async function ManualBpf() {
       </section>
       {vencida && <Alerta tipo="aviso">A emissão tem mais de um ano. Use “Nova emissão anual”, salve e gere o PDF para imprimir a nova edição.</Alerta>}
 
-      <FormManual inicial={dados} hoje={chaveDia(hoje)} podeEditar={pode(ctx.perfil, "empresa:configurar")} />
+      <FormManual inicial={dados} hoje={chaveDia(hoje)} podeEditar={pode(ctx, "empresa:configurar")} />
 
       <section className="cartao space-y-3">
         <h2 className="font-semibold">Edições emitidas</h2>

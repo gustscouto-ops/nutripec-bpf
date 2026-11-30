@@ -59,6 +59,12 @@ export async function criarAuditado<T extends { id: string }>(
   return novo;
 }
 
+/** Trava extra do isolamento entre empresas: nunca altera nem apaga registro de outra empresa. */
+function garantirMesmaEmpresa(ctx: Ctx, modelo: ModeloAuditado, id: string, registro: unknown) {
+  const dono = modelo === "tenant" ? id : (registro as { tenantId?: string | null }).tenantId;
+  if (dono && dono !== ctx.tenantId) throw new Error("Registro não encontrado");
+}
+
 export async function atualizarAuditado<T extends { id: string }>(
   tx: Tx,
   ctx: Ctx,
@@ -69,6 +75,7 @@ export async function atualizarAuditado<T extends { id: string }>(
 ): Promise<T> {
   const antes = await delegate(tx, modelo).findUnique({ where: { id } });
   if (!antes) throw new Error("Registro não encontrado");
+  garantirMesmaEmpresa(ctx, modelo, id, antes);
   const depois = (await delegate(tx, modelo).update({ where: { id }, data })) as T;
   await registrarAuditoria(tx, ctx, { tabela: modelo, registroId: id, acao, antes, depois });
   return depois;
@@ -77,6 +84,7 @@ export async function atualizarAuditado<T extends { id: string }>(
 export async function excluirAuditado(tx: Tx, ctx: Ctx, modelo: ModeloAuditado, id: string) {
   const antes = await delegate(tx, modelo).findUnique({ where: { id } });
   if (!antes) throw new Error("Registro não encontrado");
+  garantirMesmaEmpresa(ctx, modelo, id, antes);
   await delegate(tx, modelo).delete({ where: { id } });
   await registrarAuditoria(tx, ctx, { tabela: modelo, registroId: id, acao: "DELETE", antes });
 }

@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import type { Perfil } from "@prisma/client";
 import { prisma } from "./db";
 import { COOKIE_SESSAO, lerSessao, assinarSessao, OPCOES_COOKIE, type DadosSessao } from "./session";
-import { pode, SO_ADMINISTRADOR, type Permissao } from "./permissions";
+import { pode, SO_ADMIN_RT, SO_ADMINISTRADOR, type Permissao } from "./permissions";
 
 export type Ctx = {
   userId: string;
@@ -33,7 +33,7 @@ export async function encerrarSessao() {
   jar.delete(COOKIE_SESSAO);
 }
 
-async function ipAtual() {
+export async function ipAtual() {
   const h = await headers();
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? null;
 }
@@ -60,8 +60,14 @@ export async function exigirCtx(permissao?: Permissao): Promise<Ctx> {
     administrador: vinculo.administrador,
     ip: await ipAtual(),
   };
-  if (permissao && !pode(ctx.perfil, permissao, ctx.administrador)) {
-    throw new Error(SO_ADMINISTRADOR.includes(permissao) ? "Somente o Administrador da fábrica pode fazer isto." : "Seu perfil não tem permissão para esta ação.");
+  if (permissao && !pode(ctx, permissao)) {
+    throw new Error(
+      SO_ADMINISTRADOR.includes(permissao)
+        ? "Somente o Administrador da fábrica pode fazer isto."
+        : SO_ADMIN_RT.includes(permissao)
+          ? "Somente o Administrador/RT da fábrica pode fazer isto."
+          : "Seu perfil não tem permissão para esta ação.",
+    );
   }
   return ctx;
 }

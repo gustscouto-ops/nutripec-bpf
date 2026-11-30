@@ -181,7 +181,7 @@ describe("verificação e PDFs", () => {
     const { execucao } = await registrarExecucaoRq(operador, { modeloId: m.id, respostas, fotos: [] }, { agora: AGORA });
     rqId = execucao.id;
     expect(execucao.versaoModelo).toBe(8);
-    await expect(verificarRq(operador, rqId)).rejects.toThrow(/outra pessoa/);
+    await expect(verificarRq(operador, rqId)).rejects.toThrow(/Administrador\/RT/); // operador só lança os dados
     const v = await verificarRq(rt, rqId, "Conferido.");
     expect(v.hash).toHaveLength(64);
     expect(v.registroProfissional).toBe("CRMV/MG 1627/Z");

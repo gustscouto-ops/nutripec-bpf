@@ -23,11 +23,11 @@ afterAll(() => prisma.$disconnect());
 describe("permissões do Administrador", () => {
   it("usuários e funcionalidades dependem só da marca de Administrador, não do perfil", () => {
     for (const perfil of ["CEO", "RT", "CONSULTOR", "OPERADOR", "AUDITOR"] as const) {
-      expect(pode(perfil, "usuarios:gerenciar")).toBe(false);
-      expect(pode(perfil, "funcionalidades:liberar")).toBe(false);
-      expect(pode(perfil, "usuarios:gerenciar", true)).toBe(true);
+      expect(pode({ perfil }, "usuarios:gerenciar")).toBe(false);
+      expect(pode({ perfil }, "funcionalidades:liberar")).toBe(false);
+      expect(pode({ perfil, administrador: true }, "usuarios:gerenciar")).toBe(true);
     }
-    expect(pode("RT", "formula:aprovar", false)).toBe(true);
+    expect(pode({ perfil: "RT", administrador: false }, "formula:aprovar")).toBe(true);
   });
 });
 

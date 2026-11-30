@@ -10,7 +10,7 @@ export const metadata = { title: "Editar instrução" };
 
 export default async function EditarIt({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await exigirCtx();
-  if (!pode(ctx.perfil, "formulario:customizar")) return <Alerta>Somente o RT ou o consultor editam instruções.</Alerta>;
+  if (!pode(ctx, "formulario:customizar")) return <Alerta>Somente o RT ou o consultor editam instruções.</Alerta>;
   const { id } = await params;
   const it = await prisma.instrucaoTrabalho.findFirst({ where: { id, OR: [{ tenantId: null }, { tenantId: ctx.tenantId }] }, include: { pop: true } });
   if (!it) notFound();

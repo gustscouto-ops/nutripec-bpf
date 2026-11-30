@@ -17,8 +17,8 @@ const UM_ANO = 365 * 24 * 3600_000;
 
 export default async function Pops() {
   const ctx = await exigirCtx();
-  const customiza = pode(ctx.perfil, "formulario:customizar");
-  const registra = pode(ctx.perfil, "operacao:registrar");
+  const customiza = pode(ctx, "formulario:customizar");
+  const registra = pode(ctx, "operacao:registrar");
   const [pops, modelos, its, execucoes] = await Promise.all([
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" } }),
     modelosEfetivos(ctx.tenantId, { incluirInativos: true }),

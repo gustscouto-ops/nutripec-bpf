@@ -1,3 +1,5 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
+import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { exigirCtx } from "@/lib/auth";
@@ -10,6 +12,7 @@ export const metadata = { title: "Registros da qualidade" };
 
 export default async function Rqs({ searchParams }: { searchParams: Promise<{ pop?: string; rq?: string; status?: string; p?: string }> }) {
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Registros da qualidade (RQs)" />;
   const { pop, rq, status, p = "1" } = await searchParams;
   const pagina = Math.max(1, Number(p) || 1);
   const where: Prisma.RqExecucaoWhereInput = {

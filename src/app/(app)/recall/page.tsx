@@ -1,3 +1,4 @@
+import { SoAdminRt } from "@/components/so-admin-rt";
 import Link from "next/link";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -11,6 +12,7 @@ export const metadata = { title: "Recall e simulados" };
 
 export default async function Recalls() {
   const ctx = await exigirCtx();
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Recall e simulados" />;
   await exigirFuncionalidade(ctx, "recall");
   const lista = await prisma.recallRegistro.findMany({
     where: { tenantId: ctx.tenantId },
@@ -24,7 +26,7 @@ export default async function Recalls() {
         titulo="Recall e simulados"
         subtitulo="POP 09: a partir de um lote suspeito, o sistema cruza entrada, produção e expedição e mede o tempo de rastreio. O simulado assinado registra o RQ 9.1 do semestre."
         acoes={
-          pode(ctx.perfil, "recall:registrar") && (
+          pode(ctx, "recall:registrar") && (
             <Link href={`/recall/novo?inicio=${Date.now()}`} className="btn-primario">
               Iniciar simulado
             </Link>

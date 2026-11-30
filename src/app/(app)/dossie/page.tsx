@@ -26,7 +26,7 @@ function presets(hoje: Date) {
 export default async function Dossie({ searchParams }: { searchParams: Promise<{ inicio?: string; fim?: string }> }) {
   const ctx = await exigirCtx();
   await exigirFuncionalidade(ctx, "dossie");
-  if (!pode(ctx.perfil, "dossie:gerar")) return <Alerta>Seu perfil não gera o dossiê de fiscalização. Peça ao RT ou ao responsável da empresa.</Alerta>;
+  if (!pode(ctx, "dossie:gerar")) return <Alerta>Seu perfil não gera o dossiê de fiscalização. Peça ao RT ou ao responsável da empresa.</Alerta>;
   const hoje = new Date();
   const opcoes = presets(hoje);
   const sp = await searchParams;
