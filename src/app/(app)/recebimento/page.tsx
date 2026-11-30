@@ -33,7 +33,7 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-7xl">
       <Cabecalho
         titulo="Recebimento de matérias-primas"
-        subtitulo="POP 01 · RQ 1.2 — Recebimento e Inspeção de Carga. Cada carga gera um lote interno rastreável."
+        subtitulo="POP 01 · RQ 1.2 — Recebimento e Inspeção de Carga. Cada carga entra no estoque pelo Nº do Lote informado."
         acoes={pode(ctx, "operacao:registrar") && <BotaoLink href="/recebimento/novo">+ Registrar carga</BotaoLink>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -56,7 +56,7 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
           <table className="tabela">
             <thead>
               <tr>
-                <th>Lote interno</th>
+                <th>Nº do Lote</th>
                 <th>Matéria-prima</th>
                 <th>Fornecedor / NF</th>
                 <th>Recebido</th>
@@ -74,7 +74,7 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
                   <td>{l.materiaPrima.nomeComercial}</td>
                   <td>
                     {l.fornecedor.razaoSocial}
-                    <div className="text-xs text-slate-500">NF {l.numeroNf}{l.loteFornecedor && ` · lote forn. ${l.loteFornecedor}`}</div>
+                    <div className="text-xs text-slate-500">NF {l.numeroNf}</div>
                   </td>
                   <td className="whitespace-nowrap">
                     {dataHora(l.dataRecebimento)}

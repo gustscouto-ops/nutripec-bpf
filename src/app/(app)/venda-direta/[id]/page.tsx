@@ -33,7 +33,7 @@ export default async function VendaDiretaDetalhe({ params, searchParams }: { par
           <h2 className="mb-2 font-semibold">Origem (entrada da MP)</h2>
           <Dl
             itens={[
-              ["Lote interno", <Link key="l" href={`/rastreabilidade/lote-mp/${v.lote.id}`} className="link font-mono">{v.lote.codigoLoteInterno}</Link>],
+              ["Nº do Lote", <Link key="l" href={`/rastreabilidade/lote-mp/${v.lote.id}`} className="link font-mono">{v.lote.codigoLoteInterno}</Link>],
               ["Matéria-prima", v.lote.materiaPrima.nomeComercial],
               ["Fornecedor", `${v.lote.fornecedor.razaoSocial}${v.lote.fornecedor.cnpj ? ` · ${v.lote.fornecedor.cnpj}` : ""}`],
               ["NF de entrada", v.lote.numeroNf],

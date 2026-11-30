@@ -51,9 +51,7 @@ export type ClienteRecall = {
   documento: string | null;
   cidadeUf: string | null;
   sacas: number;
-  /** MP vendida direto ao cliente (Venda Direta, POP 01). */
-  kgVendaDireta?: number;
-  envios: { nf: string; data: string; lote: string; sacas: number; placa: string | null; kg?: number }[];
+  envios: { nf: string; data: string; lote: string; sacas: number; placa: string | null }[];
 };
 
 export type ResultadoRecall = {
@@ -159,16 +157,6 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
     };
   });
 
-  // Venda direta de MP suspeita: o cliente recebeu a matéria-prima sem transformação
-  for (const l of lotes) {
-    for (const v of l.vendasDiretas) {
-      const chave = `${v.clienteNome.trim().toLowerCase()}|${v.clienteDocumento ?? ""}`;
-      const c = clientes.get(chave) ?? { nome: v.clienteNome, documento: v.clienteDocumento, cidadeUf: v.clienteCidadeUf, sacas: 0, envios: [] };
-      c.kgVendaDireta = (c.kgVendaDireta ?? 0) + num(v.quantidadeKg);
-      c.envios.push({ nf: v.numeroNf, data: v.dataHora.toISOString(), lote: `${l.codigoLoteInterno} (venda direta de MP)`, sacas: 0, placa: v.placaVeiculo, kg: num(v.quantidadeKg) });
-      clientes.set(chave, c);
-    }
-  }
   const listaClientes = [...clientes.values()].sort((a, b) => b.sacas - a.sacas);
   return {
     alvo,

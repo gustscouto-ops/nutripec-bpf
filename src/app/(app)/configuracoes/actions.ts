@@ -14,10 +14,6 @@ export async function salvarEmpresa(_: unknown, form: FormData) {
   const r = await executar(async () => {
     const ctx = await exigirCtx("empresa:configurar");
     const t = (k: string) => String(form.get(k) ?? "").trim() || null;
-    const regraLoteMp = t("regraLoteMp");
-    const regraLoteProd = t("regraLoteProd");
-    if (!regraLoteMp?.includes("{PREFIXO}")) throw new ErroNegocio("A regra do lote de matéria-prima precisa conter {PREFIXO}.");
-    if (!regraLoteProd?.includes("{CODIGO}")) throw new ErroNegocio("A regra do lote de produto precisa conter {CODIGO}.");
     const cnpj = formatarCnpj(t("cnpj") ?? "");
     await prisma.$transaction(async (tx) => {
       // o CNPJ identifica a fábrica: não pode repetir o de outra empresa cadastrada
@@ -30,8 +26,6 @@ export async function salvarEmpresa(_: unknown, form: FormData) {
         registroMapa: t("registroMapa"),
         endereco: t("endereco"),
         cidadeUf: t("cidadeUf"),
-        regraLoteMp,
-        regraLoteProd,
       });
     });
   }, "Configurações salvas.");

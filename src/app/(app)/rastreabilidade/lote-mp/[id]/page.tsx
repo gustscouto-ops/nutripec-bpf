@@ -40,7 +40,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           itens={[
             ["Matéria-prima", lote.materiaPrima.nomeComercial],
             ["Fornecedor", `${lote.fornecedor.razaoSocial} · CNPJ ${lote.fornecedor.cnpj}`],
-            ["NF / lote do fornecedor", `${lote.numeroNf} / ${lote.loteFornecedor ?? "—"}`],
+            ["NF de entrada", lote.numeroNf],
             ["Recebido em", dataHora(lote.dataRecebimento)],
             ["Validade", data(lote.dataValidade)],
             [
@@ -53,7 +53,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             ],
             ["Recebido", kg(num(lote.quantidadeKg))],
             ["Consumido em produção", kg(r.consumidoKg)],
-            ["Vendido direto (Venda Direta MP)", kg(r.vendidoKg)],
+            ["Baixa por venda direta", kg(r.vendidoKg)],
             ["Saldo no estoque de MP", kg(r.saldoKg)],
           ]}
         />
@@ -61,11 +61,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="cartao"><div className="text-xs font-semibold text-slate-500 uppercase">Lotes de produto afetados</div><div className="text-3xl font-bold">{r.ordens.length}</div></div>
-        <div className="cartao"><div className="text-xs font-semibold text-slate-500 uppercase">Clientes atingidos</div><div className="text-3xl font-bold">{r.clientes.length + r.clientesVendaDireta.length}</div></div>
+        <div className="cartao"><div className="text-xs font-semibold text-slate-500 uppercase">Clientes atingidos</div><div className="text-3xl font-bold">{r.clientes.length}</div></div>
         <div className="cartao"><div className="text-xs font-semibold text-slate-500 uppercase">Sacas ainda em estoque</div><div className="text-3xl font-bold">{numero(r.sacasEmEstoque)}</div></div>
       </div>
       {r.ordens.length > 0 && (
-        <Alerta tipo="aviso">Em caso de recall: bloqueie as {numero(r.sacasEmEstoque)} sacas em estoque e contate os {r.clientes.length + r.clientesVendaDireta.length} cliente(s) abaixo.</Alerta>
+        <Alerta tipo="aviso">Em caso de recall: bloqueie as {numero(r.sacasEmEstoque)} sacas em estoque e contate os {r.clientes.length} cliente(s) abaixo.</Alerta>
       )}
 
       <section className="cartao">
@@ -117,19 +117,16 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </section>
 
       <section className="cartao">
-        <h2 className="mb-3 font-semibold">Clientes que compraram a matéria-prima direto (Venda Direta MP)</h2>
-        {r.clientesVendaDireta.length ? (
+        <h2 className="mb-3 font-semibold">Baixas do estoque por venda direta (POP 01)</h2>
+        {r.baixasVendaDireta.length ? (
           <table className="tabela">
-            <thead><tr><th>Data</th><th>Cliente</th><th>CPF/CNPJ</th><th>Cidade/UF</th><th>NF</th><th className="text-right">Quantidade</th></tr></thead>
+            <thead><tr><th>Data</th><th>Venda</th><th className="text-right">Quantidade</th></tr></thead>
             <tbody>
-              {r.clientesVendaDireta.map((c) => (
-                <tr key={c.id}>
-                  <td className="whitespace-nowrap">{dataHora(c.data)}</td>
-                  <td className="font-medium"><Link href={`/venda-direta/${c.id}`} className="link">{c.cliente}</Link></td>
-                  <td>{c.documento ?? "—"}</td>
-                  <td>{c.cidadeUf ?? "—"}</td>
-                  <td>{c.nf}</td>
-                  <td className="text-right tabular-nums">{kg(c.kg)}</td>
+              {r.baixasVendaDireta.map((v) => (
+                <tr key={v.id}>
+                  <td className="whitespace-nowrap">{dataHora(v.data)}</td>
+                  <td><Link href={`/venda-direta/${v.id}`} className="link font-mono">nº {String(v.numero).padStart(4, "0")}</Link></td>
+                  <td className="text-right tabular-nums">{kg(v.kg)}</td>
                 </tr>
               ))}
             </tbody>

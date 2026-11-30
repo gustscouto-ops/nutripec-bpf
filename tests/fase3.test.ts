@@ -52,7 +52,7 @@ beforeAll(async () => {
     data: { tenantId: tenant.id, razaoSocial: "Forn", cnpj: "1", statusQualificacao: "APROVADO", materiasPrimas: { create: [{ materiaPrimaId: mp.id, homologado: true }, { materiaPrimaId: milho.id, homologado: true }] } },
   });
   // lote com RQ 1.2 (recebimento completo) e lote lançado sem inspeção (gera pendência)
-  ids.fos = (await registrarRecebimento(ctx, { fornecedorId: forn.id, materiaPrimaId: mp.id, numeroNf: "882", quantidadeKg: 100, respostas: checklistOk, fotos: [] })).lote.id;
+  ids.fos = (await registrarRecebimento(ctx, { fornecedorId: forn.id, materiaPrimaId: mp.id, numeroNf: "882", loteFornecedor: "LT-882", quantidadeKg: 100, respostas: checklistOk, fotos: [] })).lote.id;
   ids.mil = (
     await prisma.loteMateriaPrima.create({
       data: { tenantId: tenant.id, materiaPrimaId: milho.id, fornecedorId: forn.id, codigoLoteInterno: `MIL-${uid}`, numeroNf: "1", quantidadeKg: 2000, status: "LIBERADO", aprovado: true },

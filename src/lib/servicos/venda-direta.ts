@@ -8,7 +8,7 @@ import { saldosMp } from "./controles";
 
 /**
  * POP 01 — Venda Direta de Matéria-Prima: saída de um lote de MP vendido sem transformação.
- * Baixa o saldo do lote e fecha a rastreabilidade entrada (fornecedor/NF) → cliente.
+ * Dá baixa no saldo do lote para acompanhar quanto sobra de cada lote para a produção (POP 09).
  */
 
 export type VendaDiretaInput = {

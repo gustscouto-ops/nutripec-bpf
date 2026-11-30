@@ -104,16 +104,8 @@ export async function rastrearParaFrente(tenantId: string, loteId: string) {
       clientes.set(chave, c);
     }
   }
-  // Venda direta (POP 01): a MP vai ao cliente sem transformação
-  const clientesVendaDireta = lote.vendasDiretas.map((v) => ({
-    cliente: v.clienteNome,
-    documento: v.clienteDocumento,
-    cidadeUf: v.clienteCidadeUf,
-    kg: num(v.quantidadeKg),
-    nf: v.numeroNf,
-    data: v.dataHora,
-    id: v.id,
-  }));
+  // Venda direta (POP 01): só baixa o estoque do lote; não entra na rastreabilidade até o cliente
+  const baixasVendaDireta = lote.vendasDiretas.map((v) => ({ id: v.id, numero: v.numero, data: v.dataHora, kg: num(v.quantidadeKg) }));
   return {
     lote,
     consumidoKg,
@@ -121,7 +113,7 @@ export async function rastrearParaFrente(tenantId: string, loteId: string) {
     saldoKg: num(lote.quantidadeKg) - consumidoKg - vendidoKg,
     ordens,
     clientes: [...clientes.values()],
-    clientesVendaDireta,
+    baixasVendaDireta,
     sacasEmEstoque: ordens.reduce((s, o) => s + o.saldoSacas, 0),
   };
 }

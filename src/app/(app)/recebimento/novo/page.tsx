@@ -34,7 +34,6 @@ export default async function NovoRecebimento() {
       opcoes={opcoes}
       campos={modelo.campos as unknown as CampoRq[]}
       titulo={`POP 0${modelo.pop.numeroPop} · ${modelo.codigoRq} — ${modelo.titulo}`}
-      regraLote={tenant.regraLoteMp}
       maxFotos={MAX_FOTOS}
       usuario={ctx.nome}
       lancamento={!ehAdminRt(ctx)}

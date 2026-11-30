@@ -10,6 +10,7 @@ import { Alerta, Cabecalho, Selo } from "@/components/ui";
 import { BotaoImprimir } from "@/components/imprimir";
 import { AvisoExcluido, BlocoControle } from "@/components/bloco-controle";
 import { dataHora, kg, numero } from "@/lib/formato";
+import { codigoLoteProduto } from "@/lib/lote";
 
 export const metadata = { title: "Ordem do Dia" };
 
@@ -94,10 +95,13 @@ export default async function OrdemDiaDetalhe({ params, searchParams }: { params
                   <td>
                     {i.producao && !i.producao.excluidoEm ? (
                       verTudo ? <Link href={`/producao/${i.producao.id}`} className="link font-mono">{i.producao.codigoLoteProduzido}</Link> : <span className="font-mono">{i.producao.codigoLoteProduzido}</span>
-                    ) : !o.excluidoEm && pode(ctx, "operacao:registrar") ? (
-                      <Link href={`/producao/nova?item=${i.id}`} className="btn-secundario nao-imprimir">Lançar produção</Link>
                     ) : (
-                      "—"
+                      <div className="space-y-1">
+                        <div className="font-mono text-slate-500" title="Lote previsto: nº da ordem + data da produção">{codigoLoteProduto(i.sequencia, new Date(`${o.data}T12:00:00-03:00`))}</div>
+                        {!o.excluidoEm && pode(ctx, "operacao:registrar") && (
+                          <Link href={`/producao/nova?item=${i.id}`} className="btn-secundario nao-imprimir">Lançar produção</Link>
+                        )}
+                      </div>
                     )}
                   </td>
                   <td className="hidden print:table-cell"></td>

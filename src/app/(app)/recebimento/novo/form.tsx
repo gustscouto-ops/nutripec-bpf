@@ -6,7 +6,6 @@ import { Fotos, anexarFotos, type Foto } from "@/components/fotos";
 import { Assinatura } from "@/components/assinatura";
 import { Alerta, Campo } from "@/components/ui";
 import { avaliarRespostas, type CampoRq, type Respostas } from "@/lib/rq/campos";
-import { aplicarRegraLote } from "@/lib/lote";
 import { acaoRegistrarRecebimento } from "../actions";
 
 type Opcao = {
@@ -54,7 +53,6 @@ export function FormRecebimento({
   opcoes,
   campos,
   titulo,
-  regraLote,
   maxFotos,
   usuario,
   lancamento,
@@ -63,7 +61,6 @@ export function FormRecebimento({
   opcoes: Opcao[];
   campos: CampoRq[];
   titulo: string;
-  regraLote: string;
   maxFotos: number;
   usuario: string;
   lancamento?: boolean;
@@ -121,7 +118,6 @@ export function FormRecebimento({
   const par = opcoes.find((o) => o.fornecedorId === carga.fornecedorId && o.materiaPrimaId === carga.materiaPrimaId);
   const limites = { umidadeMaxPct: par?.umidadeMaxPct ?? null, temperaturaMaxC: par?.temperaturaMaxC ?? null };
   const avaliacao = avaliarRespostas(campos, respostas, limites);
-  const previaLote = par && agora ? aplicarRegraLote(regraLote, { PREFIXO: par.prefixo, data: agora, seq: 1 }) : null;
 
   const set = (k: keyof Carga) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setCarga((c) => ({ ...c, [k]: e.target.value }));
 
@@ -131,6 +127,7 @@ export function FormRecebimento({
       const e: Record<string, string> = {};
       if (!par) e.materiaPrimaId = "Selecione fornecedor e matéria-prima";
       if (!carga.numeroNf.trim()) e.numeroNf = "Obrigatório";
+      if (!carga.loteFornecedor.trim()) e.loteFornecedor = "Obrigatório";
       if (!(Number(carga.quantidadeKg.replace(",", ".")) > 0)) e.quantidadeKg = "Informe o peso";
       setErros(e);
       if (Object.keys(e).length) return;
@@ -240,17 +237,10 @@ export function FormRecebimento({
               {mpsDoFornecedor.map((o) => <option key={o.materiaPrimaId} value={o.materiaPrimaId}>{o.materiaPrima}</option>)}
             </select>
           </Campo>
-          {previaLote && (
-            <div className="rounded-lg bg-marca-50 p-3">
-              <div className="text-xs font-semibold text-marca-700 uppercase">Lote interno (gerado automaticamente)</div>
-              <div className="font-mono text-2xl font-bold text-marca-900">{previaLote}</div>
-              <div className="text-xs text-slate-600">Confirmado no momento da assinatura (recebe sufixo se já houver outro igual no dia).</div>
-            </div>
-          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Nº da nota fiscal *" erro={erros.numeroNf}><input value={carga.numeroNf} onChange={set("numeroNf")} inputMode="numeric" className="campo" /></Campo>
             <Campo rotulo="Peso total da carga (kg) *" erro={erros.quantidadeKg}><input value={carga.quantidadeKg} onChange={set("quantidadeKg")} inputMode="decimal" className="campo" /></Campo>
-            <Campo rotulo="Lote do fornecedor"><input value={carga.loteFornecedor} onChange={set("loteFornecedor")} className="campo" /></Campo>
+            <Campo rotulo="Nº do Lote *" erro={erros.loteFornecedor} ajuda="Número do lote da matéria-prima. É por ele que a produção e a venda direta dão baixa no estoque."><input value={carga.loteFornecedor} onChange={set("loteFornecedor")} className="campo uppercase" /></Campo>
             <Campo rotulo="Placa do veículo"><input value={carga.placaVeiculo} onChange={set("placaVeiculo")} className="campo uppercase" /></Campo>
             <Campo rotulo="Data de fabricação"><input type="date" value={carga.dataFabricacao} onChange={set("dataFabricacao")} className="campo" /></Campo>
             <Campo rotulo="Data de validade"><input type="date" value={carga.dataValidade} onChange={set("dataValidade")} className="campo" /></Campo>
@@ -288,7 +278,7 @@ export function FormRecebimento({
               <div><dt className="text-slate-500">Matéria-prima</dt><dd className="font-medium">{par.materiaPrima}</dd></div>
               <div><dt className="text-slate-500">NF</dt><dd className="font-medium">{carga.numeroNf}</dd></div>
               <div><dt className="text-slate-500">Peso</dt><dd className="font-medium">{carga.quantidadeKg} kg</dd></div>
-              <div><dt className="text-slate-500">Lote interno</dt><dd className="font-mono font-bold">{previaLote}</dd></div>
+              <div><dt className="text-slate-500">Nº do Lote</dt><dd className="font-mono font-bold">{carga.loteFornecedor.trim().toUpperCase()}</dd></div>
               <div><dt className="text-slate-500">Fotos</dt><dd className="font-medium">{fotos.length}</dd></div>
             </dl>
             <div className="mt-4">

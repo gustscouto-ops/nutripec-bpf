@@ -3,7 +3,7 @@ import { prisma, num } from "../db";
 import { registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
 import { hashAssinatura } from "../hash";
-import { gerarCodigoUnico } from "../lote";
+import { codigoUnico } from "../lote";
 import { periodoDoDia } from "../agenda";
 import { avaliarRespostas, type CampoRq, type Respostas } from "../rq/campos";
 import type { Ctx } from "../auth";
@@ -72,6 +72,8 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput) {
   const numeroNf = input.numeroNf?.trim();
   if (!numeroNf) throw new ErroNegocio("Informe o número da nota fiscal.", { numeroNf: "Obrigatório" });
   if (!(input.quantidadeKg > 0)) throw new ErroNegocio("Informe o peso total da carga.", { quantidadeKg: "Obrigatório" });
+  const numeroLote = (input.loteFornecedor ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+  if (!numeroLote) throw new ErroNegocio("Informe o Nº do Lote da matéria-prima.", { loteFornecedor: "Obrigatório" });
   validarFotos(input.fotos);
 
   const [tenant, modelo, vinculo] = await Promise.all([
@@ -112,9 +114,9 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput) {
         const periodo = periodoDoDia(agora);
         await travarRq(tx, ctx.tenantId, modelo.codigoRq);
         const numero = await proximoNumero(tx, ctx.tenantId, modelo.codigoRq);
-        const codigoLoteInterno = await gerarCodigoUnico(
-          tenant.regraLoteMp,
-          { PREFIXO: mp.prefixoLote, data: agora },
+        // o lote da MP é o Nº do Lote informado na entrada (sufixo -2, -3... se repetir)
+        const codigoLoteInterno = await codigoUnico(
+          numeroLote,
           async (c) => !!(await tx.loteMateriaPrima.findUnique({ where: { tenantId_codigoLoteInterno: { tenantId: ctx.tenantId, codigoLoteInterno: c } } })),
         );
 
@@ -128,7 +130,7 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput) {
           materiaPrima: { id: mp.id, nome: mp.nomeComercial, categoria: mp.categoria, unidade: mp.unidadeMedida },
           numeroNf,
           quantidadeKg: input.quantidadeKg,
-          loteFornecedor: input.loteFornecedor?.trim() || null,
+          loteFornecedor: numeroLote,
           dataFabricacao: input.dataFabricacao || null,
           dataValidade: input.dataValidade || null,
           placaVeiculo: input.placaVeiculo?.trim().toUpperCase() || null,

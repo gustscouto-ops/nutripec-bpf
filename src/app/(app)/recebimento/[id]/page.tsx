@@ -51,7 +51,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
       <AvisoExcluido exclusao={exclusao} />
       {novo && (
         <Alerta tipo={rq.status === "CONFORME" ? "sucesso" : "aviso"}>
-          Registro assinado. Lote interno <b className="font-mono">{c.codigoLoteInterno}</b>{" "}
+          Registro assinado. Nº do Lote <b className="font-mono">{c.codigoLoteInterno}</b>{" "}
           {rq.status === "CONFORME" ? "liberado para produção." : "em quarentena aguardando decisão do RT."}
         </Alerta>
       )}
@@ -68,7 +68,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
             ["Matéria-prima", c.materiaPrima.nome],
             ["Nota fiscal", c.numeroNf],
             ["Peso da carga", kg(c.quantidadeKg)],
-            ["Lote do fornecedor", c.loteFornecedor],
+            ["Nº do Lote", c.loteFornecedor],
             ["Fabricação / validade", `${data(c.dataFabricacao)} / ${data(c.dataValidade)}`],
             ["Veículo", [c.placaVeiculo, c.transportadora, c.motorista].filter(Boolean).join(" · ") || "—"],
             ["Data/hora do registro", dataHora(rq.dataHoraExecucao)],

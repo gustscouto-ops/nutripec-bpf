@@ -3,7 +3,7 @@ import { prisma, num } from "../db";
 import { registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
 import { hashAssinatura } from "../hash";
-import { gerarCodigoUnico, partesData } from "../lote";
+import { codigoLoteProduto, codigoUnico, partesData } from "../lote";
 import type { Ctx } from "../auth";
 import { saldosMp } from "./controles";
 
@@ -62,16 +62,16 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
         }
 
         // Ordem do Dia (POP 05): a produção cumpre um item planejado
-        let itemOrdem: { id: string; sequencia: number; quantidadeKg: number } | null = null;
+        let itemOrdem: { id: string; sequencia: number; quantidadeKg: number; dataOrdem: string } | null = null;
         if (input.ordemDiaItemId) {
           const item = await tx.ordemDiaItem.findFirst({
             where: { id: input.ordemDiaItemId, ordemDia: { tenantId: ctx.tenantId, excluidoEm: null } },
-            include: { producao: { select: { id: true } } },
+            include: { producao: { select: { id: true } }, ordemDia: { select: { data: true } } },
           });
           if (!item) throw new ErroNegocio("Item da Ordem do Dia não encontrado.");
           if (item.producao) throw new ErroNegocio("Este item da Ordem do Dia já foi produzido.");
           if (item.produtoId !== produto.id) throw new ErroNegocio("O produto não confere com o item da Ordem do Dia.");
-          itemOrdem = { id: item.id, sequencia: item.sequencia, quantidadeKg: num(item.quantidadeKg) };
+          itemOrdem = { id: item.id, sequencia: item.sequencia, quantidadeKg: num(item.quantidadeKg), dataOrdem: item.ordemDia.data };
         }
         const bateladaKg = num(produto.tamanhoBateladaKg);
         const totalKg = r3(input.quantidadeKg ?? (input.numeroBateladas ? bateladaKg * input.numeroBateladas : (itemOrdem?.quantidadeKg ?? 0)));
@@ -151,9 +151,10 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
         const agora = new Date();
         const sequenciaDia =
           itemOrdem?.sequencia ?? (await tx.producaoOrdem.count({ where: { tenantId: ctx.tenantId, excluidoEm: null, dataHoraInicio: { gte: inicioDoDia(agora) } } })) + 1;
-        const codigoLoteProduzido = await gerarCodigoUnico(
-          tenant.regraLoteProd,
-          { CODIGO: produto.codigo, data: agora },
+        // lote = nº da ordem (2 casas) + data da produção (a da Ordem do Dia, quando houver)
+        const dataProducao = itemOrdem ? new Date(`${itemOrdem.dataOrdem}T12:00:00-03:00`) : agora;
+        const codigoLoteProduzido = await codigoUnico(
+          codigoLoteProduto(sequenciaDia, dataProducao),
           async (c) => !!(await tx.producaoOrdem.findUnique({ where: { tenantId_codigoLoteProduzido: { tenantId: ctx.tenantId, codigoLoteProduzido: c } } })),
         );
         const sacas = input.quantidadeSacas && input.quantidadeSacas > 0 ? Math.floor(input.quantidadeSacas) : Math.floor(totalKg / num(produto.pesoSacariaKg));

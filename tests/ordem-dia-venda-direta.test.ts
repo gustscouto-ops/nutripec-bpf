@@ -58,8 +58,8 @@ beforeAll(async () => {
       },
     })
   ).id;
-  lote.MIL = (await registrarRecebimento(monitor, { fornecedorId, materiaPrimaId: mp.MIL, numeroNf: "10", quantidadeKg: 10000, respostas: checklistOk(), fotos: [] })).lote.id;
-  lote.SOJ = (await registrarRecebimento(monitor, { fornecedorId, materiaPrimaId: mp.SOJ, numeroNf: "11", quantidadeKg: 5000, respostas: checklistOk(), fotos: [] })).lote.id;
+  lote.MIL = (await registrarRecebimento(monitor, { fornecedorId, materiaPrimaId: mp.MIL, numeroNf: "10", loteFornecedor: "LT-10", quantidadeKg: 10000, respostas: checklistOk(), fotos: [] })).lote.id;
+  lote.SOJ = (await registrarRecebimento(monitor, { fornecedorId, materiaPrimaId: mp.SOJ, numeroNf: "11", loteFornecedor: "LT-11", quantidadeKg: 5000, respostas: checklistOk(), fotos: [] })).lote.id;
   // grupo 1: mais sensível (ex.: equinos); grupo 3: com aditivo (ex.: bovinos com monensina)
   for (const [codigo, grupo] of [["EQ1", 1], ["BOV3", 3]] as const) {
     const p = await salvarProduto(rt, null, {
@@ -75,6 +75,14 @@ beforeAll(async () => {
 });
 
 afterAll(() => prisma.$disconnect());
+
+describe("Entrada de MP pelo Nº do Lote", () => {
+  it("exige o Nº do Lote e usa ele como lote da matéria-prima", async () => {
+    await expect(registrarRecebimento(monitor, { fornecedorId, materiaPrimaId: mp.MIL, numeroNf: "12", quantidadeKg: 100, respostas: checklistOk(), fotos: [] })).rejects.toThrow(/Nº do Lote/);
+    const l = await prisma.loteMateriaPrima.findUniqueOrThrow({ where: { id: lote.MIL } });
+    expect(l.codigoLoteInterno).toBe("LT-10");
+  });
+});
 
 describe("regras da matriz de sensibilidade", () => {
   it("exige limpeza só ao voltar de um grupo maior para um menor", () => {
@@ -129,6 +137,9 @@ describe("Ordem do Dia → Produção → Venda Direta → rastreabilidade", () 
     expect(o.numeroBateladas).toBe(2);
     expect(o.quantidadeSacasProduzidas).toBe(80);
     expect(o.dataValidade).not.toBeNull();
+    // lote do produto = nº da ordem com 2 casas + data da produção (DDMMAA)
+    const [a, m, d] = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).split("-");
+    expect(o.codigoLoteProduzido).toBe(`01-${d}${m}${a.slice(2)}`);
     await expect(
       registrarOrdem(monitor, { produtoId: prod.EQ1, turno: "MANHA", ordemDiaItemId: itemEq, consumos: [{ loteMateriaPrimaId: lote.MIL, quantidadeKg: 1400 }, { loteMateriaPrimaId: lote.SOJ, quantidadeKg: 600 }] }),
     ).rejects.toThrow(/já foi produzid/);
@@ -148,7 +159,7 @@ describe("Ordem do Dia → Produção → Venda Direta → rastreabilidade", () 
     expect(tras!.ordem.flushingItem?.id).toBe(fls.id);
   });
 
-  it("venda direta baixa o saldo do lote e leva o cliente para a rastreabilidade", async () => {
+  it("venda direta só dá baixa no saldo do lote (não entra na rastreabilidade até o cliente)", async () => {
     const antes = (await lotesDisponiveis(rt.tenantId, [mp.MIL]))[0].saldoKg;
     expect(antes).toBe(10000 - 1400 - 400);
     await expect(registrarVendaDireta(monitor, { loteMateriaPrimaId: lote.MIL, clienteNome: "Sítio A", numeroNf: "500", quantidadeKg: 9000 })).rejects.toThrow(/Saldo insuficiente/);
@@ -158,7 +169,8 @@ describe("Ordem do Dia → Produção → Venda Direta → rastreabilidade", () 
     expect((await lotesDisponiveis(rt.tenantId, [mp.MIL]))[0].saldoKg).toBe(antes - 1000);
     const frente = await rastrearParaFrente(rt.tenantId, lote.MIL);
     expect(frente!.vendidoKg).toBe(1000);
-    expect(frente!.clientesVendaDireta.map((c) => c.cliente)).toEqual(["Sítio A"]);
+    expect(frente!.baixasVendaDireta.map((b) => b.kg)).toEqual([1000]);
+    expect(frente!.clientes.map((c) => c.cliente)).not.toContain("Sítio A");
   });
 
   it("o RT confere e assina os controles, inclusive os que ele mesmo lançou", async () => {

@@ -64,9 +64,9 @@ export async function RastreioProduto({ tenantId, ordemId }: { tenantId: string;
             <thead>
               <tr>
                 <th>Matéria-prima</th>
-                <th>Lote interno</th>
+                <th>Nº do Lote</th>
                 <th>Fornecedor</th>
-                <th>NF / lote forn.</th>
+                <th>NF de entrada</th>
                 <th>Recebimento (RQ 1.2)</th>
                 <th className="text-right">Dosado</th>
               </tr>
@@ -77,7 +77,7 @@ export async function RastreioProduto({ tenantId, ordemId }: { tenantId: string;
                   <td className="font-medium">{c.lote.materiaPrima.nomeComercial}</td>
                   <td className="font-mono"><Link href={`/rastreabilidade/lote-mp/${c.lote.id}`} className="link">{c.lote.codigoLoteInterno}</Link></td>
                   <td>{c.lote.fornecedor.razaoSocial}<div className="text-xs text-slate-500">CNPJ {c.lote.fornecedor.cnpj}</div></td>
-                  <td>NF {c.lote.numeroNf}<div className="text-xs text-slate-500">{c.lote.loteFornecedor ?? "—"}</div></td>
+                  <td>NF {c.lote.numeroNf}</td>
                   <td>
                     {c.lote.rqExecucao ? (
                       <Link href={`/recebimento/${c.lote.rqExecucao.id}`} className="link">nº {String(c.lote.rqExecucao.numero).padStart(4, "0")}</Link>

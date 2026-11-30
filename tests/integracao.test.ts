@@ -54,14 +54,14 @@ describe("fluxo completo de rastreabilidade", () => {
 
   it("bloqueia recebimento de MP não homologada", async () => {
     await expect(
-      registrarRecebimento(ctx, { fornecedorId, materiaPrimaId: mp.SOJ, numeroNf: "1", quantidadeKg: 100, respostas: checklistOk(), fotos: [] }),
+      registrarRecebimento(ctx, { fornecedorId, materiaPrimaId: mp.SOJ, numeroNf: "1", loteFornecedor: "LT-1", quantidadeKg: 100, respostas: checklistOk(), fotos: [] }),
     ).rejects.toThrow(/não homologada/);
   });
 
   it("recebe carga conforme → lote liberado com código automático", async () => {
-    const { lote, execucao } = await registrarRecebimento(ctx, { fornecedorId, materiaPrimaId: mp.MIL, numeroNf: "10", quantidadeKg: 5000, respostas: checklistOk(), fotos: [] });
+    const { lote, execucao } = await registrarRecebimento(ctx, { fornecedorId, materiaPrimaId: mp.MIL, numeroNf: "10", loteFornecedor: "LT-10", quantidadeKg: 5000, respostas: checklistOk(), fotos: [] });
     expect(lote.status).toBe("LIBERADO");
-    expect(lote.codigoLoteInterno).toMatch(/^MIL-\d{8}$/);
+    expect(lote.codigoLoteInterno).toBe("LT-10");
     expect(execucao.hashAssinatura).toHaveLength(64);
     expect(execucao.numero).toBe(1);
     loteMil = lote.id;
@@ -70,7 +70,7 @@ describe("fluxo completo de rastreabilidade", () => {
   it("carga com NC vai para quarentena, recebe sufixo e número sequencial", async () => {
     const r = checklistOk(16);
     const { lote, execucao } = await registrarRecebimento(ctx, {
-      fornecedorId, materiaPrimaId: mp.MIL, numeroNf: "11", quantidadeKg: 3000, fotos: [],
+      fornecedorId, materiaPrimaId: mp.MIL, numeroNf: "11", loteFornecedor: "LT-10", quantidadeKg: 3000, fotos: [],
       respostas: { ...r, umidade: { valor: 16, descricaoNc: "Umidade alta", acaoCorretiva: "Segregado no silo 3" } },
     });
     expect(lote.status).toBe("QUARENTENA");
@@ -81,7 +81,7 @@ describe("fluxo completo de rastreabilidade", () => {
 
   it("produção é bloqueada sem aprovação do RT", async () => {
     await prisma.fornecedorMateriaPrima.update({ where: { fornecedorId_materiaPrimaId: { fornecedorId, materiaPrimaId: mp.SOJ } }, data: { homologado: true } });
-    await registrarRecebimento(ctx, { fornecedorId, materiaPrimaId: mp.SOJ, numeroNf: "12", quantidadeKg: 2000, respostas: checklistOk(), fotos: [] });
+    await registrarRecebimento(ctx, { fornecedorId, materiaPrimaId: mp.SOJ, numeroNf: "12", loteFornecedor: "LT-12", quantidadeKg: 2000, respostas: checklistOk(), fotos: [] });
     const p = await salvarProduto(ctx, null, {
       codigo: "R1", nome: "Ração 1", pesoSacariaKg: 25, tamanhoBateladaKg: 1000, niveisGarantia: [], base: "percentual",
       itens: [{ materiaPrimaId: mp.MIL, percentual: 70 }, { materiaPrimaId: mp.SOJ, percentual: 30 }],
