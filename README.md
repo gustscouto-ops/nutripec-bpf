@@ -132,6 +132,13 @@ Ao subir, o contêiner roda `scripts/iniciar.sh`: `prisma migrate deploy`, atual
 - **Servidor próprio**: `docker compose -f docker-compose.prod.yml up -d --build` (Postgres junto) atrás de um proxy HTTPS.
 - **Alertas diários**: `.github/workflows/alertas.yml` chama `/api/cron/alertas` às 7h com os segredos `APP_URL` e `CRON_SECRET` do GitHub.
 
+## Administrador da fábrica e funcionalidades
+
+- Cada vínculo usuário×fábrica tem a marca **Administrador** (o RT). Só ele libera, revoga e reativa usuários e escolhe outros administradores (`/usuarios`), qualquer que seja o perfil.
+- **Funcionalidades** (`/funcionalidades`, só Administrador): catálogo em `src/lib/funcionalidades.ts`. Funcionalidade nova entra com `padrao: false` e só aparece na fábrica depois que o Administrador liga. Desligada, some do menu e as telas/downloads levam para o aviso de "não liberada" (`exigirFuncionalidade`). Nada é apagado; cada mudança vai para a trilha de auditoria.
+- **Atualizar sem perder dados**: `scripts/checar-migrations.mjs` (no GitHub, workflow "Conferência") barra migration que apaga tabela, coluna ou linhas, a não ser que tenha `-- destrutiva-aprovada: <motivo>`. A Render só publica depois que a conferência passa (`autoDeployTrigger: checksPass`).
+- **Produção na Render**: `render.yaml` cria app (US$ 7), Postgres pago com recuperação point-in-time (US$ 6) e disco de 1 GB em `/data` para fotos e PDFs.
+
 ## Decisões de arquitetura
 
 - **Multi-tenant por coluna `tenant_id`**: todo acesso passa por `exigirCtx()` (`src/lib/auth.ts`), que relê o vínculo

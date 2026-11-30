@@ -7,11 +7,13 @@ import { ROTULO_TIPO_RECALL, type ResultadoRecall } from "@/lib/servicos/recall"
 import { ResultadoRecallView } from "@/components/resultado-recall";
 import { Alerta, Cabecalho, Dl, Selo } from "@/components/ui";
 import { dataHora } from "@/lib/formato";
+import { exigirFuncionalidade } from "@/lib/servicos/funcionalidades";
 
 export const metadata = { title: "Recall" };
 
 export default async function RecallDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
   const ctx = await exigirCtx();
+  await exigirFuncionalidade(ctx, "recall");
   const { id } = await params;
   const { novo } = await searchParams;
   const r = await prisma.recallRegistro.findFirst({ where: { id, tenantId: ctx.tenantId }, include: { rqExecucao: { select: { id: true, codigoRq: true, numero: true, status: true } } } });

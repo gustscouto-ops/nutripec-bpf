@@ -66,3 +66,14 @@ export async function salvarAlertas(membershipId: string, form: FormData) {
   });
   revalidatePath("/usuarios");
 }
+
+/** Administrador escolhe quem mais administra a fábrica (ex.: RT substituto). Não tira a própria marca. */
+export async function alternarAdministrador(membershipId: string) {
+  const ctx = await exigirCtx("usuarios:gerenciar");
+  await prisma.$transaction(async (tx) => {
+    const m = await tx.membership.findFirst({ where: { id: membershipId, tenantId: ctx.tenantId } });
+    if (!m || m.userId === ctx.userId) return;
+    await atualizarAuditado(tx, ctx, "membership", m.id, { administrador: !m.administrador });
+  });
+  revalidatePath("/usuarios");
+}

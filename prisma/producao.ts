@@ -2,7 +2,7 @@
  * Preparação do banco em produção (roda a cada deploy, depois do `prisma migrate deploy`).
  * - Atualiza os 9 POPs e os RQs padrão do sistema (nunca mexe nas versões das empresas).
  * - Primeiro acesso: se EMPRESA_CNPJ e ADMIN_EMAIL estiverem definidos, cria a empresa e o primeiro usuário
- *   (só o que ainda não existe). Não cria as fábricas de demonstração do seed.
+ *   como Administrador da fábrica (só o que ainda não existe). Não cria as fábricas de demonstração do seed.
  */
 import { PrismaClient, type Perfil } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -44,12 +44,12 @@ async function primeiroAcesso() {
     console.log(`Usuário criado: ${email}.`);
   }
 
-  const perfil = (env("ADMIN_PERFIL").toUpperCase() || "CONSULTOR") as Perfil;
+  const perfil = (env("ADMIN_PERFIL").toUpperCase() || "RT") as Perfil;
   if (!PERFIS.includes(perfil)) throw new Error(`ADMIN_PERFIL inválido: ${perfil}. Use ${PERFIS.join(", ")}.`);
   const vinculo = await prisma.membership.findUnique({ where: { userId_tenantId: { userId: user.id, tenantId: tenant.id } } });
   if (!vinculo) {
-    await prisma.membership.create({ data: { userId: user.id, tenantId: tenant.id, perfil, receberAlertas: true } });
-    console.log(`Acesso de ${email} à empresa ${tenant.razaoSocial} como ${perfil}.`);
+    await prisma.membership.create({ data: { userId: user.id, tenantId: tenant.id, perfil, receberAlertas: true, administrador: true } });
+    console.log(`Acesso de ${email} à empresa ${tenant.razaoSocial} como ${perfil} e Administrador.`);
   }
 }
 

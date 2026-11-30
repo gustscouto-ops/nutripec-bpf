@@ -1,0 +1,39 @@
+# Confere cada mudança antes de chegar à produção: banco sem perda de dados, tipos, testes e build.
+name: Conferência
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nutripec
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nutripec?schema=public
+      AUTH_SECRET: conferencia-automatica-0123456789abcdef
+      STORAGE_DIR: ./storage
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Mudanças no banco não apagam dados salvos
+        run: node scripts/checar-migrations.mjs
+      - name: Aplicar migrations num banco vazio
+        run: npx prisma migrate deploy
+      - name: Tipos
+        run: npm run lint
+      - name: Testes
+        run: npm test
+      - name: Build
+        run: npm run build

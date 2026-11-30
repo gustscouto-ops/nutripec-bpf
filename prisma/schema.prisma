@@ -60,6 +60,7 @@ model Tenant {
   identidade       IdentidadeRegistros?
   rqRevisoes       RqModeloRevisao[]
   rqVerificacoes   RqVerificacao[]
+  funcionalidades  FuncionalidadeEmpresa[]
 
   @@map("tenants")
 }
@@ -88,6 +89,8 @@ model Membership {
   cargo          String?
   ativo          Boolean  @default(true)
   receberAlertas Boolean  @default(false) @map("receber_alertas")
+  // Administrador da fábrica (o RT): único que libera acesso de usuários e ativa funcionalidades
+  administrador  Boolean  @default(false)
   createdAt      DateTime @default(now()) @map("created_at")
 
   user   User   @relation(fields: [userId], references: [id])
@@ -753,4 +756,20 @@ model ManualBpfEmissao {
   @@unique([tenantId, numero])
   @@unique([tenantId, hashDados])
   @@map("manual_bpf_emissoes")
+}
+
+/// Funcionalidade ligada ou desligada pelo Administrador da fábrica. Sem linha = padrão do catálogo (src/lib/funcionalidades.ts).
+model FuncionalidadeEmpresa {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  chave           String
+  ativa           Boolean
+  alteradoPorId   String   @map("alterado_por_id")
+  alteradoPorNome String   @map("alterado_por_nome")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, chave])
+  @@map("funcionalidades_empresa")
 }

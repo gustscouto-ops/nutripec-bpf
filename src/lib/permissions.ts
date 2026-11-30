@@ -13,10 +13,14 @@ export type Permissao =
   | "formulario:customizar"
   | "recall:registrar"
   | "dossie:gerar"
-  | "rq:verificar";
+  | "rq:verificar"
+  | "funcionalidades:liberar";
+
+/** Ações exclusivas do Administrador da fábrica (marca no vínculo), qualquer que seja o perfil. */
+export const SO_ADMINISTRADOR: Permissao[] = ["usuarios:gerenciar", "funcionalidades:liberar"];
 
 const MATRIZ: Record<Perfil, Permissao[]> = {
-  CEO: ["cadastros:editar", "operacao:registrar", "usuarios:gerenciar", "empresa:configurar", "auditoria:ver", "nc:tratar", "dossie:gerar"],
+  CEO: ["cadastros:editar", "operacao:registrar", "empresa:configurar", "auditoria:ver", "nc:tratar", "dossie:gerar"],
   RT: [
     "cadastros:editar",
     "formula:aprovar",
@@ -36,7 +40,6 @@ const MATRIZ: Record<Perfil, Permissao[]> = {
     "formula:aprovar",
     "lote:decidir",
     "operacao:registrar",
-    "usuarios:gerenciar",
     "empresa:configurar",
     "auditoria:ver",
     "nc:tratar",
@@ -50,7 +53,8 @@ const MATRIZ: Record<Perfil, Permissao[]> = {
   AUDITOR: ["auditoria:ver", "dossie:gerar"],
 };
 
-export function pode(perfil: Perfil, permissao: Permissao): boolean {
+export function pode(perfil: Perfil, permissao: Permissao, administrador = false): boolean {
+  if (SO_ADMINISTRADOR.includes(permissao)) return administrador;
   return MATRIZ[perfil].includes(permissao);
 }
 

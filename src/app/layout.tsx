@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: { default: "NutriPEC Gestão BPF", template: "%s · NutriPEC BPF" },
   description: "Gestão da Qualidade e Boas Práticas de Fabricação para fábricas de ração (IN MAPA 04/2007).",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icone.svg", apple: "/icone.svg" },
+  icons: { icon: "/icone.svg", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "NutriPEC BPF", statusBarStyle: "default" },
 };
 

@@ -8,11 +8,13 @@ import { dadosManual, emissaoVencida } from "@/lib/servicos/manual-bpf";
 import { Alerta, Cabecalho, Selo } from "@/components/ui";
 import { FormManual } from "./form";
 import { BotaoGerarManual } from "./gerar";
+import { exigirFuncionalidade } from "@/lib/servicos/funcionalidades";
 
 export const metadata = { title: "Manual de BPF" };
 
 export default async function ManualBpf() {
   const ctx = await exigirCtx();
+  await exigirFuncionalidade(ctx, "manual-bpf");
   if (!pode(ctx.perfil, "dossie:gerar")) return <Alerta>Seu perfil não emite o Manual de BPF. Peça ao RT ou ao responsável da empresa.</Alerta>;
   const hoje = new Date();
   const [{ dados, salvo }, emissoes] = await Promise.all([

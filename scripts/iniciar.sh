@@ -8,6 +8,9 @@ if [ "$(id -u)" = "0" ]; then
   HOME=/home/app exec setpriv --reuid=app --regid=app --init-groups sh "$0" "$@"
 fi
 mkdir -p "$DIR"
+# na Render o endereço público vem pronto
+APP_URL="${APP_URL:-$RENDER_EXTERNAL_URL}"
+export APP_URL
 if [ "$SEED_DEMO" = "1" ] && [ -z "$AUTH_SECRET" ]; then
   # demonstração sem segredo configurado: gera um a cada início (só desloga quem estiver usando)
   AUTH_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")

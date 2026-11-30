@@ -5,11 +5,13 @@ import { pode } from "@/lib/permissions";
 import { ROTULO_TIPO_RECALL } from "@/lib/servicos/recall";
 import { Cabecalho, Selo, Vazio } from "@/components/ui";
 import { dataHora } from "@/lib/formato";
+import { exigirFuncionalidade } from "@/lib/servicos/funcionalidades";
 
 export const metadata = { title: "Recall e simulados" };
 
 export default async function Recalls() {
   const ctx = await exigirCtx();
+  await exigirFuncionalidade(ctx, "recall");
   const lista = await prisma.recallRegistro.findMany({
     where: { tenantId: ctx.tenantId },
     orderBy: { numero: "desc" },

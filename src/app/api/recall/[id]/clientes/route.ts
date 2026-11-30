@@ -3,11 +3,13 @@ import { registrarAuditoria } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { csv } from "@/lib/csv";
 import type { ResultadoRecall } from "@/lib/servicos/recall";
+import { exigirFuncionalidade } from "@/lib/servicos/funcionalidades";
 
 /** Lista de clientes a notificar, uma linha por nota fiscal. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await exigirCtx();
+  await exigirFuncionalidade(ctx, "recall");
   const r = await prisma.recallRegistro.findFirst({ where: { id, tenantId: ctx.tenantId } });
   if (!r) return new Response("Não encontrado", { status: 404 });
   const res = r.resultado as unknown as ResultadoRecall;

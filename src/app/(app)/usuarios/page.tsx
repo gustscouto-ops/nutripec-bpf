@@ -2,7 +2,7 @@ import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ROTULO_PERFIL } from "@/lib/permissions";
 import { Cabecalho, Selo } from "@/components/ui";
-import { alternarAcesso, salvarAlertas } from "./actions";
+import { alternarAcesso, alternarAdministrador, salvarAlertas } from "./actions";
 import { FormUsuario } from "./form";
 
 export const metadata = { title: "Usuários" };
@@ -16,11 +16,11 @@ export default async function Usuarios() {
   });
   return (
     <div className="mx-auto max-w-6xl">
-      <Cabecalho titulo="Usuários e perfis" subtitulo="Controle de acesso por empresa. Um mesmo login pode atuar em várias fábricas (ex.: consultor). Quem tem alertas marcados recebe o resumo diário de RQs atrasados e NCs por e-mail e WhatsApp." />
+      <Cabecalho titulo="Usuários e perfis" subtitulo="Só o Administrador da fábrica libera, revoga e reativa acessos. Controle de acesso por empresa. Um mesmo login pode atuar em várias fábricas (ex.: consultor). Quem tem alertas marcados recebe o resumo diário de RQs atrasados e NCs por e-mail e WhatsApp." />
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="cartao overflow-x-auto p-0 sm:p-0">
           <table className="tabela">
-            <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Alertas diários</th><th>Acesso</th></tr></thead>
+            <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Alertas diários</th><th>Acesso</th><th>Administrador</th></tr></thead>
             <tbody>
               {membros.map((m) => (
                 <tr key={m.id} className={m.ativo ? "" : "opacity-50"}>
@@ -40,6 +40,16 @@ export default async function Usuarios() {
                     ) : (
                       <form action={alternarAcesso.bind(null, m.id)}>
                         <button className="text-sm font-medium text-marca-700 hover:underline">{m.ativo ? "Revogar" : "Reativar"}</button>
+                      </form>
+                    )}
+                  </td>
+                  <td>
+                    {m.userId === ctx.userId ? (
+                      <Selo cor="verde">Administrador</Selo>
+                    ) : (
+                      <form action={alternarAdministrador.bind(null, m.id)} className="flex items-center gap-2">
+                        {m.administrador && <Selo cor="verde">Sim</Selo>}
+                        <button className="text-sm font-medium text-marca-700 hover:underline">{m.administrador ? "Retirar" : "Tornar administrador"}</button>
                       </form>
                     )}
                   </td>

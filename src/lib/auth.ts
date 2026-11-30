@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import type { Perfil } from "@prisma/client";
 import { prisma } from "./db";
 import { COOKIE_SESSAO, lerSessao, assinarSessao, OPCOES_COOKIE, type DadosSessao } from "./session";
-import { pode, type Permissao } from "./permissions";
+import { pode, SO_ADMINISTRADOR, type Permissao } from "./permissions";
 
 export type Ctx = {
   userId: string;
@@ -13,6 +13,8 @@ export type Ctx = {
   tenantId: string;
   tenantNome: string;
   perfil: Perfil;
+  /** Administrador da fábrica: libera usuários e funcionalidades. */
+  administrador?: boolean;
   ip: string | null;
 };
 
@@ -55,10 +57,11 @@ export async function exigirCtx(permissao?: Permissao): Promise<Ctx> {
     tenantId: s.tid,
     tenantNome: vinculo.tenant.nomeFantasia ?? vinculo.tenant.razaoSocial,
     perfil: vinculo.perfil,
+    administrador: vinculo.administrador,
     ip: await ipAtual(),
   };
-  if (permissao && !pode(ctx.perfil, permissao)) {
-    throw new Error("Seu perfil não tem permissão para esta ação.");
+  if (permissao && !pode(ctx.perfil, permissao, ctx.administrador)) {
+    throw new Error(SO_ADMINISTRADOR.includes(permissao) ? "Somente o Administrador da fábrica pode fazer isto." : "Seu perfil não tem permissão para esta ação.");
   }
   return ctx;
 }
