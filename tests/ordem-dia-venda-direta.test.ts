@@ -162,15 +162,28 @@ describe("Ordem do Dia → Produção → Venda Direta → rastreabilidade", () 
   it("venda direta só dá baixa no saldo do lote (não entra na rastreabilidade até o cliente)", async () => {
     const antes = (await lotesDisponiveis(rt.tenantId, [mp.MIL]))[0].saldoKg;
     expect(antes).toBe(10000 - 1400 - 400);
-    await expect(registrarVendaDireta(monitor, { loteMateriaPrimaId: lote.MIL, clienteNome: "Sítio A", numeroNf: "500", quantidadeKg: 9000 })).rejects.toThrow(/Saldo insuficiente/);
-    const v = await registrarVendaDireta(monitor, { loteMateriaPrimaId: lote.MIL, clienteNome: "Sítio A", clienteCidadeUf: "Patos/MG", numeroNf: "500", quantidadeKg: 1000, placaVeiculo: "abc1d23" });
+    const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    await expect(registrarVendaDireta(monitor, { data: hoje, materiaPrimaId: mp.MIL, modoBaixa: "LOTE", loteMateriaPrimaId: lote.MIL, clienteNome: "Sítio A", numeroNf: "500", quantidadeKg: 9000 })).rejects.toThrow(/Saldo insuficiente/);
+    await expect(registrarVendaDireta(monitor, { data: hoje, materiaPrimaId: mp.MIL, modoBaixa: "LOTE", loteMateriaPrimaId: lote.SOJ, clienteNome: "Sítio A", quantidadeKg: 10 })).rejects.toThrow(/Lote sem saldo/);
+    const v = await registrarVendaDireta(monitor, { data: hoje, materiaPrimaId: mp.MIL, modoBaixa: "LOTE", loteMateriaPrimaId: lote.MIL, clienteNome: "Sítio A", numeroNf: "500", quantidadeKg: 1000 });
     expect(v.numero).toBe(1);
-    expect(v.placaVeiculo).toBe("ABC1D23");
+    expect(v.lotes.map((l) => l.loteMateriaPrimaId)).toEqual([lote.MIL]);
     expect((await lotesDisponiveis(rt.tenantId, [mp.MIL]))[0].saldoKg).toBe(antes - 1000);
     const frente = await rastrearParaFrente(rt.tenantId, lote.MIL);
     expect(frente!.vendidoKg).toBe(1000);
     expect(frente!.baixasVendaDireta.map((b) => b.kg)).toEqual([1000]);
     expect(frente!.clientes.map((c) => c.cliente)).not.toContain("Sítio A");
+  });
+
+  it("FIFO baixa primeiro o lote mais antigo e passa para o seguinte", async () => {
+    const novo = (await registrarRecebimento(monitor, { fornecedorId, materiaPrimaId: mp.MIL, numeroNf: "13", loteFornecedor: "LT-13", quantidadeKg: 2000, respostas: checklistOk(), fotos: [] })).lote.id;
+    const antigo = (await lotesDisponiveis(rt.tenantId, [mp.MIL])).find((l) => l.id === lote.MIL)!.saldoKg;
+    const v = await registrarVendaDireta(monitor, { data: new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }), materiaPrimaId: mp.MIL, modoBaixa: "FIFO", clienteNome: "Eduardo", quantidadeKg: antigo + 500 });
+    expect(v.lotes.map((l) => [l.loteMateriaPrimaId, Number(l.quantidadeKg)])).toEqual([[lote.MIL, antigo], [novo, 500]]);
+    await expect(registrarVendaDireta(monitor, { data: new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }), materiaPrimaId: mp.MIL, modoBaixa: "FIFO", clienteNome: "X", quantidadeKg: 1600 })).rejects.toThrow(/Saldo insuficiente/);
+    // estorno devolve o saldo aos dois lotes
+    await excluirControle(rt, "VENDA_DIRETA", v.id, "Venda lançada em duplicidade");
+    expect((await lotesDisponiveis(rt.tenantId, [mp.MIL])).find((l) => l.id === lote.MIL)!.saldoKg).toBe(antigo);
   });
 
   it("o RT confere e assina os controles, inclusive os que ele mesmo lançou", async () => {
@@ -183,7 +196,7 @@ describe("Ordem do Dia → Produção → Venda Direta → rastreabilidade", () 
 
   it("exclusão: bloqueada se o controle já tem saídas; depois da conferência só o RT exclui", async () => {
     await expect(excluirControle(rt, "ORDEM_DIA", ordemDiaId, "Ordem montada em duplicidade")).rejects.toThrow();
-    const v = await registrarVendaDireta(monitor, { loteMateriaPrimaId: lote.SOJ, clienteNome: "Sítio B", numeroNf: "501", quantidadeKg: 100 });
+    const v = await registrarVendaDireta(monitor, { data: new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }), materiaPrimaId: mp.SOJ, modoBaixa: "FIFO", clienteNome: "Sítio B", numeroNf: "501", quantidadeKg: 100 });
     await conferirControle(rt, "VENDA_DIRETA", v.id, null);
     await expect(excluirControle(monitor, "VENDA_DIRETA", v.id, "Lançada com a NF errada")).rejects.toThrow(/RT/);
     await expect(excluirControle(rt, "VENDA_DIRETA", v.id, "curto")).rejects.toThrow(/motivo/);

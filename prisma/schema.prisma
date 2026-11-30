@@ -176,10 +176,11 @@ model MateriaPrima {
   ativo           Boolean       @default(true)
   createdAt       DateTime      @default(now()) @map("created_at")
 
-  tenant       Tenant                   @relation(fields: [tenantId], references: [id])
-  fornecedores FornecedorMateriaPrima[]
-  formulaItens FormulaItem[]
-  lotes        LoteMateriaPrima[]
+  tenant        Tenant                   @relation(fields: [tenantId], references: [id])
+  fornecedores  FornecedorMateriaPrima[]
+  formulaItens  FormulaItem[]
+  lotes         LoteMateriaPrima[]
+  vendasDiretas VendaDiretaMp[]
 
   @@unique([tenantId, prefixoLote])
   @@map("materias_primas")
@@ -585,7 +586,7 @@ model LoteMateriaPrima {
   fornecedor    Fornecedor            @relation(fields: [fornecedorId], references: [id])
   rqExecucao    RqExecucao?           @relation(fields: [rqExecucaoId], references: [id])
   consumos      ProducaoConsumoLote[]
-  vendasDiretas VendaDiretaMp[]
+  vendasDiretas VendaDiretaMpLote[]
 
   @@unique([tenantId, codigoLoteInterno])
   @@map("lotes_materia_prima")
@@ -852,31 +853,44 @@ model OrdemDiaItem {
 
 // ───────────────────────── POP 01: Venda direta de matéria-prima ─────────────────────────
 
-/// Saída de matéria-prima vendida sem transformação (revenda): baixa o saldo do lote e leva a rastreabilidade até o cliente.
+/// Saída de matéria-prima vendida sem transformação: dá baixa no saldo dos lotes (FIFO automático ou lote específico).
 model VendaDiretaMp {
-  id                 String    @id @default(cuid())
-  tenantId           String    @map("tenant_id")
-  numero             Int
-  loteMateriaPrimaId String    @map("lote_materia_prima_id")
-  clienteNome        String    @map("cliente_nome")
-  clienteDocumento   String?   @map("cliente_documento")
-  clienteCidadeUf    String?   @map("cliente_cidade_uf")
-  numeroNf           String    @map("numero_nf")
-  quantidadeKg       Decimal   @map("quantidade_kg") @db.Decimal(14, 3)
-  placaVeiculo       String?   @map("placa_veiculo")
-  observacoes        String?
-  dataHora           DateTime  @default(now()) @map("data_hora")
-  userId             String    @map("user_id")
-  userNome           String    @map("user_nome")
-  perfil             Perfil
-  hash               String
-  excluidoEm         DateTime? @map("excluido_em")
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  numero         Int
+  data           String // AAAA-MM-DD
+  materiaPrimaId String    @map("materia_prima_id")
+  modoBaixa      String    @map("modo_baixa") // FIFO | LOTE
+  clienteNome    String    @map("cliente_nome")
+  numeroNf       String?   @map("numero_nf")
+  quantidadeKg   Decimal   @map("quantidade_kg") @db.Decimal(14, 3)
+  dataHora       DateTime  @default(now()) @map("data_hora")
+  userId         String    @map("user_id")
+  userNome       String    @map("user_nome")
+  perfil         Perfil
+  hash           String
+  excluidoEm     DateTime? @map("excluido_em")
 
-  tenant Tenant           @relation(fields: [tenantId], references: [id])
-  lote   LoteMateriaPrima @relation(fields: [loteMateriaPrimaId], references: [id])
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  materiaPrima MateriaPrima        @relation(fields: [materiaPrimaId], references: [id])
+  lotes        VendaDiretaMpLote[]
 
   @@unique([tenantId, numero])
   @@map("vendas_diretas_mp")
+}
+
+/// Baixa de cada lote numa venda direta (uma venda por FIFO pode baixar vários lotes). Imutável.
+model VendaDiretaMpLote {
+  id                 String  @id @default(cuid())
+  vendaId            String  @map("venda_id")
+  loteMateriaPrimaId String  @map("lote_materia_prima_id")
+  quantidadeKg       Decimal @map("quantidade_kg") @db.Decimal(14, 3)
+
+  venda VendaDiretaMp    @relation(fields: [vendaId], references: [id])
+  lote  LoteMateriaPrima @relation(fields: [loteMateriaPrimaId], references: [id])
+
+  @@index([loteMateriaPrimaId])
+  @@map("vendas_diretas_mp_lotes")
 }
 
 // ───────────────────────── Conferência (verificador) e exclusão dos controles ─────────────────────────

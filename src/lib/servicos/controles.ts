@@ -63,7 +63,7 @@ export async function situacaoControle(db: Tx, tenantId: string, tipo: TipoContr
           rqExecucao: { include: { verificacao: true } },
           materiaPrima: { select: { nomeComercial: true } },
           consumos: { where: { ordem: { excluidoEm: null } }, select: { id: true } },
-          vendasDiretas: { where: { excluidoEm: null }, select: { id: true } },
+          vendasDiretas: { where: { venda: { excluidoEm: null } }, select: { id: true } },
         },
       });
       if (!lote) throw new ErroNegocio("Entrada de matéria-prima não encontrada.");
@@ -252,9 +252,9 @@ export async function saldosMp(db: Tx, tenantId: string, loteIds?: string[]) {
       where: { lote: { tenantId }, ordem: { excluidoEm: null }, ...(filtroLote ? { loteMateriaPrimaId: filtroLote } : {}) },
       _sum: { quantidadeUtilizadaKg: true },
     }),
-    db.vendaDiretaMp.groupBy({
+    db.vendaDiretaMpLote.groupBy({
       by: ["loteMateriaPrimaId"],
-      where: { tenantId, excluidoEm: null, ...(filtroLote ? { loteMateriaPrimaId: filtroLote } : {}) },
+      where: { venda: { tenantId, excluidoEm: null }, ...(filtroLote ? { loteMateriaPrimaId: filtroLote } : {}) },
       _sum: { quantidadeKg: true },
     }),
   ]);
@@ -285,7 +285,7 @@ export async function pendentesDeConferencia(tenantId: string) {
     }),
     prisma.vendaDiretaMp.findMany({
       where: { tenantId, excluidoEm: null },
-      select: { id: true, numero: true, clienteNome: true, userNome: true, dataHora: true, lote: { select: { codigoLoteInterno: true } } },
+      select: { id: true, numero: true, clienteNome: true, userNome: true, dataHora: true, materiaPrima: { select: { nomeComercial: true } } },
       orderBy: { dataHora: "asc" },
     }),
     prisma.expedicaoEnvio.findMany({ where: { tenantId, excluidoEm: null }, select: { id: true, numeroNf: true, clienteNome: true, userNome: true, dataHora: true }, orderBy: { dataHora: "asc" } }),
@@ -307,7 +307,7 @@ export async function pendentesDeConferencia(tenantId: string) {
       .map<Pendente>((o) => ({ tipo: "PRODUCAO", id: o.id, titulo: `Produção · lote ${o.codigoLoteProduzido}`, detalhe: o.produto.nome, por: o.operadorNome, quando: o.dataHoraInicio, href: `/producao/${o.id}` })),
     ...vendas
       .filter((v) => !feito.has(`VENDA_DIRETA|${v.id}`))
-      .map<Pendente>((v) => ({ tipo: "VENDA_DIRETA", id: v.id, titulo: `Venda Direta de MP nº ${pad(v.numero)}`, detalhe: `${v.clienteNome} · lote ${v.lote.codigoLoteInterno}`, por: v.userNome, quando: v.dataHora, href: `/venda-direta/${v.id}` })),
+      .map<Pendente>((v) => ({ tipo: "VENDA_DIRETA", id: v.id, titulo: `Venda Direta de MP nº ${pad(v.numero)}`, detalhe: `${v.clienteNome} · ${v.materiaPrima.nomeComercial}`, por: v.userNome, quando: v.dataHora, href: `/venda-direta/${v.id}` })),
     ...expedicoes
       .filter((e) => !feito.has(`EXPEDICAO|${e.id}`))
       .map<Pendente>((e) => ({ tipo: "EXPEDICAO", id: e.id, titulo: `Expedição · NF ${e.numeroNf}`, detalhe: e.clienteNome, por: e.userNome, quando: e.dataHora, href: `/expedicao/${e.id}` })),

@@ -62,14 +62,12 @@ CREATE TABLE "vendas_diretas_mp" (
     "id" TEXT NOT NULL,
     "tenant_id" TEXT NOT NULL,
     "numero" INTEGER NOT NULL,
-    "lote_materia_prima_id" TEXT NOT NULL,
+    "data" TEXT NOT NULL,
+    "materia_prima_id" TEXT NOT NULL,
+    "modo_baixa" TEXT NOT NULL,
     "cliente_nome" TEXT NOT NULL,
-    "cliente_documento" TEXT,
-    "cliente_cidade_uf" TEXT,
-    "numero_nf" TEXT NOT NULL,
+    "numero_nf" TEXT,
     "quantidade_kg" DECIMAL(14,3) NOT NULL,
-    "placa_veiculo" TEXT,
-    "observacoes" TEXT,
     "data_hora" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "user_id" TEXT NOT NULL,
     "user_nome" TEXT NOT NULL,
@@ -79,6 +77,19 @@ CREATE TABLE "vendas_diretas_mp" (
 
     CONSTRAINT "vendas_diretas_mp_pkey" PRIMARY KEY ("id")
 );
+
+-- CreateTable
+CREATE TABLE "vendas_diretas_mp_lotes" (
+    "id" TEXT NOT NULL,
+    "venda_id" TEXT NOT NULL,
+    "lote_materia_prima_id" TEXT NOT NULL,
+    "quantidade_kg" DECIMAL(14,3) NOT NULL,
+
+    CONSTRAINT "vendas_diretas_mp_lotes_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "vendas_diretas_mp_lotes_lote_materia_prima_id_idx" ON "vendas_diretas_mp_lotes"("lote_materia_prima_id");
 
 -- CreateTable
 CREATE TABLE "controle_verificacoes" (
@@ -202,7 +213,13 @@ ALTER TABLE "ordens_dia_itens" ADD CONSTRAINT "ordens_dia_itens_produto_id_fkey"
 ALTER TABLE "vendas_diretas_mp" ADD CONSTRAINT "vendas_diretas_mp_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "vendas_diretas_mp" ADD CONSTRAINT "vendas_diretas_mp_lote_materia_prima_id_fkey" FOREIGN KEY ("lote_materia_prima_id") REFERENCES "lotes_materia_prima"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "vendas_diretas_mp" ADD CONSTRAINT "vendas_diretas_mp_materia_prima_id_fkey" FOREIGN KEY ("materia_prima_id") REFERENCES "materias_primas"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "vendas_diretas_mp_lotes" ADD CONSTRAINT "vendas_diretas_mp_lotes_venda_id_fkey" FOREIGN KEY ("venda_id") REFERENCES "vendas_diretas_mp"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "vendas_diretas_mp_lotes" ADD CONSTRAINT "vendas_diretas_mp_lotes_lote_materia_prima_id_fkey" FOREIGN KEY ("lote_materia_prima_id") REFERENCES "lotes_materia_prima"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "controle_verificacoes" ADD CONSTRAINT "controle_verificacoes_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -250,6 +267,9 @@ CREATE TRIGGER vendas_diretas_mp_exclusao BEFORE UPDATE OR DELETE ON "vendas_dir
 CREATE TRIGGER manual_bpf_anexos_exclusao BEFORE UPDATE OR DELETE ON "manual_bpf_anexos" FOR EACH ROW EXECUTE FUNCTION proteger_exclusao();
 
 -- Itens da Ordem do Dia não mudam depois de assinada
+CREATE TRIGGER vendas_diretas_mp_lotes_imutavel
+  BEFORE UPDATE OR DELETE ON "vendas_diretas_mp_lotes"
+  FOR EACH ROW EXECUTE FUNCTION bloquear_alteracao();
 CREATE TRIGGER ordens_dia_itens_imutavel
   BEFORE UPDATE OR DELETE ON "ordens_dia_itens"
   FOR EACH ROW EXECUTE FUNCTION bloquear_alteracao();

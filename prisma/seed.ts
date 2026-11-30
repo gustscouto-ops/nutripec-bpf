@@ -252,11 +252,11 @@ async function main() {
     consumos,
   });
 
-  // POP 01 — Venda direta de parte de um lote de milho
+  // POP 01 — Venda direta de milho: uma por FIFO e outra num lote específico
   const loteMilho = disp.find((l) => l.materiaPrimaId === mp.MIL)!;
+  await registrarVendaDireta(ctx("MONITOR"), { data: chaveDia(new Date()), materiaPrimaId: mp.MIL, clienteNome: "Eduardo", quantidadeKg: 500, modoBaixa: "FIFO" });
   await registrarVendaDireta(ctx("MONITOR"), {
-    loteMateriaPrimaId: loteMilho.id, clienteNome: "Sítio Boa Esperança", clienteDocumento: "987.654.321-00", clienteCidadeUf: "Orlândia/SP",
-    numeroNf: "45100", quantidadeKg: 2000, placaVeiculo: "RTY5U67",
+    data: chaveDia(new Date()), materiaPrimaId: mp.MIL, clienteNome: "Sítio Boa Esperança", numeroNf: "45100", quantidadeKg: 2000, modoBaixa: "LOTE", loteMateriaPrimaId: loteMilho.id,
   });
   await registrarExpedicao(ctx("OPERADOR"), {
     producaoOrdemId: ordem.id, clienteNome: "Fazenda Santa Luzia", clienteDocumento: "123.456.789-00", clienteCidadeUf: "Barretos/SP",

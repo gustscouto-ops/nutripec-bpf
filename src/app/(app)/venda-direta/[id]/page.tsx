@@ -3,62 +3,83 @@ import { notFound } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
 import { prisma, num } from "@/lib/db";
 import { pode, ROTULO_PERFIL } from "@/lib/permissions";
+import { dadosIdentidade } from "@/lib/servicos/identidade";
 import { exclusaoDe, verificacaoDe } from "@/lib/servicos/controles";
 import { SoAdminRt } from "@/components/so-admin-rt";
-import { Alerta, Cabecalho, Dl } from "@/components/ui";
+import { Alerta, BotaoLink, Cabecalho } from "@/components/ui";
 import { BotaoImprimir } from "@/components/imprimir";
 import { AvisoExcluido, BlocoControle } from "@/components/bloco-controle";
-import { data, dataHora, kg } from "@/lib/formato";
+import { dataHora } from "@/lib/formato";
 
-export const metadata = { title: "Venda Direta de MP" };
+export const metadata = { title: "Comprovante de Venda Direta" };
 
-export default async function VendaDiretaDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
+const fmtKg = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+
+export default async function ComprovanteVendaDireta({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { novo } = await searchParams;
   const ctx = await exigirCtx();
-  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Venda Direta de MP" novo={!!novo} lancar={{ href: "/venda-direta", rotulo: "+ Registrar outra venda" }} />;
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Venda Direta de MP" lancar={{ href: "/venda-direta", rotulo: "+ Registrar outra venda" }} />;
   const v = await prisma.vendaDiretaMp.findFirst({
     where: { id, tenantId: ctx.tenantId },
-    include: { lote: { include: { materiaPrima: { select: { nomeComercial: true } }, fornecedor: { select: { razaoSocial: true, cnpj: true } } } } },
+    include: {
+      materiaPrima: { select: { nomeComercial: true } },
+      lotes: { include: { lote: { select: { id: true, codigoLoteInterno: true, numeroNf: true, dataRecebimento: true, fornecedor: { select: { razaoSocial: true, cnpj: true } } } } } },
+      tenant: { select: { razaoSocial: true, cnpj: true, endereco: true, cidadeUf: true } },
+    },
   });
   if (!v) notFound();
-  const [verificacao, exclusao] = await Promise.all([verificacaoDe("VENDA_DIRETA", id), exclusaoDe("VENDA_DIRETA", id)]);
+  const [ident, verificacao, exclusao] = await Promise.all([dadosIdentidade(ctx.tenantId), verificacaoDe("VENDA_DIRETA", id), exclusaoDe("VENDA_DIRETA", id)]);
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <Cabecalho titulo={`Venda Direta nº ${String(v.numero).padStart(4, "0")}`} subtitulo="POP 01 — Venda Direta de Matéria-Prima" acoes={<BotaoImprimir />} />
-      <AvisoExcluido exclusao={exclusao} />
-      {novo && <Alerta tipo="sucesso">Venda direta assinada. O saldo do lote foi baixado.</Alerta>}
+      <Cabecalho
+        titulo={`Comprovante de Venda Direta nº ${String(v.numero).padStart(4, "0")}`}
+        subtitulo="POP 01 — Venda Direta de Matéria-Prima"
+        acoes={<div className="flex gap-2"><BotaoImprimir rotulo="Imprimir comprovante" /><BotaoLink href="/venda-direta" variante="secundario">Voltar</BotaoLink></div>}
+      />
+      <AvisoExcluido exclusao={exclusao ? { ...exclusao, motivo: `${exclusao.motivo} (venda estornada)` } : null} />
+      {v.excluidoEm && <Alerta tipo="info">Venda estornada: o saldo voltou para os lotes.</Alerta>}
       <section className="cartao space-y-4">
-        <div>
-          <h2 className="mb-2 font-semibold">Origem (entrada da MP)</h2>
-          <Dl
-            itens={[
-              ["Nº do Lote", <Link key="l" href={`/rastreabilidade/lote-mp/${v.lote.id}`} className="link font-mono">{v.lote.codigoLoteInterno}</Link>],
-              ["Matéria-prima", v.lote.materiaPrima.nomeComercial],
-              ["Fornecedor", `${v.lote.fornecedor.razaoSocial}${v.lote.fornecedor.cnpj ? ` · ${v.lote.fornecedor.cnpj}` : ""}`],
-              ["NF de entrada", v.lote.numeroNf],
-              ["Recebido em", data(v.lote.dataRecebimento)],
-            ]}
-          />
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
+          <div>
+            <div className="text-lg font-bold">{ident.nomeCabecalho}</div>
+            <div className="text-sm text-slate-600">{v.tenant.razaoSocial} · CNPJ {v.tenant.cnpj}</div>
+            {(v.tenant.endereco || v.tenant.cidadeUf) && <div className="text-sm text-slate-600">{[v.tenant.endereco, v.tenant.cidadeUf].filter(Boolean).join(" · ")}</div>}
+          </div>
+          <div className="text-right text-sm">
+            <div className="font-semibold">VENDA DIRETA DE MATÉRIA-PRIMA</div>
+            <div>Nº {String(v.numero).padStart(4, "0")} · {v.data.split("-").reverse().join("/")}</div>
+          </div>
         </div>
-        <div>
-          <h2 className="mb-2 font-semibold">Destino (cliente)</h2>
-          <Dl
-            itens={[
-              ["Cliente", v.clienteNome],
-              ["CPF/CNPJ", v.clienteDocumento ?? "—"],
-              ["Cidade/UF", v.clienteCidadeUf ?? "—"],
-              ["NF de saída", v.numeroNf],
-              ["Placa", v.placaVeiculo ?? "—"],
-              ["Quantidade", kg(num(v.quantidadeKg))],
-              ["Data/hora", dataHora(v.dataHora)],
-            ]}
-          />
+        <div className="grid gap-3 text-sm sm:grid-cols-3">
+          <div><div className="rotulo">Cliente / Destinatário</div><b>{v.clienteNome}</b></div>
+          <div><div className="rotulo">Nº NF / Pedido</div><b>{v.numeroNf ?? "—"}</b></div>
+          <div><div className="rotulo">Modo de baixa</div><b>{v.modoBaixa === "FIFO" ? "FIFO automático" : "Lote específico"}</b></div>
+          <div><div className="rotulo">Matéria-prima</div><b className="uppercase">{v.materiaPrima.nomeComercial}</b></div>
+          <div><div className="rotulo">Quantidade</div><b>{fmtKg(num(v.quantidadeKg))} kg</b></div>
         </div>
-        {v.observacoes && <p className="text-sm"><b>Observações:</b> {v.observacoes}</p>}
-        <p className="text-sm">Registrada por <b>{v.userNome}</b> ({ROTULO_PERFIL[v.perfil]}).</p>
+        <div className="overflow-x-auto">
+          <table className="tabela">
+            <thead><tr><th>Lote</th><th>Fornecedor</th><th>NF de entrada</th><th>Recebido em</th><th className="text-right">Baixa (kg)</th></tr></thead>
+            <tbody>
+              {v.lotes.map((l) => (
+                <tr key={l.id}>
+                  <td className="font-mono"><Link href={`/rastreabilidade/lote-mp/${l.lote.id}`} className="link">{l.lote.codigoLoteInterno}</Link></td>
+                  <td>{l.lote.fornecedor.razaoSocial}<div className="text-xs text-slate-500">{l.lote.fornecedor.cnpj}</div></td>
+                  <td>{l.lote.numeroNf}</td>
+                  <td>{l.lote.dataRecebimento.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
+                  <td className="text-right tabular-nums">{fmtKg(num(l.quantidadeKg))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-sm">Registrada e assinada por <b>{v.userNome}</b> ({ROTULO_PERFIL[v.perfil]}) em {dataHora(v.dataHora)}.</p>
         <p className="font-mono text-xs break-all text-slate-500">Assinatura SHA-256: {v.hash}</p>
         {verificacao && <p className="text-sm">Conferida por <b>{verificacao.nome}</b> em {dataHora(verificacao.dataHora)}.</p>}
+        <div className="hidden grid-cols-2 gap-10 pt-12 text-center text-sm print:grid">
+          <div className="border-t border-slate-400 pt-1">Expedição</div>
+          <div className="border-t border-slate-400 pt-1">Recebido por (cliente)</div>
+        </div>
       </section>
       <BlocoControle ctx={ctx} tipo="VENDA_DIRETA" id={v.id} autorId={v.userId} verificacao={verificacao} excluido={!!v.excluidoEm} voltarPara="/venda-direta" />
     </div>

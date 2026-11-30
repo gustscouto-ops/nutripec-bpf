@@ -88,7 +88,7 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
         materiaPrima: true,
         fornecedor: true,
         consumos: { where: { ordem: { excluidoEm: null } } },
-        vendasDiretas: { where: { excluidoEm: null }, orderBy: { dataHora: "asc" } },
+        vendasDiretas: { where: { venda: { excluidoEm: null } } },
         rqExecucao: { select: { id: true, numero: true, status: true } },
       },
       orderBy: { dataRecebimento: "asc" },

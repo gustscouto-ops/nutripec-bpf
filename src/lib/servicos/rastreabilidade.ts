@@ -79,7 +79,7 @@ export async function rastrearParaFrente(tenantId: string, loteId: string) {
         },
         orderBy: { ordem: { dataHoraInicio: "asc" } },
       },
-      vendasDiretas: { where: { excluidoEm: null }, orderBy: { dataHora: "asc" } },
+      vendasDiretas: { where: { venda: { excluidoEm: null } }, include: { venda: { select: { id: true, numero: true, dataHora: true } } } },
     },
   });
   if (!lote) return null;
@@ -105,7 +105,7 @@ export async function rastrearParaFrente(tenantId: string, loteId: string) {
     }
   }
   // Venda direta (POP 01): só baixa o estoque do lote; não entra na rastreabilidade até o cliente
-  const baixasVendaDireta = lote.vendasDiretas.map((v) => ({ id: v.id, numero: v.numero, data: v.dataHora, kg: num(v.quantidadeKg) }));
+  const baixasVendaDireta = lote.vendasDiretas.map((v) => ({ id: v.venda.id, numero: v.venda.numero, data: v.venda.dataHora, kg: num(v.quantidadeKg) }));
   return {
     lote,
     consumidoKg,
