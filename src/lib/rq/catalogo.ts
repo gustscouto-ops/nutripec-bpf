@@ -32,7 +32,8 @@ export const CAMPOS_RQ_1_2: CampoRq[] = [
     max: 14,
     limiteDinamico: "umidadeMaxPct",
     obrigatorio: false,
-    ajuda: "Limite padrão 14% (ou o definido no cadastro da matéria-prima)",
+    aceitaNa: true,
+    ajuda: "Limite padrão 14% (ou o definido no cadastro da matéria-prima). N.A para produto que não precisa analisar umidade.",
   },
 ];
 

@@ -67,6 +67,17 @@ describe("Entrada de MP (Registro 02)", () => {
     expect(lote.status).toBe("QUARENTENA");
   });
 
+  it("umidade aceita N.A e guarda placa / motorista", async () => {
+    const { execucao, lote } = await registrarRecebimento(ctx, {
+      ...base(), loteFornecedor: "LT-NA", respostas: { ...sim(), umidade: { valor: "NA" } }, placaVeiculo: "abc1d23", motorista: "José",
+    });
+    expect(lote.status).toBe("LIBERADO");
+    expect((execucao.respostas as Record<string, { valor: unknown }>).umidade.valor).toBe("NA");
+    const c = execucao.cabecalho as { placaVeiculo: string; motorista: string };
+    expect(c.placaVeiculo).toBe("ABC1D23");
+    expect(c.motorista).toBe("José");
+  });
+
   it("Monitorado por pode ser outra pessoa (que digitou a própria senha)", async () => {
     const { execucao } = await registrarRecebimento(ctx, { ...base(), loteFornecedor: "LT-5" }, { userId: "outro-id", nome: "Maria Monitora", perfil: "MONITOR" });
     expect(execucao.nomeAssinatura).toBe("Maria Monitora");

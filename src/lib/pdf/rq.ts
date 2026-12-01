@@ -102,7 +102,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
   if (recebimento) {
     subtitulo(doc, "Dados da carga");
     const umidade = respostas.umidade?.valor;
-    const veiculo = [c.placaVeiculo, c.transportadora, c.motorista].filter(Boolean).join(" / ");
+    const veiculo = [c.placaVeiculo, c.motorista, c.transportadora].filter(Boolean).join(" / ");
     const pares: [string, string | null | undefined][] = [
       ["Produto", c.materiaPrima.nome],
       ["Data recebimento", fmtData(c.dataRecebimento ? `${c.dataRecebimento}T12:00:00Z` : rq.dataHoraExecucao)],
@@ -114,8 +114,8 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
       ["Tipo", c.tipo ? ROTULO_TIPO_CARGA[c.tipo] : null],
       ["Fabricação", fmtData(c.dataFabricacao ? `${c.dataFabricacao}T12:00:00Z` : null)],
       ["Validade", fmtData(c.dataValidade ? `${c.dataValidade}T12:00:00Z` : null)],
-      ["Umidade", umidade === undefined || umidade === null || umidade === "" ? null : `${String(umidade).replace(".", ",")} %`],
-      ["Veículo / transportadora", veiculo || null],
+      ["Umidade", umidade === undefined || umidade === null || umidade === "" ? null : umidade === "NA" ? "N.A" : `${String(umidade).replace(".", ",")} %`],
+      ["Placa / Motorista", veiculo || null],
     ];
     const linhas = [];
     for (let i = 0; i < pares.length; i += 2) linhas.push([{ texto: pares[i][0], negrito: true }, pares[i][1] || "—", { texto: pares[i + 1][0], negrito: true }, pares[i + 1][1] || "—"]);
@@ -129,7 +129,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     doc,
     fichaNova ? camposRq.filter((x) => x.id !== "umidade") : camposRq,
     respostas,
-    fichaNova ? { rotulos: { C: "SIM", NC: "NÃO", NA: "N.A" }, ncNasObservacoes: true } : {},
+    fichaNova ? { rotulos: { C: "SIM", NC: "NÃO", NA: "N.A" }, ncNasObservacoes: true, semPadrao: true } : {},
   );
   if (rq.observacoes) {
     espaco(doc, 30);

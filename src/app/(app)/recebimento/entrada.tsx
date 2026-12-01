@@ -29,6 +29,8 @@ type Carga = {
   dataValidade: string;
   tipo: "" | "ENSACADO" | "A_GRANEL";
   umidade: string;
+  placaVeiculo: string;
+  motorista: string;
 };
 
 const hoje = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -43,6 +45,8 @@ const vazia = (): Carga => ({
   dataValidade: "",
   tipo: "",
   umidade: "",
+  placaVeiculo: "",
+  motorista: "",
 });
 
 export function FormEntrada({
@@ -131,6 +135,8 @@ export function FormEntrada({
         loteFornecedor: carga.loteFornecedor,
         dataRecebimento: carga.dataRecebimento,
         tipo: carga.tipo || null,
+        placaVeiculo: carga.placaVeiculo,
+        motorista: carga.motorista,
         dataFabricacao: carga.dataFabricacao,
         dataValidade: carga.dataValidade,
         respostas: todas,
@@ -233,8 +239,36 @@ export function FormEntrada({
           </select>
         </Campo>
         <Campo rotulo="Umidade (%)" erro={erros.umidade} ajuda={umidadeMax !== undefined && umidadeMax !== null ? `máx. ${String(umidadeMax).replace(".", ",")} %` : undefined}>
-          <input value={carga.umidade} onChange={set("umidade")} inputMode="decimal" className="campo" placeholder="Ex: 12,5" />
+          <div className="flex gap-1.5">
+            <input
+              value={carga.umidade === "NA" ? "N.A" : carga.umidade}
+              onChange={set("umidade")}
+              disabled={carga.umidade === "NA"}
+              inputMode="decimal"
+              className="campo min-w-0 disabled:bg-slate-100"
+              placeholder="Ex: 12,5"
+            />
+            {campoUmidade?.aceitaNa && (
+              <button
+                type="button"
+                onClick={() => setCarga((c) => ({ ...c, umidade: c.umidade === "NA" ? "" : "NA" }))}
+                className={`shrink-0 rounded-lg border-2 px-2.5 text-sm font-semibold ${carga.umidade === "NA" ? "border-slate-600 bg-slate-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`}
+                title="Produto que não precisa analisar umidade"
+                aria-pressed={carga.umidade === "NA"}
+              >
+                N.A
+              </button>
+            )}
+          </div>
         </Campo>
+      </div>
+
+      <div>
+        <span className="rotulo">Placa / Motorista</span>
+        <div className="grid gap-2 sm:grid-cols-[1fr_2fr]">
+          <input value={carga.placaVeiculo} onChange={set("placaVeiculo")} className="campo uppercase" placeholder="Placa do veículo (ex: ABC1D23)" aria-label="Placa do veículo" />
+          <input value={carga.motorista} onChange={set("motorista")} className="campo" placeholder="Nome do motorista" aria-label="Motorista" />
+        </div>
       </div>
 
       <div className="rounded-xl border border-slate-200 p-3 sm:p-4">

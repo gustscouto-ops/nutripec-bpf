@@ -19,6 +19,8 @@ export type CampoRq = {
   max?: number;
   /** Para numéricos: nome do limite que pode vir do cadastro da matéria-prima. */
   limiteDinamico?: "umidadeMaxPct" | "temperaturaMaxC";
+  /** Numérico que pode ser respondido com N.A (ex.: umidade de produto que não precisa ser analisado). */
+  aceitaNa?: boolean;
 };
 
 export type Resposta = {
@@ -93,6 +95,10 @@ export function avaliarRespostas(campos: CampoRq[], entrada: Respostas, limites:
     }
     if (campo.tipo === "conformidade" && !["C", "NC", "NA"].includes(String(r.valor))) {
       erros[campo.id] = "Resposta inválida";
+      continue;
+    }
+    if (campo.tipo === "numerico" && campo.aceitaNa && String(r.valor).trim().toUpperCase().replace(/[./]/g, "") === "NA") {
+      respostas[campo.id] = { valor: "NA", conforme: true };
       continue;
     }
     if (campo.tipo === "numerico" && Number.isNaN(Number(r.valor))) {

@@ -350,35 +350,44 @@ export type ModeloImpressao = {
   prazo?: string;
 };
 
-const CAMPOS_CARGA = ["Fornecedor", "Nota fiscal", "Matéria-prima", "Peso total (kg)", "Lote do fornecedor", "Lote interno", "Fabricação", "Validade", "Placa do veículo", "Transportadora / motorista"];
+const CAMPOS_CARGA = ["Produto", "Data recebimento", "Fornecedor", "Nº Nota Fiscal", "Número de lote", "Quantidade (kg)", "Fabricação", "Validade", "Tipo (Ensacado / A granel)", "Umidade (% ou N.A)", "Placa / Motorista", ""];
 
 function blocoEmBranco(doc: Doc, m: ModeloImpressao, i: number) {
-  const alturaBloco = 30 + m.campos.length * 17 + 20;
-  espaco(doc, Math.min(alturaBloco, 300));
+  const ehEntrada = codigoAtual(m.codigoRq) === CODIGO_RQ_RECEBIMENTO;
+  // a Entrada de MP (dados da carga + 11 itens + observações) não se divide entre páginas
+  const alturaBloco = ehEntrada ? 440 : 30 + m.campos.length * 17 + 20;
+  espaco(doc, Math.min(alturaBloco, ehEntrada ? 440 : 300));
   doc.moveDown(0.4);
   const y = doc.y;
   doc.fillColor(PRETO).font("Times-Bold").fontSize(9.5).text(t(rotuloBloco(m.frequencia, i)), M, y, { lineBreak: false });
   doc.font("Times-Roman").fontSize(9).text("Data: ____/____/______      Monitor: __________________________________", M + W * 0.42, y, { width: W * 0.58, align: "right", lineBreak: false });
   doc.y = y + 14;
   doc.x = M;
-  if (codigoAtual(m.codigoRq) === CODIGO_RQ_RECEBIMENTO) {
+  const entrada = ehEntrada;
+  if (entrada) {
     const pares: Celula[][] = [];
     for (let k = 0; k < CAMPOS_CARGA.length; k += 2) pares.push([{ texto: CAMPOS_CARGA[k], negrito: true }, "", { texto: CAMPOS_CARGA[k + 1], negrito: true }, ""]);
     grade(doc, [{ titulo: "", peso: 1.1 }, { titulo: "", peso: 1.6 }, { titulo: "", peso: 1.1 }, { titulo: "", peso: 1.6 }], pares, { semCabecalho: true, alturaMin: 17 });
     doc.moveDown(0.3);
   }
+  // Entrada de MP (Registro 02): SIM / NÃO / N.A, sem a coluna de padrão; a umidade vai nos dados da carga
+  const itens = entrada ? m.campos.filter((c) => c.tipo === "conformidade") : m.campos;
   grade(
     doc,
     [
       { titulo: "Nº", peso: 0.35, alinhar: "center" },
-      { titulo: "Item verificado", peso: 3.4 },
-      { titulo: "Padrão / limite", peso: 1.35, alinhar: "center" },
+      { titulo: "Item verificado", peso: entrada ? 4.75 : 3.4 },
+      ...(entrada ? [] : [{ titulo: "Padrão / limite", peso: 1.35, alinhar: "center" as const }]),
       { titulo: "Resultado", peso: 1.45, alinhar: "center" },
       { titulo: "Observação", peso: 1.5 },
     ],
-    m.campos.map((c, k) => [String(k + 1), c.rotulo, padraoDoCampo(c), resultadoEmBranco(c), ""]),
+    itens.map((c, k) => [String(k + 1), c.rotulo, ...(entrada ? [] : [padraoDoCampo(c)]), entrada ? { caixas: ["SIM", "NÃO", "N.A"] } : resultadoEmBranco(c), ""]),
     { alturaMin: 17 },
   );
+  if (entrada) {
+    espaco(doc, 50);
+    doc.moveDown(0.3).fillColor(PRETO).font("Helvetica-Bold").fontSize(8.5).text("Observações: ", M, doc.y).font("Helvetica").text("_".repeat(110) + "\n" + "_".repeat(110), { width: W });
+  }
 }
 
 /** Diária: grade do mês com os itens nas linhas e os dias nas colunas (duas grades: dias 1 a 16 e 17 a 31). */
@@ -418,17 +427,23 @@ export function corpoEmBranco(doc: Doc, m: ModeloImpressao) {
 
 const ROT_RESULTADO: Record<string, string> = { C: "Conforme", NC: "NÃO CONFORME", NA: "N/A" };
 
-export function tabelaRespostas(doc: Doc, campos: CampoRq[], respostas: Respostas, opcoes: { rotulos?: Record<string, string>; ncNasObservacoes?: boolean } = {}) {
+export function tabelaRespostas(
+  doc: Doc,
+  campos: CampoRq[],
+  respostas: Respostas,
+  opcoes: { rotulos?: Record<string, string>; ncNasObservacoes?: boolean; semPadrao?: boolean } = {},
+) {
   const rotulos = opcoes.rotulos ?? ROT_RESULTADO;
+  const colunas = [
+    { titulo: "Nº", peso: 0.35, alinhar: "center" as const },
+    { titulo: "Item verificado", peso: opcoes.semPadrao ? 4 : 3.2 },
+    ...(opcoes.semPadrao ? [] : [{ titulo: "Padrão / limite", peso: 1.3, alinhar: "center" as const }]),
+    { titulo: "Resultado", peso: 1.3, alinhar: "center" as const },
+    { titulo: "Observação / ação corretiva imediata", peso: opcoes.semPadrao ? 2.6 : 2.1 },
+  ];
   grade(
     doc,
-    [
-      { titulo: "Nº", peso: 0.35, alinhar: "center" },
-      { titulo: "Item verificado", peso: 3.2 },
-      { titulo: "Padrão / limite", peso: 1.3, alinhar: "center" },
-      { titulo: "Resultado", peso: 1.3, alinhar: "center" },
-      { titulo: "Observação / ação corretiva imediata", peso: 2.1 },
-    ],
+    colunas,
     campos.map((c, i) => {
       const r = respostas[c.id];
       const nc = r?.conforme === false;
@@ -438,13 +453,15 @@ export function tabelaRespostas(doc: Doc, campos: CampoRq[], respostas: Resposta
           : c.tipo === "conformidade"
             ? (rotulos[String(r.valor)] ?? String(r.valor))
             : c.tipo === "numerico"
-              ? `${Number(r.valor).toLocaleString("pt-BR")}${c.unidade ? ` ${c.unidade}` : ""}`
+              ? r.valor === "NA"
+                ? "N.A"
+                : `${Number(r.valor).toLocaleString("pt-BR")}${c.unidade ? ` ${c.unidade}` : ""}`
               : String(r.valor);
       return [
         String(i + 1),
         c.rotulo,
-        opcoes.rotulos && c.tipo === "conformidade" ? rotulos.C : padraoDoCampo(c),
-        { texto: valor, negrito: nc, cor: nc ? VERMELHO : PRETO, alinhar: c.tipo === "texto" ? "left" : "center" },
+        ...(opcoes.semPadrao ? [] : [padraoDoCampo(c)]),
+        { texto: valor, negrito: nc, cor: nc ? VERMELHO : PRETO, alinhar: c.tipo === "texto" ? ("left" as const) : ("center" as const) },
         nc ? { texto: opcoes.ncNasObservacoes ? "Ver Observações" : `Ocorrido: ${r.descricaoNc}\nAção imediata: ${r.acaoCorretiva}`, cor: VERMELHO } : "",
       ];
     }),

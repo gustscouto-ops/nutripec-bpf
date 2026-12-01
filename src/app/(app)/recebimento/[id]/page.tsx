@@ -72,7 +72,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
             ["Número de Lote", c.loteFornecedor],
             ["Fabricação / validade", `${data(c.dataFabricacao && `${c.dataFabricacao}T12:00:00Z`)} / ${data(c.dataValidade && `${c.dataValidade}T12:00:00Z`)}`],
             ["Tipo", c.tipo ? ROTULO_TIPO_CARGA[c.tipo] : "—"],
-            ...([c.placaVeiculo, c.transportadora, c.motorista].some(Boolean) ? [["Veículo", [c.placaVeiculo, c.transportadora, c.motorista].filter(Boolean).join(" · ")] as [string, string]] : []),
+            ["Placa / Motorista", [c.placaVeiculo, c.motorista, c.transportadora].filter(Boolean).join(" / ") || "—"],
             ["Data/hora do registro", dataHora(rq.dataHoraExecucao)],
           ]}
         />
@@ -90,7 +90,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
                   <span>{campo.rotulo}</span>
                   <span className="shrink-0">
                     {campo.tipo === "numerico" ? (
-                      <Selo cor={nc ? "vermelho" : "verde"}>{String(r?.valor ?? "—")} {campo.unidade}</Selo>
+                      <Selo cor={nc ? "vermelho" : r?.valor === "NA" ? "cinza" : "verde"}>{r?.valor === "NA" ? "N.A" : `${String(r?.valor ?? "—")} ${campo.unidade ?? ""}`}</Selo>
                     ) : (
                       <Selo cor={nc ? "vermelho" : r?.valor === "NA" ? "cinza" : "verde"}>{ROT_RESP[String(r?.valor)] ?? "—"}</Selo>
                     )}
