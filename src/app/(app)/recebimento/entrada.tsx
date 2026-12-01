@@ -286,6 +286,7 @@ export function FormEntrada({
           limites={limites}
           rotulos={["SIM", "NÃO", "N.A"]}
           ncNasObservacoes
+          compacto
           erros={Object.fromEntries(Object.entries(erros).filter(([k]) => itens.some((c) => c.id === k)))}
         />
       </div>
