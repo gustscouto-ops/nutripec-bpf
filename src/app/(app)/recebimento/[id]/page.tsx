@@ -5,7 +5,7 @@ import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { pode, ROTULO_PERFIL } from "@/lib/permissions";
 import type { CampoRq, Respostas } from "@/lib/rq/campos";
-import type { CabecalhoRecebimento } from "@/lib/servicos/recebimento";
+import { ROTULO_TIPO_CARGA, arquivadoAte, type CabecalhoRecebimento } from "@/lib/servicos/recebimento";
 import { Alerta, Cabecalho, Dl, Selo } from "@/components/ui";
 import { COR_STATUS_LOTE, ROTULO_STATUS_LOTE, data, dataHora, kg } from "@/lib/formato";
 import { COR_STATUS_NC, ROTULO_STATUS_NC } from "@/lib/servicos/nc";
@@ -15,13 +15,13 @@ import { exclusaoDe, situacaoControle } from "@/lib/servicos/controles";
 
 export const metadata = { title: "Recebimento" };
 
-const ROT_RESP: Record<string, string> = { C: "Conforme", NC: "Não conforme", NA: "N/A" };
+const ROT_RESP: Record<string, string> = { C: "SIM", NC: "NÃO", NA: "N.A" };
 
 export default async function RecebimentoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
   const { id } = await params;
   const { novo } = await searchParams;
   const ctx = await exigirCtx();
-  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Recebimento de carga" novo={!!novo} lancar={{ href: "/recebimento/novo", rotulo: "+ Registrar outra carga" }} />;
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Recebimento de carga" novo={!!novo} lancar={{ href: "/recebimento", rotulo: "+ Registrar outra entrada" }} />;
   const rq = await prisma.rqExecucao.findFirst({
     where: { id, tenantId: ctx.tenantId },
     include: { modelo: { include: { pop: true } }, fotos: true, loteMp: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
@@ -40,7 +40,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
     <div className="mx-auto max-w-5xl space-y-5">
       <Cabecalho
         titulo={`${rq.modelo.codigoRq} nº ${String(rq.numero).padStart(4, "0")}`}
-        subtitulo={`POP 0${rq.modelo.pop.numeroPop} · ${rq.modelo.titulo}`}
+        subtitulo={`POP 0${rq.modelo.pop.numeroPop} · Controle de Entrada de Matéria-Prima (Registro 02)`}
         acoes={
           <>
             <a href={`/api/rq/${rq.id}/pdf`} target="_blank" className="btn-primario">Baixar PDF assinado</a>
@@ -64,20 +64,22 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
         </div>
         <Dl
           itens={[
+            ["Produto", c.materiaPrima.nome],
+            ["Data recebimento", <>{c.dataRecebimento ? data(`${c.dataRecebimento}T12:00:00Z`) : data(rq.dataHoraExecucao)}{lote && <div className="text-xs text-slate-500">Arquivado até {data(arquivadoAte(lote.dataRecebimento))}</div>}</>],
             ["Fornecedor", <>{c.fornecedor.razaoSocial}<div className="text-xs text-slate-500">CNPJ/CPF {c.fornecedor.cnpj ?? "—"} · MAPA {c.fornecedor.registroMapa ?? "—"}</div></>],
-            ["Matéria-prima", c.materiaPrima.nome],
-            ["Nota fiscal", c.numeroNf],
-            ["Peso da carga", kg(c.quantidadeKg)],
-            ["Nº do Lote", c.loteFornecedor],
-            ["Fabricação / validade", `${data(c.dataFabricacao)} / ${data(c.dataValidade)}`],
-            ["Veículo", [c.placaVeiculo, c.transportadora, c.motorista].filter(Boolean).join(" · ") || "—"],
+            ["Nº Nota Fiscal", c.numeroNf || "—"],
+            ["Quantidade", kg(c.quantidadeKg)],
+            ["Número de Lote", c.loteFornecedor],
+            ["Fabricação / validade", `${data(c.dataFabricacao && `${c.dataFabricacao}T12:00:00Z`)} / ${data(c.dataValidade && `${c.dataValidade}T12:00:00Z`)}`],
+            ["Tipo", c.tipo ? ROTULO_TIPO_CARGA[c.tipo] : "—"],
+            ...([c.placaVeiculo, c.transportadora, c.motorista].some(Boolean) ? [["Veículo", [c.placaVeiculo, c.transportadora, c.motorista].filter(Boolean).join(" · ")] as [string, string]] : []),
             ["Data/hora do registro", dataHora(rq.dataHoraExecucao)],
           ]}
         />
       </section>
 
       <section className="cartao">
-        <h2 className="mb-3 font-semibold">Checklist de inspeção</h2>
+        <h2 className="mb-3 font-semibold">Avaliação do recebimento</h2>
         <ul className="divide-y divide-slate-100">
           {campos.map((campo) => {
             const r = respostas[campo.id];

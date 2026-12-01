@@ -69,7 +69,7 @@ export async function assinantesDaEmpresa(tenantId: string) {
 }
 
 /** Confere a senha de quem vai assinar (pode ser outra pessoa digitando a própria senha no mesmo computador). */
-async function conferirAssinante(ctx: Ctx, pedido: PedidoAssinatura) {
+export async function conferirAssinante(ctx: Ctx, pedido: PedidoAssinatura) {
   if (pedido.papel !== "MONITORADO" && pedido.papel !== "VERIFICADO") throw new ErroNegocio("Papel de assinatura inválido.");
   if (!pedido.userId) throw new ErroNegocio(`Escolha quem assina como ${ROTULO_PAPEL_FICHA[pedido.papel]}.`);
   if (!pedido.senha) throw new ErroNegocio(`Digite a senha de quem assina como ${ROTULO_PAPEL_FICHA[pedido.papel]}.`);

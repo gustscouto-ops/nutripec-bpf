@@ -8,12 +8,18 @@ export function Checklist({
   onChange,
   limites,
   erros,
+  rotulos = ["Conforme", "Não conforme", "N/A"],
+  ncNasObservacoes,
 }: {
   campos: CampoRq[];
   respostas: Respostas;
   onChange: (r: Respostas) => void;
   limites?: Limites;
   erros?: Record<string, string>;
+  /** Texto dos botões C / NC / NA (ex.: SIM / NÃO / N.A na ficha de entrada). */
+  rotulos?: [string, string, string];
+  /** A não conformidade é descrita uma vez em Observações (ficha de entrada), sem caixas por item. */
+  ncNasObservacoes?: boolean;
 }) {
   const set = (id: string, patch: Partial<Respostas[string]>) => onChange({ ...respostas, [id]: { ...respostas[id], ...patch } });
 
@@ -35,9 +41,9 @@ export function Checklist({
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    ["C", "Conforme", "bg-emerald-600 text-white border-emerald-600"],
-                    ["NC", "Não conforme", "bg-red-600 text-white border-red-600"],
-                    ["NA", "N/A", "bg-slate-600 text-white border-slate-600"],
+                    ["C", rotulos[0], "bg-emerald-600 text-white border-emerald-600"],
+                    ["NC", rotulos[1], "bg-red-600 text-white border-red-600"],
+                    ["NA", rotulos[2], "bg-slate-600 text-white border-slate-600"],
                   ] as const
                 ).map(([v, rot, ativo]) => (
                   <button
@@ -77,7 +83,7 @@ export function Checklist({
               <textarea value={String(r.valor ?? "")} onChange={(e) => set(c.id, { valor: e.target.value })} rows={2} className="campo" />
             )}
 
-            {nc && (
+            {nc && !ncNasObservacoes && (
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <label>
                   <span className="rotulo text-red-800">Descreva o ocorrido *</span>

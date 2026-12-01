@@ -418,7 +418,8 @@ export function corpoEmBranco(doc: Doc, m: ModeloImpressao) {
 
 const ROT_RESULTADO: Record<string, string> = { C: "Conforme", NC: "NÃO CONFORME", NA: "N/A" };
 
-export function tabelaRespostas(doc: Doc, campos: CampoRq[], respostas: Respostas) {
+export function tabelaRespostas(doc: Doc, campos: CampoRq[], respostas: Respostas, opcoes: { rotulos?: Record<string, string>; ncNasObservacoes?: boolean } = {}) {
+  const rotulos = opcoes.rotulos ?? ROT_RESULTADO;
   grade(
     doc,
     [
@@ -435,16 +436,16 @@ export function tabelaRespostas(doc: Doc, campos: CampoRq[], respostas: Resposta
         r?.valor === undefined || r.valor === null || r.valor === ""
           ? "—"
           : c.tipo === "conformidade"
-            ? (ROT_RESULTADO[String(r.valor)] ?? String(r.valor))
+            ? (rotulos[String(r.valor)] ?? String(r.valor))
             : c.tipo === "numerico"
               ? `${Number(r.valor).toLocaleString("pt-BR")}${c.unidade ? ` ${c.unidade}` : ""}`
               : String(r.valor);
       return [
         String(i + 1),
         c.rotulo,
-        padraoDoCampo(c),
+        opcoes.rotulos && c.tipo === "conformidade" ? rotulos.C : padraoDoCampo(c),
         { texto: valor, negrito: nc, cor: nc ? VERMELHO : PRETO, alinhar: c.tipo === "texto" ? "left" : "center" },
-        nc ? { texto: `Ocorrido: ${r.descricaoNc}\nAção imediata: ${r.acaoCorretiva}`, cor: VERMELHO } : "",
+        nc ? { texto: opcoes.ncNasObservacoes ? "Ver Observações" : `Ocorrido: ${r.descricaoNc}\nAção imediata: ${r.acaoCorretiva}`, cor: VERMELHO } : "",
       ];
     }),
     { alturaMin: 16 },
@@ -481,3 +482,18 @@ export function assinaturas(doc: Doc, monitor: Assinante, verificador: Assinante
 }
 
 export { paraBuffer, ROTULO_PERFIL, W as LARGURA_UTIL, M as MARGEM_LATERAL, PRETO, CINZA, VERMELHO, VERDE };
+
+/** Marca d'água "AGUARDANDO ASSINATURA" nas páginas de um registro sem as duas assinaturas (Monitorado e Verificado). */
+export function marcaDagua(doc: Doc, paginas: number[]) {
+  for (const p of paginas) {
+    doc.switchToPage(p);
+    const margens = { ...doc.page.margins };
+    doc.page.margins = { top: 0, bottom: 0, left: 0, right: 0 };
+    const cx = doc.page.width / 2;
+    const cy = doc.page.height / 2;
+    doc.save().rotate(-35, { origin: [cx, cy] }).fillColor("#b91c1c").fillOpacity(0.13).font("Helvetica-Bold").fontSize(46);
+    doc.text("AGUARDANDO ASSINATURA", cx - 330, cy - 23, { width: 660, align: "center", lineBreak: false });
+    doc.restore();
+    doc.page.margins = margens;
+  }
+}

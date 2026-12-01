@@ -40,9 +40,10 @@ describe("checklist RQ", () => {
     expect(r.erros.umidade).toBeDefined();
   });
 
-  it("exige todos os itens do RQ 02", () => {
+  it("exige os 11 itens do RQ 02 (a umidade é opcional)", () => {
     const r = avaliarRespostas(CAMPOS_RQ_1_2, {});
-    expect(Object.keys(r.erros)).toHaveLength(CAMPOS_RQ_1_2.length);
+    expect(Object.keys(r.erros)).toHaveLength(11);
+    expect(r.erros.umidade).toBeUndefined();
   });
 });
 

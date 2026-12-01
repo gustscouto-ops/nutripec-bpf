@@ -3,7 +3,7 @@ import { identidadeParaPdf } from "../servicos/identidade";
 import { assinaturasVigentes, codigoFicha, MAX_LINHAS_PRODUTO, FICHA_RQ01 } from "../servicos/fornecedor";
 import { ROTULO_PERFIL } from "../permissions";
 import { fmtDataHora } from "./base";
-import { CINZA, emoldurar, espaco, grade, LARGURA_UTIL as W, MARGEM_LATERAL as M, novoFormulario, paraBuffer, PRETO, subtitulo, t, VERDE, type Doc, type InfoCabecalho } from "./formulario";
+import { CINZA, emoldurar, espaco, grade, LARGURA_UTIL as W, MARGEM_LATERAL as M, marcaDagua, novoFormulario, paraBuffer, PRETO, subtitulo, t, VERDE, type Doc, type InfoCabecalho } from "./formulario";
 
 const SITUACAO: Record<string, string> = { APROVADO: "HOMOLOGADO", EM_AVALIACAO: "EM AVALIAÇÃO", REPROVADO: "REPROVADO" };
 
@@ -34,19 +34,6 @@ function quadros(doc: Doc, monitorado: Assinatura | null, verificado: Assinatura
   doc.y = y + 108;
 }
 
-function marcaDagua(doc: Doc, paginas: number[]) {
-  for (const p of paginas) {
-    doc.switchToPage(p);
-    const margens = { ...doc.page.margins };
-    doc.page.margins = { top: 0, bottom: 0, left: 0, right: 0 };
-    const cx = doc.page.width / 2;
-    const cy = doc.page.height / 2;
-    doc.save().rotate(-35, { origin: [cx, cy] }).fillColor("#b91c1c").fillOpacity(0.13).font("Helvetica-Bold").fontSize(46);
-    doc.text("AGUARDANDO ASSINATURA", cx - 330, cy - 23, { width: 660, align: "center", lineBreak: false });
-    doc.restore();
-    doc.page.margins = margens;
-  }
-}
 
 /** Fichas RQ 01 (uma por página). ids: null = todas; [] = ficha em branco. Sem as duas assinaturas da revisão atual, sai com a marca d'água. */
 export async function pdfFichasFornecedor(tenantId: string, ids: string[] | null): Promise<Buffer | null> {

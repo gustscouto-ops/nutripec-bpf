@@ -14,7 +14,7 @@ export function AvisoExcluido({ exclusao }: { exclusao: ControleExclusao | null 
   if (!exclusao) return null;
   return (
     <Alerta tipo="erro">
-      <b>Controle excluído</b> em {dataHora(exclusao.dataHora)} por {exclusao.nome} ({ROTULO_PERFIL[exclusao.perfil]}). Motivo: {exclusao.motivo}
+      <b>Controle excluído</b> em {dataHora(exclusao.dataHora)} por {exclusao.nome}{exclusao.perfil && ` (${ROTULO_PERFIL[exclusao.perfil]})`}. Motivo: {exclusao.motivo}
       {exclusao.estavaAssinado && " · já tinha a assinatura do verificador."} Fica guardado só para consulta: não conta no estoque nem na rastreabilidade.
     </Alerta>
   );
@@ -50,7 +50,7 @@ export function BlocoControle({
   const excluir = podeExcluir(ctx, { autorId, verificado: !!v, excluido });
   const ehRq = tipo === "RQ" || tipo === "ENTRADA_MP";
   return (
-    <section className="cartao nao-imprimir space-y-4">
+    <section className="cartao nao-imprimir scroll-mt-20 space-y-4" id="conferencia">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Conferência do verificador (RT)</h2>
         {excluido ? <Selo cor="vermelho">Excluído</Selo> : <Selo cor={v ? "verde" : "amarelo"}>{v ? "Conferido e assinado" : "Aguardando conferência"}</Selo>}

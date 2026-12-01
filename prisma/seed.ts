@@ -204,10 +204,10 @@ async function main() {
 
   // Recebimentos de demonstração (todos conformes, exceto um milho com umidade alta → quarentena)
   const conforme = (umidade: number) => ({
-    veiculo_limpo: { valor: "C" }, lona_integra: { valor: "C" }, sem_pragas: { valor: "C" }, sem_mofo: { valor: "C" },
-    embalagem_integra: { valor: "NA" }, rotulagem: { valor: "C" }, carga_exclusiva: { valor: "C" }, laudo: { valor: "C" },
-    ingrediente_registrado: { valor: "C" }, validade: { valor: "C" }, descarga_coberta: { valor: "C" },
-    nf_confere: { valor: "C" }, umidade: { valor: umidade }, temperatura: { valor: 28 },
+    veiculo_higiene: { valor: "C" }, transporte_protegido: { valor: "C" }, cor: { valor: "C" }, umidade_padrao: { valor: "C" },
+    uniformidade: { valor: "C" }, sem_sujidades: { valor: "C" }, sem_pragas: { valor: "C" }, validade: { valor: "C" },
+    laudo: { valor: "C" }, espaco: { valor: "C" }, registro_mapa: { valor: "C" },
+    umidade: { valor: umidade },
   });
   const cargas: [string, string, number, string][] = [
     ["MIL", "100231", 30000, "VV-2209"],
@@ -218,18 +218,20 @@ async function main() {
     ["PMX", "7782", 2000, "PMX-2026-09"],
     ["URE", "7783", 1500, "URE-4410"],
   ];
-  for (const [p, nf, kg, loteForn] of cargas) {
+  const diaBrt = (diasAtras: number) => new Date(Date.now() - diasAtras * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  for (const [i, [p, nf, kg, loteForn]] of cargas.entries()) {
     await registrarRecebimento(joao(), {
       fornecedorId: forn[p], materiaPrimaId: mp[p], numeroNf: nf, quantidadeKg: kg, loteFornecedor: loteForn,
-      placaVeiculo: "ABC1D23", respostas: conforme(p === "FSO" ? 11.8 : 12.1), fotos: [],
+      dataRecebimento: diaBrt(cargas.length - i), tipo: p === "MIL" || p === "FSO" ? "A_GRANEL" : "ENSACADO",
+      dataFabricacao: diaBrt(cargas.length - i + 10), dataValidade: diaBrt(cargas.length - i - 180),
+      respostas: conforme(p === "FSO" ? 11.8 : 12.1), fotos: [],
     });
   }
   const r = conforme(16.2);
   await registrarRecebimento(joao(), {
-    fornecedorId: forn.MIL, materiaPrimaId: mp.MIL, numeroNf: "100245", quantidadeKg: 28000, loteFornecedor: "VV-2215",
-    placaVeiculo: "XYZ9K87",
-    respostas: { ...r, umidade: { valor: 16.2, descricaoNc: "Umidade de 16,2% acima do limite de 14%.", acaoCorretiva: "Carga segregada no silo pulmão 3 e encaminhada para secagem; RT acionado." } },
-    observacoes: "Carga com cheiro de abafado na parte traseira.",
+    fornecedorId: forn.MIL, materiaPrimaId: mp.MIL, numeroNf: "100245", quantidadeKg: 28000, loteFornecedor: "VV-2215", tipo: "A_GRANEL",
+    respostas: { ...r, umidade_padrao: { valor: "NC" }, umidade: { valor: 16.2 } },
+    observacoes: "Umidade de 16,2% acima do limite de 14% e cheiro de abafado na parte traseira. Carga segregada no silo pulmão 3 para secagem; RT acionado.",
     fotos: [],
   });
 

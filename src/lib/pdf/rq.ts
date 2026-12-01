@@ -5,7 +5,7 @@ import { lerArquivo } from "../storage";
 import { ROTULO_PERFIL } from "../permissions";
 import type { CampoRq, Respostas } from "../rq/campos";
 import { ROTULO_FREQUENCIA } from "../rq/catalogo";
-import type { CabecalhoRecebimento } from "../servicos/recebimento";
+import { ROTULO_TIPO_CARGA, type CabecalhoRecebimento } from "../servicos/recebimento";
 import { CODIGO_RQ_RECEBIMENTO } from "../servicos/rq";
 import { revisaoDoRegistro } from "../servicos/modelos";
 import { identidadeParaPdf } from "../servicos/identidade";
@@ -23,6 +23,7 @@ import {
   espaco,
   grade,
   linhaInfo,
+  marcaDagua,
   novoFormulario,
   paraBuffer,
   subtitulo,
@@ -81,7 +82,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     doc,
     [
       { titulo: "Registro nº", peso: 1, alinhar: "center" },
-      { titulo: recebimento ? "Lote interno" : "Referência", peso: 1.6, alinhar: "center" },
+      { titulo: recebimento ? "Número de lote" : "Referência", peso: 1.6, alinhar: "center" },
       { titulo: "Data/hora do registro", peso: 1.5, alinhar: "center" },
       { titulo: "Resultado", peso: 1.3, alinhar: "center" },
       { titulo: "Situação", peso: 1.7, alinhar: "center" },
@@ -100,25 +101,36 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
 
   if (recebimento) {
     subtitulo(doc, "Dados da carga");
+    const umidade = respostas.umidade?.valor;
+    const veiculo = [c.placaVeiculo, c.transportadora, c.motorista].filter(Boolean).join(" / ");
     const pares: [string, string | null | undefined][] = [
+      ["Produto", c.materiaPrima.nome],
+      ["Data recebimento", fmtData(c.dataRecebimento ? `${c.dataRecebimento}T12:00:00Z` : rq.dataHoraExecucao)],
       ["Fornecedor", `${c.fornecedor.razaoSocial} - CNPJ/CPF ${c.fornecedor.cnpj ?? "-"}`],
-      ["Registro MAPA do fornecedor", c.fornecedor.registroMapa],
-      ["Matéria-prima", c.materiaPrima.nome],
-      ["Nota fiscal", c.numeroNf],
-      ["Peso total da carga", `${c.quantidadeKg.toLocaleString("pt-BR")} kg`],
-      ["Lote do fornecedor", c.loteFornecedor],
-      ["Data de fabricação", fmtData(c.dataFabricacao ? `${c.dataFabricacao}T12:00:00Z` : null)],
-      ["Data de validade", fmtData(c.dataValidade ? `${c.dataValidade}T12:00:00Z` : null)],
-      ["Placa do veículo", c.placaVeiculo],
-      ["Transportadora / motorista", [c.transportadora, c.motorista].filter(Boolean).join(" / ") || null],
+      ["Registro no MAPA", c.fornecedor.registroMapa],
+      ["Nº Nota Fiscal", c.numeroNf],
+      ["Número de lote", c.loteFornecedor],
+      ["Quantidade", `${c.quantidadeKg.toLocaleString("pt-BR")} kg`],
+      ["Tipo", c.tipo ? ROTULO_TIPO_CARGA[c.tipo] : null],
+      ["Fabricação", fmtData(c.dataFabricacao ? `${c.dataFabricacao}T12:00:00Z` : null)],
+      ["Validade", fmtData(c.dataValidade ? `${c.dataValidade}T12:00:00Z` : null)],
+      ["Umidade", umidade === undefined || umidade === null || umidade === "" ? null : `${String(umidade).replace(".", ",")} %`],
+      ["Veículo / transportadora", veiculo || null],
     ];
     const linhas = [];
     for (let i = 0; i < pares.length; i += 2) linhas.push([{ texto: pares[i][0], negrito: true }, pares[i][1] || "—", { texto: pares[i + 1][0], negrito: true }, pares[i + 1][1] || "—"]);
     grade(doc, [{ titulo: "", peso: 1.1 }, { titulo: "", peso: 1.7 }, { titulo: "", peso: 1.1 }, { titulo: "", peso: 1.7 }], linhas, { semCabecalho: true, alturaMin: 16 });
   }
 
-  subtitulo(doc, recebimento ? "Checklist de inspeção" : "Itens verificados");
-  tabelaRespostas(doc, camposRq, respostas);
+  subtitulo(doc, recebimento ? "Avaliação do recebimento" : "Itens verificados");
+  // na entrada de MP a umidade já sai nos dados da carga
+  const fichaNova = recebimento && camposRq.some((x) => x.id === "veiculo_higiene");
+  tabelaRespostas(
+    doc,
+    fichaNova ? camposRq.filter((x) => x.id !== "umidade") : camposRq,
+    respostas,
+    fichaNova ? { rotulos: { C: "SIM", NC: "NÃO", NA: "N.A" }, ncNasObservacoes: true } : {},
+  );
   if (rq.observacoes) {
     espaco(doc, 30);
     doc.moveDown(0.4).fillColor(PRETO).font("Helvetica-Bold").fontSize(8.5).text("Observações: ", M, doc.y, { continued: true }).font("Helvetica").text(t(rq.observacoes), { width: W });
@@ -185,10 +197,15 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     codigo: `${rq.codigoRq} / POP ${pop2(rq.modelo.pop.numeroPop)}`,
     revisao: rq.versaoModelo,
     dataRevisao: revisao?.dataRevisao ?? (rq.modelo.versao === rq.versaoModelo ? rq.modelo.dataRevisao : null),
-    titulo,
+    titulo: recebimento ? `${titulo} (Registro 02)` : titulo,
     rodape: `NutriPEC Gestão BPF · ${rq.codigoRq} nº ${numero} · documento gerado em ${fmtDataHora(new Date())}`,
   };
   emoldurar(doc, ident, [{ inicio: 0, info }]);
+  // entrada de MP sem o Verificado por (RT): sai com a marca d'água
+  if (recebimento && !v) {
+    const n = doc.bufferedPageRange().count;
+    marcaDagua(doc, Array.from({ length: n }, (_, i) => i));
+  }
   return paraBuffer(doc);
 }
 
@@ -208,7 +225,7 @@ export async function pdfFormulariosEmBranco(tenantId: string, modelos: (RqModel
         codigo: `${m.codigoRq} / POP ${pop2(m.pop.numeroPop)}`,
         revisao: m.versao,
         dataRevisao: m.dataRevisao,
-        titulo: m.titulo,
+        titulo: codigoAtual(m.codigoRq) === CODIGO_RQ_RECEBIMENTO ? `${m.titulo} (Registro 02)` : m.titulo,
         rodape: `${m.codigoRq} rev. ${String(m.versao).padStart(2, "0")} · formulário em branco aprovado para uso · NutriPEC Gestão BPF`,
       },
     });

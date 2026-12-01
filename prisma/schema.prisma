@@ -962,7 +962,7 @@ model ControleExclusao {
   estavaAssinado Boolean  @map("estava_assinado") // já tinha a assinatura do verificador
   userId         String   @map("user_id")
   nome           String
-  perfil         Perfil
+  perfil         Perfil? // vazio = exclusão automática do sistema (prazo de guarda)
   dataHora       DateTime @default(now()) @map("data_hora")
   hash           String
   ip             String?

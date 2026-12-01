@@ -10,36 +10,29 @@ import type { Frequencia } from "@prisma/client";
 const C = (id: string, rotulo: string, extra: Partial<CampoRq> = {}): CampoRq => ({ id, rotulo, tipo: "conformidade", ...extra });
 const T = (id: string, rotulo: string, extra: Partial<CampoRq> = {}): CampoRq => ({ id, rotulo, tipo: "texto", ...extra });
 
+/** Registro 02 — Controle de Entrada de Matéria-Prima: os 11 itens da ficha da fábrica (SIM / NÃO / N.A) e a umidade. */
 export const CAMPOS_RQ_1_2: CampoRq[] = [
-  C("veiculo_limpo", "Carroceria limpa, seca e sem odores estranhos (6.8.3)"),
-  C("lona_integra", "Lona/cobertura íntegra, carga protegida de chuva (6.8.3)"),
-  C("sem_pragas", "Ausência de insetos, roedores ou sinais de pragas (6.1.2)", { padrao: "Ausência" }),
-  C("sem_mofo", "Ausência de mofo, empedramento ou fermentação (6.1.2)", { padrao: "Ausência" }),
-  C("embalagem_integra", "Embalagens de primeiro uso, íntegras e sem contaminação, quando ensacado (6.5.2)"),
-  C("rotulagem", "Rotulagem/identificação do produto e lote do fornecedor (6.8.1)"),
-  C("ingrediente_registrado", "Ingrediente registrado no MAPA (ou dispensado) e fornecedor qualificado (6.1.1)"),
-  C("validade", "Produto dentro do prazo de validade (6.8.2)"),
-  C("carga_exclusiva", "Sem carga mista com produtos químicos/tóxicos (6.2.1)", { padrao: "Ausência" }),
-  C("laudo", "Laudo/certificado de análise do lote acompanha a carga (6.1.3)"),
-  C("nf_confere", "NF confere com pedido (produto, quantidade, fornecedor)"),
-  C("descarga_coberta", "Descarga em local coberto, fora da área de produção (6.8.3)"),
+  C("veiculo_higiene", "Veículo transportador dentro dos padrões de higiene e conservação?"),
+  C("transporte_protegido", "Matéria-prima transportada de forma segura e protegida?"),
+  C("cor", "Cor da matéria-prima dentro dos padrões?"),
+  C("umidade_padrao", "Umidade da matéria-prima dentro dos padrões?"),
+  C("uniformidade", "Uniformidade da matéria-prima?"),
+  C("sem_sujidades", "Ausência de sujidades e impurezas?"),
+  C("sem_pragas", "Ausência de pragas?"),
+  C("validade", "Mercadoria dentro do prazo de validade?"),
+  C("laudo", "Mercadoria acompanhada de laudo de análise?"),
+  C("espaco", "Espaço disponível para o acondicionamento da matéria-prima?"),
+  C("registro_mapa", "Estabelecimento registrado no Mapa?"),
   {
     id: "umidade",
-    rotulo: "Umidade medida",
+    rotulo: "Umidade",
     tipo: "numerico",
     unidade: "%",
     min: 0,
     max: 14,
     limiteDinamico: "umidadeMaxPct",
+    obrigatorio: false,
     ajuda: "Limite padrão 14% (ou o definido no cadastro da matéria-prima)",
-  },
-  {
-    id: "temperatura",
-    rotulo: "Temperatura da carga",
-    tipo: "numerico",
-    unidade: "°C",
-    max: 40,
-    limiteDinamico: "temperaturaMaxC",
   },
 ];
 
@@ -86,7 +79,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
       },
       {
         codigoRq: "RQ 02",
-        titulo: "Recebimento e Inspeção de Carga",
+        titulo: "Controle de Entrada de Matéria-Prima",
         frequencia: "QUANDO_OCORRE",
         orientacoes:
           "Inspecionar toda carga antes da descarga. Carga não conforme fica em quarentena, identificada, no local de não aprovados, até a decisão do RT (IN 04/2007, 6.1.2, 6.8.3 e 7.5).",
