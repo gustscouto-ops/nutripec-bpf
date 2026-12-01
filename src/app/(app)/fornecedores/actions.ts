@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { StatusQualificacao } from "@prisma/client";
 import { exigirCtx, validarAssinatura } from "@/lib/auth";
-import { pode } from "@/lib/permissions";
 import { executar } from "@/lib/erros";
 import { excluirFicha, salvarFicha, type LinhaProduto, type PedidoAssinatura } from "@/lib/servicos/fornecedor";
 
@@ -24,7 +23,7 @@ export async function acaoSalvarFicha(id: string | null, _: unknown, form: FormD
     const pedidos: PedidoAssinatura[] = [];
     if (texto(form, "monitorSenha")) pedidos.push({ papel: "MONITORADO", userId: texto(form, "monitorUserId"), senha: texto(form, "monitorSenha") });
     if (texto(form, "rtSenha")) pedidos.push({ papel: "VERIFICADO", userId: texto(form, "rtUserId"), senha: texto(form, "rtSenha") });
-    const input = pode(ctx, "cadastros:editar")
+    const input = !form.get("somenteAssinar")
       ? {
           razaoSocial: texto(form, "razaoSocial"),
           cnpj: texto(form, "cnpj"),

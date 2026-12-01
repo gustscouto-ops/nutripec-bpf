@@ -15,8 +15,8 @@ datasource db {
 enum Perfil {
   CEO
   RT
-  CONSULTOR
-  OPERADOR
+  CONSULTOR // perfil antigo (eliminado em 01/12/2026): só em registros assinados
+  OPERADOR // perfil antigo (eliminado em 01/12/2026): só em registros assinados
   AUDITOR
   MONITOR
 }

@@ -69,7 +69,7 @@ beforeAll(async () => {
   await sincronizarCatalogo(prisma);
   const tenant = await prisma.tenant.create({ data: { razaoSocial: `Leal Nutrição Animal ${uid}`, nomeFantasia: "Leal", cnpj: `rqf-${uid}`, createdAt: new Date("2026-09-01T12:00:00Z") } });
   rt = await usuario(tenant.id, "Gustavo Souza Couto", "RT");
-  operador = await usuario(tenant.id, "Ana Luiza Batista", "OPERADOR");
+  operador = await usuario(tenant.id, "Ana Luiza Batista", "MONITOR");
 });
 afterAll(() => prisma.$disconnect());
 

@@ -6,7 +6,7 @@ import { Alerta } from "@/components/ui";
 import { prefixoRqDoPop } from "@/lib/rq/codigos";
 import { acaoCriarIt, acaoCriarModelo } from "./actions";
 
-/** Criação de um RQ ou IT extra dentro de um POP (perfil RT/Consultor). */
+/** Criação de um RQ ou IT extra dentro de um POP (perfil RT). */
 export function NovoItem({ popId, numeroPop }: { popId: string; numeroPop: number }) {
   const router = useRouter();
   const [tipo, setTipo] = useState<"" | "rq" | "it">("");

@@ -164,12 +164,12 @@ function validarFicha(input: FichaInput) {
 
 /**
  * Salva a ficha (nova ou alterada) e grava as assinaturas pedidas, tudo de uma vez: se uma senha estiver
- * errada, nada é salvo. Quem não edita cadastros (ex.: Monitor) só assina uma ficha já salva, sem mudar os dados.
+ * errada, nada é salvo. O Monitor (ou quem lança controles) preenche a ficha; depois que o RT assinou, só o RT altera.
+ * O Auditor não preenche nem assina.
  */
 export async function salvarFicha(ctx: Ctx, id: string | null, input: FichaInput | null, pedidos: PedidoAssinatura[] = [], agora = new Date()) {
-  const editar = pode(ctx, "cadastros:editar");
-  if (!editar && (!id || input)) throw new ErroNegocio("Seu perfil só assina a ficha; os dados são preenchidos por quem edita os cadastros.");
-  if (!editar && !pedidos.length) throw new ErroNegocio("Digite a senha de quem assina.");
+  if (!pode(ctx, "operacao:registrar")) throw new ErroNegocio("Seu perfil não preenche a ficha de fornecedor.");
+  if (!input && !pedidos.length) throw new ErroNegocio("Digite a senha de quem assina.");
   if (new Set(pedidos.map((p) => p.papel)).size !== pedidos.length) throw new ErroNegocio("Assinatura repetida.");
   const validado = input ? validarFicha(input) : null;
   if (validado) {
@@ -196,6 +196,8 @@ export async function salvarFicha(ctx: Ctx, id: string | null, input: FichaInput
         const mudou =
           campos.some((k) => (atual[k] ?? null) !== (validado.dados[k] ?? null)) || JSON.stringify(antesProdutos) !== JSON.stringify(validado.produtos);
         if (mudou) {
+          const rtJaAssinou = await tx.fornecedorAssinatura.findUnique({ where: { fornecedorId_papel_revisao: { fornecedorId: id, papel: "VERIFICADO", revisao: atual.revisao } } });
+          if (rtJaAssinou && !ehAdminRt(ctx)) throw new ErroNegocio("Ficha já verificada pelo RT: somente o RT pode alterar.");
           f = await tx.fornecedor.update({
             where: { id },
             data: {
@@ -240,7 +242,7 @@ export async function excluirFicha(ctx: Ctx, id: string, motivo: string, agora =
     if (!f) throw new ErroNegocio("Fornecedor não encontrado.");
     if (f.excluidoEm) throw new ErroNegocio("Este fornecedor já foi excluído.");
     const verificado = !!assinaturasVigentes(f, f.assinaturas).verificado;
-    if (verificado ? !ehAdminRt(ctx) : !pode(ctx, "cadastros:editar")) {
+    if (verificado ? !ehAdminRt(ctx) : !pode(ctx, "operacao:registrar")) {
       throw new ErroNegocio(verificado ? "Ficha já assinada pelo RT: somente o RT pode excluir." : "Seu perfil não pode excluir fornecedores.");
     }
     await tx.fornecedor.update({ where: { id }, data: { excluidoEm: agora, ativo: false } });

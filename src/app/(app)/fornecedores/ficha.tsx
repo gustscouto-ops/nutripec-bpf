@@ -86,6 +86,7 @@ export function FichaFornecedor({
         <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{registro}</span>
       </div>
 
+      {somenteLeitura && <input type="hidden" name="somenteAssinar" value="1" />}
       <fieldset disabled={somenteLeitura} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-[3fr_1fr]">
           <Campo rotulo="Nome da empresa *"><input name="razaoSocial" defaultValue={v("razaoSocial")} required className="campo" /></Campo>

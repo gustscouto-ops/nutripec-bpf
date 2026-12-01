@@ -46,6 +46,13 @@ export const SO_ADMIN_RT: Permissao[] = [
 /** O Auditor Fiscal, cadastrado pelo Administrador, só lê os controles (não assina nem confere). */
 const LEITURA_AUDITOR: Permissao[] = ["controles:ver", "auditoria:ver", "dossie:gerar"];
 
+/**
+ * Perfis que podem ser dados a um usuário: Proprietário / Responsável Legal, RT, Monitor e Auditor Fiscal.
+ * Operador e Consultor de BPF foram eliminados em 01/12/2026 (os acessos existentes viraram Monitor); continuam no
+ * banco só porque registros já assinados guardam o perfil de quem assinou.
+ */
+export const PERFIS_ATIVOS: Perfil[] = ["CEO", "RT", "MONITOR", "AUDITOR"];
+
 const MATRIZ: Record<Perfil, Permissao[]> = {
   CEO: ["cadastros:editar", "operacao:registrar", "manual:ver"],
   RT: ["cadastros:editar", "operacao:registrar", "formulario:customizar", "manual:ver"],
@@ -69,10 +76,10 @@ export function pode(quem: Quem, permissao: Permissao): boolean {
 }
 
 export const ROTULO_PERFIL: Record<Perfil, string> = {
-  CEO: "CEO / Proprietário",
+  CEO: "Proprietário / Responsável Legal",
   RT: "Responsável Técnico",
-  CONSULTOR: "Consultor de BPF",
-  OPERADOR: "Operador",
+  CONSULTOR: "Consultor de BPF (perfil antigo)",
+  OPERADOR: "Operador (perfil antigo)",
   MONITOR: "Monitor (preenche e assina os controles)",
   AUDITOR: "Auditor Fiscal (leitura)",
 };

@@ -107,7 +107,7 @@ describe("Ordem do Dia → Produção → Venda Direta → rastreabilidade", () 
 
   it("o Monitor monta a Ordem do Dia; a 1ª ração exige limpeza porque o dia anterior terminou no grupo 3", async () => {
     const o = await criarOrdemDia(monitor, {
-      data: new Date().toISOString().slice(0, 10),
+      data: new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }),
       ultimaRacaoAnteriorId: prod.BOV3,
       itens: [{ produtoId: prod.EQ1, quantidadeKg: 2000 }, { produtoId: prod.BOV3, quantidadeKg: 1000 }],
     });

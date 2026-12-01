@@ -5,7 +5,7 @@ import { dataHora } from "@/lib/formato";
 import { Dl, Selo } from "./ui";
 import { VerificarRq } from "./verificacao-rq";
 
-/** Quadro de verificação do RQ: mostra quem verificou ou, para o RT/consultor, o formulário de assinatura. */
+/** Quadro de verificação do RQ: mostra quem verificou ou, para o RT, o formulário de assinatura. */
 export function BlocoVerificacao({ ctx, rq }: { ctx: Ctx; rq: { id: string; status: string; userIdAssinatura: string; verificacao: RqVerificacao | null } }) {
   const v = rq.verificacao;
   return (

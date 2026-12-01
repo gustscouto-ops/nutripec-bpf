@@ -19,8 +19,9 @@ const SITUACAO: Record<string, { rotulo: string; cls: string }> = {
 export default async function Fornecedores({ searchParams }: { searchParams: Promise<{ editar?: string; salvo?: string; pdf?: string; q?: string }> }) {
   const { editar, salvo, pdf, q } = await searchParams;
   const ctx = await exigirCtx();
-  const podeEditar = pode(ctx, "cadastros:editar");
-  const podeAssinar = podeEditar || pode(ctx, "operacao:registrar");
+  // o Monitor preenche e assina a ficha; depois da assinatura do RT, só o RT altera
+  const podeEditar = pode(ctx, "operacao:registrar");
+  const podeAssinar = podeEditar;
   const busca = q?.trim() ?? "";
   const filtro: Prisma.FornecedorWhereInput = busca
     ? {
@@ -133,7 +134,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
                       <Link href={`/fornecedores?editar=${f.id}#assinaturas`} className="rounded-lg bg-amber-500 px-2.5 py-1 text-sm font-semibold text-white hover:bg-amber-600">Assinar</Link>
                     )}
                     <a href={`/api/fornecedores/fichas?id=${f.id}`} target="_blank" className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm hover:bg-slate-50">PDF</a>
-                    {podeEditar && <Link href={`/fornecedores?editar=${f.id}#ficha`} className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm hover:bg-slate-50">Editar</Link>}
+                    {podeEditar && (!v.verificado || ehAdminRt(ctx)) && <Link href={`/fornecedores?editar=${f.id}#ficha`} className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm hover:bg-slate-50">Editar</Link>}
                     {(v.verificado ? ehAdminRt(ctx) : podeEditar) && <ExcluirFicha id={f.id} assinadaRt={!!v.verificado} />}
                   </div>
                 </td>
@@ -177,7 +178,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
           monitores={pessoas.monitores}
           rts={pessoas.rts}
           usuarioId={ctx.userId}
-          podeEditar={podeEditar}
+          podeEditar={podeEditar && (!inicial?.verificado || ehAdminRt(ctx))}
           registro={`${FICHA_RQ01.codigo} • Rev. ${String(FICHA_RQ01.revisao).padStart(2, "0")} • Data POP: ${dataPop}`}
         />
       )}

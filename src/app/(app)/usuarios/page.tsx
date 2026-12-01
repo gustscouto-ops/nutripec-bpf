@@ -17,7 +17,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
   });
   return (
     <div className="mx-auto max-w-6xl">
-      <Cabecalho titulo="Usuários e perfis" subtitulo="Só o Administrador da fábrica libera, revoga e reativa acessos. Controle de acesso por empresa. Um mesmo login pode atuar em várias fábricas (ex.: consultor). Quem tem alertas marcados recebe o resumo diário de RQs atrasados e NCs por e-mail e WhatsApp." />
+      <Cabecalho titulo="Usuários e perfis" subtitulo="Só o Administrador da fábrica libera, revoga e reativa acessos. Controle de acesso por empresa. Um mesmo login pode atuar em várias fábricas (ex.: RT de várias fábricas). Quem tem alertas marcados recebe o resumo diário de RQs atrasados e NCs por e-mail e WhatsApp." />
       {empresa === "nova" && (
         <div className="mb-4">
           <Alerta tipo="sucesso">Empresa {ctx.tenantNome} cadastrada. Agora adicione os usuários dela: só você (Administrador/RT) vê, assina e confere os controles; os demais lançam os dados.</Alerta>

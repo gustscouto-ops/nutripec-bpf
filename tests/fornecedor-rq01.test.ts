@@ -42,12 +42,20 @@ beforeAll(async () => {
   tenantId = (await prisma.tenant.create({ data: { razaoSocial: `Fábrica ${uid}`, cnpj: `r3-${uid}` } })).id;
   rt = await usuario("Rt", "RT", true);
   monitor = await usuario("Monitor", "MONITOR");
-  consultor = await usuario("Consultor", "CONSULTOR");
+  consultor = await usuario("Dono", "CEO"); // Proprietário / Responsável Legal
   milho = (await prisma.materiaPrima.create({ data: { tenantId, nomeComercial: "Milho", prefixoLote: "MIL", categoria: "MACROINGREDIENTE" } })).id;
   soja = (await prisma.materiaPrima.create({ data: { tenantId, nomeComercial: "Soja", prefixoLote: "SOJ", categoria: "MACROINGREDIENTE" } })).id;
 });
 
 describe("Ficha RQ 01", () => {
+  it("o Monitor preenche e assina a ficha; o Auditor não", async () => {
+    const auditor = await usuario("Auditor", "AUDITOR");
+    await expect(salvarFicha(auditor, null, ficha({ cnpj: "x0" }))).rejects.toThrow(/não preenche/);
+    const f = await salvarFicha(monitor, null, ficha({ razaoSocial: "Feita pelo Monitor", cnpj: "x0" }), [{ papel: "MONITORADO", userId: monitor.userId, senha: SENHA }]);
+    expect(f.razaoSocial).toBe("Feita pelo Monitor");
+  });
+
+
   it("gera o código em sequência e guarda o registro no MAPA por produto", async () => {
     const a = await salvarFicha(consultor, null, ficha());
     const b = await salvarFicha(consultor, null, ficha({ razaoSocial: "Sem CNPJ", cnpj: "", produtos: [{ materiaPrimaId: soja, registroMapa: null }] }));
@@ -84,8 +92,7 @@ describe("Ficha RQ 01", () => {
     ).rejects.toThrow(/depois que o Monitor/);
     const f = await salvarFicha(consultor, null, ficha({ cnpj: "x3" }), [{ papel: "MONITORADO", userId: monitor.userId, senha: SENHA }]);
     expect((await pendentesDeConferencia(tenantId)).some((p) => p.tipo === "FORNECEDOR" && p.id === f.id)).toBe(true);
-    // o Monitor (sem editar cadastros) só assina a ficha já salva; o RT assina como verificador
-    await expect(salvarFicha(monitor, f.id, ficha({ cnpj: "x3" }))).rejects.toThrow(/só assina/);
+    // o RT confere e assina como verificador
     await salvarFicha(monitor, f.id, null, [{ papel: "VERIFICADO", userId: rt.userId, senha: SENHA }]);
     expect((await pendentesDeConferencia(tenantId)).some((p) => p.id === f.id)).toBe(false);
     let atual = await prisma.fornecedor.findUniqueOrThrow({ where: { id: f.id }, include: { assinaturas: true } });
@@ -94,10 +101,11 @@ describe("Ficha RQ 01", () => {
     expect(v.verificado?.nome).toBe("Rt");
     await expect(salvarFicha(rt, f.id, null, [{ papel: "VERIFICADO", userId: rt.userId, senha: SENHA }])).rejects.toThrow(/já foi assinada/);
 
-    // salvar sem mudar nada mantém as assinaturas; mudar os dados abre nova revisão sem assinaturas
-    await salvarFicha(consultor, f.id, ficha({ cnpj: "x3" }));
+    // salvar sem mudar nada mantém as assinaturas; depois do RT, só o RT altera, e alterar abre nova revisão sem assinaturas
+    await salvarFicha(monitor, f.id, ficha({ cnpj: "x3" }));
     expect((await prisma.fornecedor.findUniqueOrThrow({ where: { id: f.id } })).revisao).toBe(1);
-    await salvarFicha(consultor, f.id, ficha({ cnpj: "x3", telefone: "(31) 9999-0000" }));
+    await expect(salvarFicha(monitor, f.id, ficha({ cnpj: "x3", telefone: "(31) 9999-0000" }))).rejects.toThrow(/somente o RT pode alterar/);
+    await salvarFicha(rt, f.id, ficha({ cnpj: "x3", telefone: "(31) 9999-0000" }));
     atual = await prisma.fornecedor.findUniqueOrThrow({ where: { id: f.id }, include: { assinaturas: true } });
     v = assinaturasVigentes(atual, atual.assinaturas);
     expect(atual.revisao).toBe(2);

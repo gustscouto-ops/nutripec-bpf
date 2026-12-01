@@ -18,7 +18,7 @@ export const TAMANHO_MAXIMO_MANUAL = 25 * 1024 * 1024;
 export type PapelManual = "RT" | "PROPRIETARIO";
 export const ROTULO_PAPEL_MANUAL: Record<PapelManual, string> = { RT: "Responsável Técnico", PROPRIETARIO: "Proprietário da fábrica" };
 
-/** Quem assina em cada papel: o RT pelo perfil RT; o Proprietário pelo perfil CEO / Proprietário. */
+/** Quem assina em cada papel: o RT pelo perfil RT; o Proprietário pelo perfil Proprietário / Responsável Legal. */
 export function podeAssinarComo(ctx: Pick<Ctx, "perfil">, papel: PapelManual): boolean {
   return papel === "RT" ? ctx.perfil === "RT" : ctx.perfil === "CEO";
 }
@@ -63,7 +63,7 @@ export async function anexarManual(ctx: Ctx, input: { titulo: string; nomeArquiv
 export async function assinarManualAnexo(ctx: Ctx, anexoId: string, papel: PapelManual, agora = new Date()) {
   if (papel !== "RT" && papel !== "PROPRIETARIO") throw new ErroNegocio("Papel de assinatura inválido.");
   if (!podeAssinarComo(ctx, papel)) {
-    throw new ErroNegocio(papel === "RT" ? "Somente o Responsável Técnico assina como RT." : "Somente o Proprietário (perfil CEO / Proprietário) assina como Proprietário.");
+    throw new ErroNegocio(papel === "RT" ? "Somente o Responsável Técnico assina como RT." : "Somente o Proprietário (perfil Proprietário / Responsável Legal) assina como Proprietário.");
   }
   const anexo = await prisma.manualBpfAnexo.findFirst({ where: { id: anexoId, tenantId: ctx.tenantId }, include: { assinaturas: true } });
   if (!anexo || anexo.excluidoEm) throw new ErroNegocio("Manual não encontrado.");

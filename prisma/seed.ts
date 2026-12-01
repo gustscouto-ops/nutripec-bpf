@@ -73,26 +73,30 @@ async function main() {
   });
 
   const usuarios: { nome: string; email: string; perfil: Perfil; reg?: string; cargo: string; tenants: string[]; alertas?: boolean }[] = [
-    { nome: "Carlos Mendes", email: "ceo@nutripec.demo", perfil: "CEO", cargo: "Diretor", tenants: [fabrica.id] },
+    { nome: "Carlos Mendes", email: "ceo@nutripec.demo", perfil: "CEO", cargo: "Proprietário / Responsável Legal", tenants: [fabrica.id] },
     { nome: "Dra. Ana Ribeiro", email: "rt@nutripec.demo", perfil: "RT", reg: "CRMV-SP 12345", cargo: "Médica Veterinária RT", tenants: [fabrica.id], alertas: true },
-    { nome: "João Silva", email: "operador@nutripec.demo", perfil: "OPERADOR", cargo: "Operador de recebimento", tenants: [fabrica.id] },
+    { nome: "João Silva", email: "recebimento@nutripec.demo", perfil: "MONITOR", cargo: "Monitor de recebimento e expedição", tenants: [fabrica.id] },
     { nome: "Paula Souza", email: "monitor@nutripec.demo", perfil: "MONITOR", cargo: "Monitora de BPF", tenants: [fabrica.id] },
-    { nome: "Marina Costa", email: "consultor@nutripec.demo", perfil: "CONSULTOR", reg: "CRZ 4567", cargo: "Consultora BPF", tenants: [fabrica.id, fabrica2.id] },
+    { nome: "Marina Costa", email: "rt2@nutripec.demo", perfil: "RT", reg: "CRZ 4567", cargo: "Zootecnista RT", tenants: [fabrica2.id] },
     { nome: "Fiscal MAPA", email: "auditor@nutripec.demo", perfil: "AUDITOR", cargo: "Auditor Fiscal Federal Agropecuário", tenants: [fabrica.id] },
   ];
-  const ids: Record<string, string> = {};
+  const ids: Record<string, string> = {}; // primeiro usuário de cada perfil
+  const porEmail: Record<string, string> = {};
   for (const u of usuarios) {
     const user = await prisma.user.create({
       data: { nome: u.nome, email: u.email, senhaHash, registroProfissional: u.reg, telefone: u.alertas ? "5516999990000" : null },
     });
-    ids[u.perfil] = user.id;
+    ids[u.perfil] ??= user.id;
+    porEmail[u.email] = user.id;
     for (const tenantId of u.tenants) {
       await prisma.membership.create({
-        data: { userId: user.id, tenantId, perfil: u.perfil, cargo: u.cargo, receberAlertas: !!u.alertas, administrador: u.perfil === "RT" || (u.perfil === "CONSULTOR" && tenantId === fabrica2.id) },
+        data: { userId: user.id, tenantId, perfil: u.perfil, cargo: u.cargo, receberAlertas: !!u.alertas, administrador: u.perfil === "RT" },
       });
     }
   }
 
+  // João Silva: Monitor do recebimento e da expedição
+  const joao = (): Ctx => ({ userId: porEmail["recebimento@nutripec.demo"], nome: "João Silva", tenantId: fabrica.id, tenantNome: "Nutripec Rações", perfil: "MONITOR", ip: "seed" });
   const ctx = (perfil: Perfil): Ctx => ({
     userId: ids[perfil],
     nome: usuarios.find((u) => u.perfil === perfil)!.nome,
@@ -215,13 +219,13 @@ async function main() {
     ["URE", "7783", 1500, "URE-4410"],
   ];
   for (const [p, nf, kg, loteForn] of cargas) {
-    await registrarRecebimento(ctx("OPERADOR"), {
+    await registrarRecebimento(joao(), {
       fornecedorId: forn[p], materiaPrimaId: mp[p], numeroNf: nf, quantidadeKg: kg, loteFornecedor: loteForn,
       placaVeiculo: "ABC1D23", respostas: conforme(p === "FSO" ? 11.8 : 12.1), fotos: [],
     });
   }
   const r = conforme(16.2);
-  await registrarRecebimento(ctx("OPERADOR"), {
+  await registrarRecebimento(joao(), {
     fornecedorId: forn.MIL, materiaPrimaId: mp.MIL, numeroNf: "100245", quantidadeKg: 28000, loteFornecedor: "VV-2215",
     placaVeiculo: "XYZ9K87",
     respostas: { ...r, umidade: { valor: 16.2, descricaoNc: "Umidade de 16,2% acima do limite de 14%.", acaoCorretiva: "Carga segregada no silo pulmão 3 e encaminhada para secagem; RT acionado." } },
@@ -257,11 +261,11 @@ async function main() {
   await registrarVendaDireta(ctx("MONITOR"), {
     data: chaveDia(new Date()), materiaPrimaId: mp.MIL, clienteNome: "Sítio Boa Esperança", numeroNf: "45100", quantidadeKg: 2000, modoBaixa: "LOTE", loteMateriaPrimaId: loteMilho.id,
   });
-  await registrarExpedicao(ctx("OPERADOR"), {
+  await registrarExpedicao(joao(), {
     producaoOrdemId: ordem.id, clienteNome: "Fazenda Santa Luzia", clienteDocumento: "123.456.789-00", clienteCidadeUf: "Barretos/SP",
     numeroNf: "45001", placaVeiculo: "QWE4R56", quantidadeSacas: 100,
   });
-  await registrarExpedicao(ctx("OPERADOR"), {
+  await registrarExpedicao(joao(), {
     producaoOrdemId: ordem.id, clienteNome: "Agropecuária Três Irmãos", clienteDocumento: "66.777.888/0001-99", clienteCidadeUf: "Bebedouro/SP",
     numeroNf: "45002", quantidadeSacas: 40,
   });
@@ -278,7 +282,7 @@ async function main() {
       if ((codigo === "RQ 4.1" && diasAtras === 2) || (codigo === "RQ 2.1" && diasAtras === 1)) continue; // falhas propositais
       const m = (await modeloEfetivo(fabrica.id, codigo))!;
       await registrarExecucaoRq(
-        ctx("OPERADOR"),
+        joao(),
         { modeloId: m.id, referencia: chaveDia(dia), respostas: ok(m.campos as never), fotos: [] },
         { agora: new Date(dia.getTime() + 8 * 3600_000) },
       );
@@ -286,7 +290,7 @@ async function main() {
   }
   const m71 = (await modeloEfetivo(fabrica.id, "RQ 7.1"))!;
   await registrarExecucaoRq(
-    ctx("OPERADOR"),
+    joao(),
     {
       modeloId: m71.id,
       referencia: chaveDia(meiaNoite(hoje.a, hoje.m, hoje.d - 10)),
