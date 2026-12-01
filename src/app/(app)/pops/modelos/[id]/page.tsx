@@ -40,9 +40,6 @@ export default async function PersonalizarModelo({ params, searchParams }: { par
         }
         acoes={
           <>
-            <a href={`/api/rq/modelo/${modelo.id}/pdf`} target="_blank" className="btn-secundario">
-              PDF em branco
-            </a>
             <Link href="/pops" className="btn-secundario">
               Voltar
             </Link>
@@ -52,7 +49,7 @@ export default async function PersonalizarModelo({ params, searchParams }: { par
       <div className="mb-4">
         <Alerta tipo="info">
           {registros} registro(s) já assinado(s) guardam a revisão do formulário em que foram feitos e não mudam. Alterar o formulário gera a revisão {rev(modelo.versao + 1)}, usada nos
-          próximos preenchimentos e no formulário em branco. A IN 04/2007 (item 7.14) pede revisão dos POPs pelo menos uma vez ao ano e sempre que o procedimento mudar.
+          próximos preenchimentos. A IN 04/2007 (item 7.14) pede revisão dos POPs pelo menos uma vez ao ano e sempre que o procedimento mudar.
         </Alerta>
       </div>
       <EditorModelo

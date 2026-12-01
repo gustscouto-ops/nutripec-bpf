@@ -153,7 +153,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
         subtitulo="Ficha cadastral oficial conforme modelo POP (Código, Endereço, Cidade/CEP, Contatos, Produtos e Nº Registro no MAPA), assinatura eletrônica dupla e arquivo permanente."
         acoes={
           <div className="flex flex-wrap gap-2">
-            <a href={inicial ? `/api/fornecedores/fichas?id=${inicial.id}` : "/api/fornecedores/fichas?modelo=1"} target="_blank" className="btn-secundario">Pré-visualizar Ficha PDF</a>
+            {inicial && <a href={`/api/fornecedores/fichas?id=${inicial.id}`} target="_blank" className="btn-secundario">Pré-visualizar Ficha PDF</a>}
             <a href="/api/fornecedores/fichas" target="_blank" className="btn-primario">Imprimir Todas as Fichas ({total})</a>
           </div>
         }

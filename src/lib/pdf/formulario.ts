@@ -1,9 +1,6 @@
 import PDFDocument from "pdfkit";
-import type { Frequencia } from "@prisma/client";
 import { ROTULO_PERFIL } from "../permissions";
 import { padraoDoCampo, type CampoRq, type Respostas } from "../rq/campos";
-import { ROTULO_FREQUENCIA } from "../rq/catalogo";
-import { CODIGO_RQ_RECEBIMENTO, codigoAtual } from "../rq/codigos";
 import type { Identidade } from "../servicos/identidade";
 import { fmtData, fmtDataHora, paraBuffer } from "./base";
 
@@ -11,7 +8,7 @@ import { fmtData, fmtDataHora, paraBuffer } from "./base";
  * Folha dos registros da qualidade no padrão dos formulários da fábrica:
  * cabeçalho com logo, nome da empresa, código (RQ/POP), revisão, data da revisão e título do RQ;
  * rodapé com quem elabora e verifica (RT), monitora (controle de qualidade) e aprova (proprietário).
- * Serve ao formulário em branco (anexo do POP) e ao registro preenchido e assinado.
+ * Serve ao registro preenchido e assinado.
  */
 
 export const LARG_PAGINA = 595.28;
@@ -260,171 +257,6 @@ export function subtitulo(doc: Doc, texto: string) {
   doc.moveDown(0.25);
 }
 
-function linhaParaEscrever(doc: Doc, rotulo: string, larguraRotulo?: number) {
-  espaco(doc, 20);
-  const y = doc.y + 6;
-  doc.fillColor(PRETO).font("Times-Roman").fontSize(9).text(t(rotulo), M, y, { lineBreak: false });
-  const x0 = rotulo ? M + (larguraRotulo ?? doc.widthOfString(t(rotulo)) + 4) : M;
-  doc.save().lineWidth(0.6).strokeColor(PRETO).moveTo(x0, y + 9).lineTo(M + W, y + 9).stroke().restore();
-  doc.y = y + 14;
-}
-
-function linhaDupla(doc: Doc, a: string, b: string) {
-  espaco(doc, 22);
-  const y = doc.y + 8;
-  doc.fillColor(PRETO).font("Times-Roman").fontSize(9);
-  doc.text(t(a), M, y, { lineBreak: false });
-  const xa = M + doc.widthOfString(t(a)) + 4;
-  doc.save().lineWidth(0.6).strokeColor(PRETO).moveTo(xa, y + 9).lineTo(M + W * 0.62, y + 9).stroke().restore();
-  doc.text(t(b), M + W * 0.66, y, { lineBreak: false });
-  doc.text("____/____/______", M + W * 0.66 + doc.widthOfString(t(b)) + 4, y, { lineBreak: false });
-  doc.x = M;
-  doc.y = y + 16;
-}
-
-export const LEGENDA_IN04 =
-  "C = Conforme · NC = Não conforme · NA = Não se aplica. Preencher à tinta, sem rasuras, datar e assinar; arquivar em ordem cronológica por no mínimo 2 anos (3 anos para produtos com medicamentos). IN MAPA 04/2007, itens 7.15, 8.2 e 8.3.";
-
-/** Orientações + aviso de não conformidade + campos de monitor/verificador + relatório de NC (IN 04/2007, 7.2). */
-export function fechamentoEmBranco(doc: Doc, orientacoes: string | null) {
-  espaco(doc, 120);
-  doc.moveDown(0.6);
-  if (orientacoes) {
-    doc.fillColor(PRETO).font("Helvetica-Bold").fontSize(8.5).text(t(`OBS: ${orientacoes}`), M, doc.y, { width: W, align: "center" });
-    doc.moveDown(0.4);
-  }
-  doc.font("Times-Bold").fontSize(9.5).text("QUALQUER ANOTAÇÃO FORA DOS PADRÕES, PREENCHER O RELATÓRIO DE NÃO CONFORMIDADE ABAIXO", M, doc.y, { width: W, align: "center" });
-  doc.moveDown(0.3);
-  linhaDupla(doc, "Monitorado por:", "Data:");
-  linhaDupla(doc, "Verificado por:", "Data:");
-
-  espaco(doc, 250);
-  doc.moveDown(0.8);
-  doc.font("Times-Bold").fontSize(10).text("RELATÓRIO DE NÃO CONFORMIDADE", M, doc.y, { width: W, align: "center", underline: true });
-  doc.moveDown(0.2);
-  linhaParaEscrever(doc, "Descrição da não conformidade:");
-  linhaParaEscrever(doc, "");
-  linhaParaEscrever(doc, "");
-  linhaParaEscrever(doc, "Ação corretiva sobre o produto:");
-  linhaParaEscrever(doc, "");
-  linhaParaEscrever(doc, "Restauração das condições sanitárias:");
-  linhaParaEscrever(doc, "");
-  linhaParaEscrever(doc, "Medida preventiva:");
-  linhaParaEscrever(doc, "");
-  linhaDupla(doc, "Responsável pela ação:", "Previsão para atendimento:");
-  linhaDupla(doc, "Eficácia verificada por:", "Data do atendimento:");
-  doc.moveDown(0.6);
-  doc.fillColor(CINZA).font("Helvetica").fontSize(6.5).text(t(LEGENDA_IN04), M, doc.y, { width: W, align: "center" });
-}
-
-// ───────────────────────── Formulário em branco ─────────────────────────
-
-const ORDINAL = ["1ª", "2ª", "3ª", "4ª", "5ª", "6ª"];
-const REGISTROS_PADRAO: Partial<Record<Frequencia, number>> = { SEMANAL: 5, QUINZENAL: 2, QUANDO_OCORRE: 3, PERIODICA: 2 };
-
-export function registrosPorFolha(frequencia: Frequencia, configurado: number | null | undefined) {
-  return configurado ?? REGISTROS_PADRAO[frequencia] ?? 1;
-}
-
-function rotuloBloco(frequencia: Frequencia, i: number) {
-  if (frequencia === "SEMANAL") return `${ORDINAL[i] ?? `${i + 1}ª`} semana`;
-  if (frequencia === "QUINZENAL") return `${ORDINAL[i] ?? `${i + 1}ª`} quinzena`;
-  if (frequencia === "MENSAL") return "Mês de referência: ______/________";
-  if (frequencia === "SEMESTRAL") return "Semestre de referência: ____º/________";
-  if (frequencia === "ANUAL") return "Ano de referência: ________";
-  return `Registro ${i + 1}`;
-}
-
-const resultadoEmBranco = (c: CampoRq): Celula =>
-  c.tipo === "conformidade" ? { caixas: ["C", "NC", "NA"] } : c.tipo === "numerico" ? { linha: c.unidade ?? "" } : { linha: "" };
-
-export type ModeloImpressao = {
-  codigoRq: string;
-  titulo: string;
-  frequencia: Frequencia;
-  campos: CampoRq[];
-  orientacoes: string | null;
-  registrosPorFolha: number | null;
-  popNumero: number;
-  popTitulo: string;
-  prazo?: string;
-};
-
-const CAMPOS_CARGA = ["Produto", "Data recebimento", "Fornecedor", "Nº Nota Fiscal", "Número de lote", "Quantidade (kg)", "Fabricação", "Validade", "Tipo (Ensacado / A granel)", "Umidade (% ou N.A)", "Placa / Motorista", ""];
-
-function blocoEmBranco(doc: Doc, m: ModeloImpressao, i: number) {
-  const ehEntrada = codigoAtual(m.codigoRq) === CODIGO_RQ_RECEBIMENTO;
-  // a Entrada de MP (dados da carga + 11 itens + observações) não se divide entre páginas
-  const alturaBloco = ehEntrada ? 440 : 30 + m.campos.length * 17 + 20;
-  espaco(doc, Math.min(alturaBloco, ehEntrada ? 440 : 300));
-  doc.moveDown(0.4);
-  const y = doc.y;
-  doc.fillColor(PRETO).font("Times-Bold").fontSize(9.5).text(t(rotuloBloco(m.frequencia, i)), M, y, { lineBreak: false });
-  doc.font("Times-Roman").fontSize(9).text("Data: ____/____/______      Monitor: __________________________________", M + W * 0.42, y, { width: W * 0.58, align: "right", lineBreak: false });
-  doc.y = y + 14;
-  doc.x = M;
-  const entrada = ehEntrada;
-  if (entrada) {
-    const pares: Celula[][] = [];
-    for (let k = 0; k < CAMPOS_CARGA.length; k += 2) pares.push([{ texto: CAMPOS_CARGA[k], negrito: true }, "", { texto: CAMPOS_CARGA[k + 1], negrito: true }, ""]);
-    grade(doc, [{ titulo: "", peso: 1.1 }, { titulo: "", peso: 1.6 }, { titulo: "", peso: 1.1 }, { titulo: "", peso: 1.6 }], pares, { semCabecalho: true, alturaMin: 17 });
-    doc.moveDown(0.3);
-  }
-  // Entrada de MP (Registro 02): SIM / NÃO / N.A, sem a coluna de padrão; a umidade vai nos dados da carga
-  const itens = entrada ? m.campos.filter((c) => c.tipo === "conformidade") : m.campos;
-  grade(
-    doc,
-    [
-      { titulo: "Nº", peso: 0.35, alinhar: "center" },
-      { titulo: "Item verificado", peso: entrada ? 4.75 : 3.4 },
-      ...(entrada ? [] : [{ titulo: "Padrão / limite", peso: 1.35, alinhar: "center" as const }]),
-      { titulo: "Resultado", peso: 1.45, alinhar: "center" },
-      { titulo: "Observação", peso: 1.5 },
-    ],
-    itens.map((c, k) => [String(k + 1), c.rotulo, ...(entrada ? [] : [padraoDoCampo(c)]), entrada ? { caixas: ["SIM", "NÃO", "N.A"] } : resultadoEmBranco(c), ""]),
-    { alturaMin: 17 },
-  );
-  if (entrada) {
-    espaco(doc, 50);
-    doc.moveDown(0.3).fillColor(PRETO).font("Helvetica-Bold").fontSize(8.5).text("Observações: ", M, doc.y).font("Helvetica").text("_".repeat(110) + "\n" + "_".repeat(110), { width: W });
-  }
-}
-
-/** Diária: grade do mês com os itens nas linhas e os dias nas colunas (duas grades: dias 1 a 16 e 17 a 31). */
-function gradeMensal(doc: Doc, m: ModeloImpressao) {
-  linhaInfo(doc, [["Mês/Ano", "______/________"], ["Anotar", "C, NC ou NA; nas medições, o valor lido"]]);
-  for (const [de, ate] of [
-    [1, 16],
-    [17, 31],
-  ]) {
-    doc.moveDown(0.4);
-    const dias = Array.from({ length: ate - de + 1 }, (_, k) => String(de + k));
-    const vazio = dias.map(() => "");
-    grade(
-      doc,
-      [{ titulo: "Item verificado (padrão)", peso: 9 }, ...dias.map((d) => ({ titulo: d, peso: 1, alinhar: "center" as const }))],
-      [
-        ...m.campos.map((c, k) => [`${k + 1}. ${c.rotulo}${c.tipo === "numerico" ? ` (${padraoDoCampo(c)})` : ""}`, ...vazio]),
-        [{ texto: "Monitor (rubrica)", negrito: true }, ...vazio],
-        [{ texto: "Verificador (rubrica)", negrito: true }, ...vazio],
-      ],
-      { fonte: 7, alturaMin: 16 },
-    );
-  }
-}
-
-export function corpoEmBranco(doc: Doc, m: ModeloImpressao) {
-  linhaInfo(doc, [
-    ["FREQUÊNCIA", `${ROTULO_FREQUENCIA[m.frequencia].toUpperCase()}${m.prazo ? ` (${m.prazo})` : ""}`],
-    ["POP", `${String(m.popNumero).padStart(2, "0")} - ${m.popTitulo}`],
-  ]);
-  if (m.frequencia === "DIARIA") gradeMensal(doc, m);
-  else for (let i = 0; i < registrosPorFolha(m.frequencia, m.registrosPorFolha); i++) blocoEmBranco(doc, m, i);
-  fechamentoEmBranco(doc, m.orientacoes);
-}
-
-// ───────────────────────── Registro preenchido ─────────────────────────
-
 const ROT_RESULTADO: Record<string, string> = { C: "Conforme", NC: "NÃO CONFORME", NA: "N/A" };
 
 export function tabelaRespostas(
@@ -508,9 +340,35 @@ export function marcaDagua(doc: Doc, paginas: number[]) {
     doc.page.margins = { top: 0, bottom: 0, left: 0, right: 0 };
     const cx = doc.page.width / 2;
     const cy = doc.page.height / 2;
-    doc.save().rotate(-35, { origin: [cx, cy] }).fillColor("#b91c1c").fillOpacity(0.13).font("Helvetica-Bold").fontSize(46);
-    doc.text("AGUARDANDO ASSINATURA", cx - 330, cy - 23, { width: 660, align: "center", lineBreak: false });
+    // carimbo: moldura vermelha e texto escuro em diagonal, como no modelo da fábrica
+    const texto = "AGUARDANDO ASSINATURA";
+    doc.save().rotate(-35, { origin: [cx, cy] }).font("Helvetica-Bold").fontSize(40);
+    const larg = doc.widthOfString(texto, { characterSpacing: 3 });
+    const alt = 40;
+    doc.lineWidth(4).strokeColor("#dc2626").strokeOpacity(0.35).rect(cx - larg / 2 - 22, cy - alt / 2 - 16, larg + 44, alt + 26).stroke();
+    doc.fillColor("#111827").fillOpacity(0.75).text(texto, cx - larg / 2, cy - alt / 2, { characterSpacing: 3, lineBreak: false });
     doc.restore();
     doc.page.margins = margens;
   }
+}
+
+/** Avaliação no modelo da ficha da fábrica (RQ 02): Item | AVALIAÇÃO | SIM | NÃO | N.A, com X na coluna marcada. */
+export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas) {
+  const marca = (r: string | number | null | undefined, v: string): Celula =>
+    r === v ? { texto: "X", negrito: true, cor: v === "NC" ? VERMELHO : PRETO, alinhar: "center" } : "";
+  grade(
+    doc,
+    [
+      { titulo: "Item", peso: 0.55, alinhar: "center" },
+      { titulo: "AVALIAÇÃO", peso: 6.2 },
+      { titulo: "SIM", peso: 0.75, alinhar: "center" },
+      { titulo: "NÃO", peso: 0.75, alinhar: "center" },
+      { titulo: "N.A", peso: 0.75, alinhar: "center" },
+    ],
+    campos.map((c, i) => {
+      const v = respostas[c.id]?.valor;
+      return [{ texto: String(i + 1).padStart(2, "0"), negrito: true, alinhar: "center" }, c.rotulo, marca(v, "C"), marca(v, "NC"), marca(v, "NA")];
+    }),
+    { alturaMin: 16 },
+  );
 }

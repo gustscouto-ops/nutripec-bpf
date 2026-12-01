@@ -136,13 +136,6 @@ export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; 
             <input type="number" min={1} max={28} value={diaMes} onChange={(e) => setDiaMes(Number(e.target.value))} className="campo" />
           </Campo>
         )}
-        {frequencia === "DIARIA" ? (
-          <p className="self-end pb-2 text-sm text-slate-500">Formulário em branco: grade do mês (itens nas linhas, dias 1 a 31 nas colunas).</p>
-        ) : (
-          <Campo rotulo="Registros por folha (formulário em branco)" ajuda="Ex.: 5 semanas por folha, como no formulário de aferição. Vazio = padrão da frequência.">
-            <input type="number" min={1} max={12} value={porFolha} onChange={(e) => setPorFolha(e.target.value)} className="campo" placeholder="automático" />
-          </Campo>
-        )}
         <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
           <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} className="h-5 w-5" disabled={recebimento} />
           RQ ativo (aparece na agenda de tarefas)

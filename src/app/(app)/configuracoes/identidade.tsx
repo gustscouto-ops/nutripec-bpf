@@ -15,7 +15,7 @@ export function FormIdentidade({ inicial, temLogo, salvo }: { inicial: DadosIden
       <div>
         <h2 className="font-semibold">Cabeçalho e rodapé dos RQs</h2>
         <p className="text-sm text-slate-600">
-          Saem em todos os formulários impressos (preenchidos e em branco): logo e nome no cabeçalho, junto do código, revisão e data do RQ; no rodapé, quem elabora e verifica, monitora e
+          Saem em todos os registros impressos: logo e nome no cabeçalho, junto do código, revisão e data do RQ; no rodapé, quem elabora e verifica, monitora e
           aprova.
           {!salvo && " Os campos vieram preenchidos com sugestões do cadastro e do Manual de BPF; confira e salve."}
         </p>
@@ -72,9 +72,6 @@ export function FormIdentidade({ inicial, temLogo, salvo }: { inicial: DadosIden
         <button className="btn-primario" disabled={pendente}>
           {pendente ? "Salvando…" : "Salvar cabeçalho e rodapé"}
         </button>
-        <a href="/api/rq/formularios?pop=6" target="_blank" className="btn-secundario">
-          Ver exemplo (RQs do POP 06)
-        </a>
       </div>
     </form>
   );

@@ -39,11 +39,6 @@ export default async function Pops() {
       <Cabecalho
         titulo="POPs, Registros e Instruções"
         subtitulo="Os 9 POPs obrigatórios da IN MAPA 04/2007 já vêm estruturados. O RT pode adaptar os formulários (RQs) e as instruções de trabalho (ITs) à realidade da fábrica; registros já assinados não mudam."
-        acoes={
-          <a href="/api/rq/formularios" target="_blank" className="btn-secundario">
-            Todos os RQs em branco (PDF)
-          </a>
-        }
       />
       <div className="space-y-3">
         {pops.map((p) => {
@@ -64,11 +59,6 @@ export default async function Pops() {
 
               <div className="mt-4 mb-2 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Registros da qualidade</h3>
-                {rqs.some((m) => m.ativo) && (
-                  <a href={`/api/rq/formularios?pop=${p.numeroPop}`} target="_blank" className="link text-sm">
-                    RQs do POP {String(p.numeroPop).padStart(2, "0")} em branco (PDF)
-                  </a>
-                )}
               </div>
               <ul className="space-y-2">
                 {rqs.map((m) => {
@@ -97,9 +87,6 @@ export default async function Pops() {
                           </Selo>
                           {!m.ativo && <Selo>Desativado</Selo>}
                           {m.ativo && agora - m.dataRevisao.getTime() > UM_ANO && <Selo cor="amarelo">Revisar (mais de 1 ano)</Selo>}
-                          <a href={`/api/rq/modelo/${m.id}/pdf`} target="_blank" className="btn-secundario min-h-9 py-1">
-                            Em branco
-                          </a>
                           {customiza && (
                             <Link href={`/pops/modelos/${m.id}`} className="btn-secundario min-h-9 py-1">
                               Personalizar

@@ -192,7 +192,7 @@ describe("dossiê de fiscalização", () => {
     const rel = nomes.map((n) => n.slice(raiz.length + 1));
     expect(rel).toContain("00-Indice-e-resumo.pdf");
     expect(rel).toContain("Nao-conformidades.pdf");
-    expect(rel).toContain("RQs-vigentes-em-branco.pdf");
+    expect(rel).not.toContain("em-branco");
     expect(rel).toContain("Trilha-de-auditoria.csv");
     expect(rel.some((n) => n.startsWith("POP-01 ") && n.includes("RQ-02 n0001"))).toBe(true);
     expect(rel.some((n) => n.startsWith("POP-09 ") && n.includes("RQ-9.1"))).toBe(true);

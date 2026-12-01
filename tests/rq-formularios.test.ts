@@ -18,7 +18,7 @@ import { modeloEfetivo, modelosEfetivos, registrarExecucaoRq } from "@/lib/servi
 import { criarModelo, historicoRevisoes, resumoAlteracoes, salvarModelo } from "@/lib/servicos/modelos";
 import { dadosIdentidade, salvarIdentidade } from "@/lib/servicos/identidade";
 import { verificarRq } from "@/lib/servicos/verificacao";
-import { pdfFormulariosEmBranco, pdfRq } from "@/lib/pdf/rq";
+import { pdfRq } from "@/lib/pdf/rq";
 
 const uid = randomUUID().slice(0, 8);
 const AGORA = new Date("2026-10-07T13:00:00Z");
@@ -214,28 +214,4 @@ describe("verificação e PDFs", () => {
     expect(texto).toContain("(Controle de Qualidade)");
   });
 
-  it("formulário em branco do POP traz os RQs vigentes, campos para monitor/verificador e relatório de NC", async () => {
-    const modelos = (await modelosEfetivos(rt.tenantId)).filter((m) => m.pop.numeroPop === 6);
-    const pdf = await pdfFormulariosEmBranco(rt.tenantId, modelos, "POP 06");
-    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-    const texto = textoPdf(pdf);
-    if (texto === null) return;
-    for (const c of ["RQ 6.1", "RQ 6.2", "RQ 6.9"]) expect(texto).toContain(`Código: ${c} / POP 06`);
-    expect(texto).toContain("Revisão: 08");
-    expect(texto).toContain("5ª semana");
-    expect(texto).toContain("Balança de minerais (Prix 300 kg): erro");
-    expect(texto).toContain("Peso calibrado para aferição: 20 kg");
-    expect(texto).toContain("RELATÓRIO DE NÃO CONFORMIDADE");
-    expect(texto).toContain("Restauração das condições sanitárias");
-    expect(texto).toMatch(/Verificado por:/);
-  });
-
-  it("formulário diário em branco usa a grade do mês", async () => {
-    const m = (await modeloEfetivo(rt.tenantId, "RQ 2.1"))!;
-    const texto = textoPdf(await pdfFormulariosEmBranco(rt.tenantId, [m], "RQ 2.1"));
-    if (texto === null) return;
-    expect(texto).toContain("Mês/Ano");
-    expect(texto).toMatch(/16\s+17|17\s+18/);
-    expect(texto).toContain("Verificador (rubrica)");
-  });
 });

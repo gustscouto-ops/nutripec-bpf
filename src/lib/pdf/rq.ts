@@ -1,4 +1,4 @@
-import type { Pop, RqModelo } from "@prisma/client";
+import type { RqModelo } from "@prisma/client";
 import { codigoAtual } from "../rq/codigos";
 import { prisma } from "../db";
 import { lerArquivo } from "../storage";
@@ -18,7 +18,6 @@ import {
   VERDE,
   VERMELHO,
   assinaturas,
-  corpoEmBranco,
   emoldurar,
   espaco,
   grade,
@@ -29,6 +28,7 @@ import {
   subtitulo,
   t,
   tabelaRespostas,
+  tabelaSimNao,
   type InfoCabecalho,
 } from "./formulario";
 
@@ -125,12 +125,13 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
   subtitulo(doc, recebimento ? "Avaliação do recebimento" : "Itens verificados");
   // na entrada de MP a umidade já sai nos dados da carga
   const fichaNova = recebimento && camposRq.some((x) => x.id === "veiculo_higiene");
-  tabelaRespostas(
-    doc,
-    fichaNova ? camposRq.filter((x) => x.id !== "umidade") : camposRq,
-    respostas,
-    fichaNova ? { rotulos: { C: "SIM", NC: "NÃO", NA: "N.A" }, ncNasObservacoes: true, semPadrao: true } : {},
-  );
+  if (fichaNova)
+    tabelaSimNao(
+      doc,
+      camposRq.filter((x) => x.tipo === "conformidade"),
+      respostas,
+    );
+  else tabelaRespostas(doc, camposRq, respostas);
   if (rq.observacoes) {
     espaco(doc, 30);
     doc.moveDown(0.4).fillColor(PRETO).font("Helvetica-Bold").fontSize(8.5).text("Observações: ", M, doc.y, { continued: true }).font("Helvetica").text(t(rq.observacoes), { width: W });
@@ -206,41 +207,5 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     const n = doc.bufferedPageRange().count;
     marcaDagua(doc, Array.from({ length: n }, (_, i) => i));
   }
-  return paraBuffer(doc);
-}
-
-/**
- * Formulários em branco (modelo aprovado, para anexar ao POP e apresentar à fiscalização),
- * um RQ por vez ou todos os de um POP num único PDF, na revisão vigente de cada um.
- */
-export async function pdfFormulariosEmBranco(tenantId: string, modelos: (RqModelo & { pop: Pop })[], tituloDoc: string): Promise<Buffer> {
-  const ident = await identidadeParaPdf(tenantId);
-  const doc = novoFormulario(tituloDoc);
-  const trechos: { inicio: number; info: InfoCabecalho }[] = [];
-  modelos.forEach((m, i) => {
-    if (i > 0) doc.addPage();
-    trechos.push({
-      inicio: doc.bufferedPageRange().count - 1,
-      info: {
-        codigo: `${m.codigoRq} / POP ${pop2(m.pop.numeroPop)}`,
-        revisao: m.versao,
-        dataRevisao: m.dataRevisao,
-        titulo: codigoAtual(m.codigoRq) === CODIGO_RQ_RECEBIMENTO ? `${m.titulo} (Registro 02)` : m.titulo,
-        rodape: `${m.codigoRq} rev. ${String(m.versao).padStart(2, "0")} · formulário em branco aprovado para uso · NutriPEC Gestão BPF`,
-      },
-    });
-    corpoEmBranco(doc, {
-      codigoRq: m.codigoRq,
-      titulo: m.titulo,
-      frequencia: m.frequencia,
-      campos: m.campos as unknown as CampoRq[],
-      orientacoes: m.orientacoes,
-      registrosPorFolha: m.registrosPorFolha,
-      popNumero: m.pop.numeroPop,
-      popTitulo: m.pop.titulo,
-      prazo: prazoDoModelo(m),
-    });
-  });
-  emoldurar(doc, ident, trechos);
   return paraBuffer(doc);
 }

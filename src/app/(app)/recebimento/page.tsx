@@ -72,7 +72,6 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
       <Cabecalho
         titulo="Controle de Entrada de Matéria-Prima (Registro 02)"
         subtitulo="POP 01 · RQ 02 — cada carga entra no estoque pelo Número de Lote informado."
-        acoes={modelo && <a href={`/api/rq/modelo/${modelo.id}/pdf`} target="_blank" className="btn-secundario">Pré-visualizar PDF</a>}
       />
 
       {salvoRq && (
