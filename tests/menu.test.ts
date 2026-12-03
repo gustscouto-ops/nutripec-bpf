@@ -23,7 +23,8 @@ describe("menu Auto controles", () => {
 
   it("lista os RQs do POP (o RQ 02 fica na tela de Recebimento) e o histórico", () => {
     const pop1 = grupos[0].filhos.map((f) => f.rotulo);
-    expect(pop1.some((r) => r.startsWith("RQ 03"))).toBe(true);
+    expect(pop1.some((r) => r.includes("(RQ 03)"))).toBe(true);
+    expect(hrefs(1)).toContain("/avaliacao-fornecedores");
     expect(pop1.some((r) => r.startsWith("RQ 02"))).toBe(false);
     expect(hrefs(2)).toContain("/rqs/novo?modelo=RQ-2.1");
     expect(hrefs(2).at(-1)).toBe("/rqs?pop=2");

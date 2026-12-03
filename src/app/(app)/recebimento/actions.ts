@@ -24,8 +24,8 @@ export async function acaoRegistrarRecebimento(form: FormData) {
     const fotos = await Promise.all(
       arquivos.map(async (f, i) => ({ conteudo: Buffer.from(await f.arrayBuffer()), mimeType: f.type, descricao: descricoes[i] })),
     );
-    const { execucao, lote } = await registrarRecebimento(ctx, { ...dados, quantidadeKg: Number(dados.quantidadeKg), fotos }, monitor);
-    return { id: execucao.id, codigoLote: lote.codigoLoteInterno, status: execucao.status };
+    const { execucao, lote, reprovacao } = await registrarRecebimento(ctx, { ...dados, quantidadeKg: Number(dados.quantidadeKg), fotos }, monitor);
+    return { id: execucao.id, codigoLote: lote.codigoLoteInterno, status: execucao.status, fornecedorReprovado: !!reprovacao };
   });
   if (r.ok) revalidatePath("/recebimento");
   return r;

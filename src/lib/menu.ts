@@ -1,4 +1,4 @@
-import { CODIGO_RQ_FORNECEDORES, CODIGO_RQ_RECEBIMENTO } from "./rq/codigos";
+import { CODIGO_RQ_AVALIACAO_FORNECEDOR, CODIGO_RQ_FORNECEDORES, CODIGO_RQ_RECEBIMENTO } from "./rq/codigos";
 
 /** Itens do menu lateral. Um grupo (POP) abre ao clicar e mostra as telas e os RQs dele. */
 export type LinkMenu = { href: string; rotulo: string; icone: string; contador?: number };
@@ -27,6 +27,7 @@ const TELAS_POR_POP: Record<number, LinkMenu[]> = {
     { href: "/fornecedores", rotulo: `Cadastro de Fornecedores (${CODIGO_RQ_FORNECEDORES})`, icone: "fornecedor" },
     { href: "/recebimento", rotulo: `Entrada de MP (${CODIGO_RQ_RECEBIMENTO})`, icone: "caminhao" },
     { href: "/venda-direta", rotulo: "Venda Direta MP", icone: "saida" },
+    { href: "/avaliacao-fornecedores", rotulo: `Qualificação e Avaliação dos Fornecedores (${CODIGO_RQ_AVALIACAO_FORNECEDOR})`, icone: "fornecedor" },
   ],
   5: [{ href: "/ordem-do-dia", rotulo: "Ordem do Dia", icone: "tarefas" }],
   9: [
@@ -38,7 +39,7 @@ const TELAS_POR_POP: Record<number, LinkMenu[]> = {
 };
 
 /** RQs substituídos por uma tela própria (a Ordem do Dia faz o sequenciamento diário das bateladas). */
-export const RQS_SUBSTITUIDOS = new Set([CODIGO_RQ_RECEBIMENTO, "RQ 5.1"]);
+export const RQS_SUBSTITUIDOS = new Set([CODIGO_RQ_RECEBIMENTO, CODIGO_RQ_AVALIACAO_FORNECEDOR, "RQ 5.1"]);
 
 /** Cadastros fora dos POPs (usados por vários controles). */
 export const TELAS_CADASTRO: LinkMenu[] = [

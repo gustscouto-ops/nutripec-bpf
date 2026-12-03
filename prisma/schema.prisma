@@ -42,31 +42,32 @@ model Tenant {
   regraLoteProd String    @default("{CODIGO}-{DD}{MM}{AA}-{SEQ}") @map("regra_lote_prod")
   createdAt     DateTime  @default(now()) @map("created_at")
 
-  memberships      Membership[]
-  fornecedores     Fornecedor[]
-  materiasPrimas   MateriaPrima[]
-  produtos         Produto[]
-  lotesMp          LoteMateriaPrima[]
-  rqExecucoes      RqExecucao[]
-  ordens           ProducaoOrdem[]
-  expedicoes       ExpedicaoEnvio[]
-  auditLogs        AuditLog[]
-  rqModelos        RqModelo[]
-  naoConformidades NaoConformidade[]
-  instrucoes       InstrucaoTrabalho[]
-  notificacoes     Notificacao[]
-  recalls          RecallRegistro[]
-  manualBpf        ManualBpfConfig?
-  emissoesManual   ManualBpfEmissao[]
-  identidade       IdentidadeRegistros?
-  rqRevisoes       RqModeloRevisao[]
-  rqVerificacoes   RqVerificacao[]
-  funcionalidades  FuncionalidadeEmpresa[]
-  ordensDia        OrdemDia[]
-  vendasDiretas    VendaDiretaMp[]
-  verificacoes     ControleVerificacao[]
-  exclusoes        ControleExclusao[]
-  manuaisAnexados  ManualBpfAnexo[]
+  memberships          Membership[]
+  fornecedores         Fornecedor[]
+  materiasPrimas       MateriaPrima[]
+  produtos             Produto[]
+  lotesMp              LoteMateriaPrima[]
+  rqExecucoes          RqExecucao[]
+  ordens               ProducaoOrdem[]
+  expedicoes           ExpedicaoEnvio[]
+  auditLogs            AuditLog[]
+  rqModelos            RqModelo[]
+  naoConformidades     NaoConformidade[]
+  instrucoes           InstrucaoTrabalho[]
+  notificacoes         Notificacao[]
+  recalls              RecallRegistro[]
+  manualBpf            ManualBpfConfig?
+  emissoesManual       ManualBpfEmissao[]
+  identidade           IdentidadeRegistros?
+  rqRevisoes           RqModeloRevisao[]
+  rqVerificacoes       RqVerificacao[]
+  funcionalidades      FuncionalidadeEmpresa[]
+  ordensDia            OrdemDia[]
+  vendasDiretas        VendaDiretaMp[]
+  verificacoes         ControleVerificacao[]
+  exclusoes            ControleExclusao[]
+  manuaisAnexados      ManualBpfAnexo[]
+  avaliacoesFornecedor AvaliacaoFornecedor[]
 
   @@map("tenants")
 }
@@ -117,7 +118,9 @@ enum StatusQualificacao {
 model Fornecedor {
   id                 String             @id @default(cuid())
   tenantId           String             @map("tenant_id")
-  /** Código da ficha (REGISTRO 3), sequencial por empresa: 001, 002… Preenchido pelo banco. */
+  /**
+   * Código da ficha (REGISTRO 3), sequencial por empresa: 001, 002… Preenchido pelo banco.
+   */
   codigo             Int?
   razaoSocial        String             @map("razao_social") // "Nome da empresa" na ficha
   nomeFantasia       String?            @map("nome_fantasia")
@@ -135,7 +138,9 @@ model Fornecedor {
   observacoes        String?
   ativo              Boolean            @default(true)
   createdAt          DateTime           @default(now()) @map("created_at")
-  /** Sobe a cada alteração da ficha; as assinaturas valem para a revisão em que foram feitas. */
+  /**
+   * Sobe a cada alteração da ficha; as assinaturas valem para a revisão em que foram feitas.
+   */
   revisao            Int                @default(1)
   excluidoEm         DateTime?          @map("excluido_em")
 
@@ -144,6 +149,7 @@ model Fornecedor {
   lotes            LoteMateriaPrima[]
   naoConformidades NaoConformidade[]
   assinaturas      FornecedorAssinatura[]
+  avaliacoes       AvaliacaoFornecedor[]
 
   @@unique([tenantId, cnpj])
   @@unique([tenantId, codigo])
@@ -196,7 +202,9 @@ model MateriaPrima {
   @@map("materias_primas")
 }
 
-/** Assinaturas da ficha de fornecedor (REGISTRO 3): Monitorado por e Verificado por (RT). Imutável. */
+/**
+ * Assinaturas da ficha de fornecedor (REGISTRO 3): Monitorado por e Verificado por (RT). Imutável.
+ */
 model FornecedorAssinatura {
   id                   String   @id @default(cuid())
   fornecedorId         String   @map("fornecedor_id")
@@ -209,7 +217,9 @@ model FornecedorAssinatura {
   dataHora             DateTime @default(now()) @map("data_hora")
   hash                 String
   ip                   String?
-  /** Quem estava logado quando a assinatura foi feita (pode ser outro usuário digitando a própria senha). */
+  /**
+   * Quem estava logado quando a assinatura foi feita (pode ser outro usuário digitando a própria senha).
+   */
   sessaoUserId         String   @map("sessao_user_id")
 
   fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id])
@@ -928,6 +938,42 @@ model VendaDiretaMpLote {
 }
 
 // ───────────────────────── Conferência (verificador) e exclusão dos controles ─────────────────────────
+
+/// RQ 03 — avaliação anual do fornecedor pelas faltas registradas na Entrada de MP (RQ 02).
+/// O resumo do ano fica congelado na assinatura do Monitorado por; o Verificado por (RT) vai para controle_verificacoes.
+/// Imutável (só recebe a marca de exclusão). Guardada por 2 anos.
+model AvaliacaoFornecedor {
+  id                   String    @id @default(cuid())
+  tenantId             String    @map("tenant_id")
+  numero               Int
+  fornecedorId         String    @map("fornecedor_id")
+  ano                  Int
+  resultado            String // APROVADO | REPROVADO
+  /// Possui registro no MAPA? SIM | NAO | NA
+  registroMapa         String    @map("registro_mapa")
+  /// Notas do modelo da fábrica: { laudo, qualidade, conservacao, pontualidade, veiculo, umidade } = OTIMO | BOM | REGULAR
+  criterios            Json
+  entradas             Int
+  entradasComFalta     Int       @map("entradas_com_falta")
+  itens                Json // [{ id, rotulo, faltas, ocorrencias: [{ lote, data, produto, rq }] }]
+  observacoes          String?
+  dataHora             DateTime  @default(now()) @map("data_hora")
+  userId               String    @map("user_id")
+  nome                 String
+  perfil               Perfil
+  registroProfissional String?   @map("registro_profissional")
+  hash                 String
+  ip                   String?
+  sessaoUserId         String    @map("sessao_user_id")
+  excluidoEm           DateTime? @map("excluido_em")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id])
+
+  @@unique([tenantId, numero])
+  @@index([fornecedorId, ano])
+  @@map("avaliacoes_fornecedor")
+}
 
 /// Conferência do RT (verificador) dos controles que não são RQ: Ordem do Dia, Produção, Venda Direta e Expedição. Imutável.
 model ControleVerificacao {

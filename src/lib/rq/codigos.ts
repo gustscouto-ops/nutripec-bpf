@@ -2,6 +2,8 @@
 export const CODIGO_RQ_RECEBIMENTO = "RQ 02";
 /** Cadastro de Fornecedores (ficha própria, fora dos modelos de RQ). */
 export const CODIGO_RQ_FORNECEDORES = "RQ 01";
+/** Qualificação e Avaliação dos Fornecedores (avaliação anual pelas faltas da Entrada de MP). */
+export const CODIGO_RQ_AVALIACAO_FORNECEDOR = "RQ 03";
 
 /**
  * Códigos antigos do POP 01 (renumerados em 30/11/2026 a pedido da fábrica). Registros assinados guardam o código

@@ -14,9 +14,9 @@ import { FormEntrada } from "./entrada";
 
 export const metadata = { title: "Entrada de Matéria-Prima (Registro 02)" };
 
-export default async function Recebimentos({ searchParams }: { searchParams: Promise<{ q?: string; salvo?: string; pdf?: string }> }) {
+export default async function Recebimentos({ searchParams }: { searchParams: Promise<{ q?: string; salvo?: string; pdf?: string; reprovado?: string }> }) {
   const ctx = await exigirCtx();
-  const { q, salvo, pdf } = await searchParams;
+  const { q, salvo, pdf, reprovado } = await searchParams;
   const podeLancar = pode(ctx, "operacao:registrar");
   const veArquivo = pode(ctx, "controles:ver");
   const podeVerificar = pode(ctx, "rq:verificar");
@@ -79,6 +79,13 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
           Entrada registrada e assinada (Monitorado por). Número de Lote <b className="font-mono">{salvoRq.loteMp?.codigoLoteInterno}</b>{" "}
           {salvoRq.status === "CONFORME" ? "liberado para produção." : "em quarentena aguardando a decisão do RT."} Falta a assinatura do Verificado por (RT).{" "}
           <a href={`/api/rq/${salvoRq.id}/pdf`} target="_blank" className="font-semibold underline">{pdf ? "Abrir o PDF do RQ 02" : "PDF"}</a>
+        </Alerta>
+      )}
+
+      {salvoRq && reprovado && (
+        <Alerta>
+          <b>Fornecedor reprovado automaticamente</b>: chegou a 3 faltas da mesma característica neste ano (RQ 03). A Entrada de MP não aceita mais cargas dele até o RT
+          homologar de novo. <Link href="/avaliacao-fornecedores" className="font-semibold underline">Ver a avaliação dos fornecedores</Link>
         </Alerta>
       )}
 

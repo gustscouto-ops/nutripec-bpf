@@ -5,7 +5,7 @@ import { exigirCtx, validarAssinatura } from "@/lib/auth";
 import { executar } from "@/lib/erros";
 import { conferirControle, excluirControle, type TipoControle } from "@/lib/servicos/controles";
 
-const TELAS = ["/", "/conferencia", "/rqs", "/recebimento", "/producao", "/ordem-do-dia", "/venda-direta", "/expedicao", "/rastreabilidade", "/materias-primas", "/tarefas"];
+const TELAS = ["/", "/conferencia", "/rqs", "/recebimento", "/producao", "/ordem-do-dia", "/venda-direta", "/expedicao", "/rastreabilidade", "/materias-primas", "/tarefas", "/avaliacao-fornecedores", "/fornecedores"];
 
 function revalidar() {
   for (const t of TELAS) revalidatePath(t, "layout");

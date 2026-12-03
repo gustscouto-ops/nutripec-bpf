@@ -8,6 +8,7 @@ import { periodoDoDia } from "../agenda";
 import { avaliarRespostas, type CampoRq, type Respostas } from "../rq/campos";
 import type { Ctx } from "../auth";
 import { saldosMp } from "./controles";
+import { reprovarSeAtingiuLimite } from "./avaliacao-fornecedor";
 import { CODIGO_RQ_RECEBIMENTO, MAX_FOTOS, abrirNcsDaExecucao, gravarFotos, modeloEfetivo, proximoNumero, travarRq, validarFotos } from "./rq";
 
 export { CODIGO_RQ_RECEBIMENTO, MAX_FOTOS };
@@ -144,7 +145,7 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput, mo
 
   for (let tentativa = 0; ; tentativa++) {
     try {
-      return await prisma.$transaction(async (tx) => {
+      const feito = await prisma.$transaction(async (tx) => {
         const agora = new Date();
         // recebimento lançado em outro dia: vale a data informada (meio-dia, horário de Brasília)
         const recebidoEm = diaRecebimento === hojeBrt ? agora : new Date(`${diaRecebimento}T12:00:00-03:00`);
@@ -248,6 +249,9 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput, mo
         });
         return { execucao, lote, ncs };
       });
+      // RQ 03: 3 faltas da mesma característica no ano reprovam o fornecedor
+      const reprovacao = feito.execucao.status === "NAO_CONFORME" ? await reprovarSeAtingiuLimite(ctx, vinculo.fornecedor.id, feito.lote.dataRecebimento) : null;
+      return { ...feito, reprovacao };
     } catch (e) {
       const conflito = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
       if (conflito && tentativa < 3) continue; // dois recebimentos simultâneos: tenta o próximo número

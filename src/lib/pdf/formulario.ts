@@ -157,17 +157,20 @@ export function emoldurar(doc: Doc, ident: Identidade, trechos: { inicio: number
 type Alinhar = "left" | "center" | "right";
 export type Celula =
   | string
-  | { texto: string; negrito?: boolean; cor?: string; alinhar?: Alinhar }
+  | { texto: string; negrito?: boolean; italico?: boolean; cor?: string; alinhar?: Alinhar; fundo?: string; fonte?: number }
   | { caixas: string[] }
   | { linha: string };
 export type ColunaGrade = { titulo: string; peso: number; alinhar?: Alinhar };
 
 const PAD = 3;
 
+const fonteDe = (c: { negrito?: boolean; italico?: boolean }) =>
+  c.negrito ? (c.italico ? "Helvetica-BoldOblique" : "Helvetica-Bold") : c.italico ? "Helvetica-Oblique" : "Helvetica";
+
 function alturaCelula(doc: Doc, c: Celula, largura: number, fonte: number) {
   if (typeof c === "object" && ("caixas" in c || "linha" in c)) return fonte + 4;
   const texto = typeof c === "string" ? c : c.texto;
-  doc.font(typeof c === "object" && c.negrito ? "Helvetica-Bold" : "Helvetica").fontSize(fonte);
+  doc.font(fonteDe(typeof c === "object" ? c : {})).fontSize(typeof c === "object" && c.fonte ? c.fonte : fonte);
   return doc.heightOfString(t(texto) || " ", { width: largura - 2 * PAD });
 }
 
@@ -192,9 +195,10 @@ function desenharCelula(doc: Doc, c: Celula, x: number, y: number, largura: numb
     return;
   }
   const obj = typeof c === "string" ? { texto: c } : c;
-  doc.font(obj.negrito ? "Helvetica-Bold" : "Helvetica").fontSize(fonte).fillColor(obj.cor ?? PRETO);
+  if ("fundo" in obj && obj.fundo) doc.save().rect(x + 0.4, y + 0.4, largura - 0.8, altura - 0.8).fill(obj.fundo).restore();
+  doc.font(fonteDe(obj)).fontSize("fonte" in obj && obj.fonte ? obj.fonte : fonte).fillColor(("cor" in obj && obj.cor) || PRETO);
   const h = doc.heightOfString(t(obj.texto) || " ", { width: largura - 2 * PAD });
-  doc.text(t(obj.texto), x + PAD, y + Math.max(PAD - 1, (altura - h) / 2), { width: largura - 2 * PAD, align: obj.alinhar ?? alinhar });
+  doc.text(t(obj.texto), x + PAD, y + Math.max(PAD - 1, (altura - h) / 2), { width: largura - 2 * PAD, align: ("alinhar" in obj && obj.alinhar) || alinhar });
 }
 
 /** Tabela com bordas pretas, como nos formulários em papel; repete o cabeçalho ao quebrar a página. */
@@ -330,7 +334,7 @@ export function assinaturas(doc: Doc, monitor: Assinante, verificador: Assinante
   doc.y = y + 112;
 }
 
-export { paraBuffer, ROTULO_PERFIL, W as LARGURA_UTIL, M as MARGEM_LATERAL, PRETO, CINZA, VERMELHO, VERDE };
+export { paraBuffer, ROTULO_PERFIL, W as LARGURA_UTIL, M as MARGEM_LATERAL, PRETO, CINZA, VERMELHO, VERDE, FUNDO };
 
 /** Marca d'água "AGUARDANDO ASSINATURA" nas páginas de um registro sem as duas assinaturas (Monitorado e Verificado). */
 export function marcaDagua(doc: Doc, paginas: number[]) {

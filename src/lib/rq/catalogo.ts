@@ -61,7 +61,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
     rqs: [
       {
         codigoRq: "RQ 03",
-        titulo: "Qualificação e Auditoria de Fornecedor",
+        titulo: "Qualificação e Avaliação dos Fornecedores",
         frequencia: "PERIODICA",
         orientacoes:
           "Qualificar o fornecedor antes da primeira compra e reavaliar no mínimo uma vez ao ano. Fornecedor reprovado não entrega; material não aprovado vai para o local identificado de não aprovados (IN 04/2007, 6.1 e 7.5).",

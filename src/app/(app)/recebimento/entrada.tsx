@@ -163,7 +163,7 @@ export function FormEntrada({
       setObservacoes("");
       setSenha("");
       setRascunho(false);
-      router.push(`/recebimento?salvo=${r.dados!.id}${gerarPdf ? "&pdf=1" : ""}`);
+      router.push(`/recebimento?salvo=${r.dados!.id}${gerarPdf ? "&pdf=1" : ""}${r.dados!.fornecedorReprovado ? "&reprovado=1" : ""}`);
       router.refresh();
     });
   }
