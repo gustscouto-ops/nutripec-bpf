@@ -15,7 +15,7 @@ export function FormMateriaPrima({ id, inicial, somenteLeitura }: { id: string |
         <Campo rotulo="Nome comercial *"><input name="nomeComercial" defaultValue={v("nomeComercial")} required className="campo" /></Campo>
         <Campo rotulo="Nome técnico"><input name="nomeTecnico" defaultValue={v("nomeTecnico")} className="campo" /></Campo>
         <Campo rotulo="Código interno"><input name="codigo" defaultValue={v("codigo")} className="campo" /></Campo>
-        <Campo rotulo="Prefixo do lote interno *" ajuda="Ex.: BIC → BIC-03102026">
+        <Campo rotulo="Sigla *" ajuda="Abreviação curta da matéria-prima. Ex.: BIC (fosfato bicálcico).">
           <input name="prefixoLote" defaultValue={v("prefixoLote")} required maxLength={8} className="campo font-mono uppercase" />
         </Campo>
         <Campo rotulo="Categoria">
@@ -30,8 +30,8 @@ export function FormMateriaPrima({ id, inicial, somenteLeitura }: { id: string |
         </Campo>
         <Campo rotulo="Peso da embalagem (kg)"><input name="pesoEmbalagemKg" inputMode="decimal" defaultValue={v("pesoEmbalagemKg")} className="campo" /></Campo>
         <div />
-        <Campo rotulo="Umidade máxima no recebimento (%)" ajuda="Vazio = padrão do RQ 1.2 (14%)"><input name="umidadeMaxPct" inputMode="decimal" defaultValue={v("umidadeMaxPct")} className="campo" /></Campo>
-        <Campo rotulo="Temperatura máxima da carga (°C)" ajuda="Vazio = padrão do RQ 1.2 (40 °C)"><input name="temperaturaMaxC" inputMode="decimal" defaultValue={v("temperaturaMaxC")} className="campo" /></Campo>
+        <Campo rotulo="Umidade máxima no recebimento (%)" ajuda="Vazio = padrão do RQ 02 (14%)"><input name="umidadeMaxPct" inputMode="decimal" defaultValue={v("umidadeMaxPct")} className="campo" /></Campo>
+        <Campo rotulo="Temperatura máxima da carga (°C)" ajuda="Vazio = padrão do RQ 02 (40 °C)"><input name="temperaturaMaxC" inputMode="decimal" defaultValue={v("temperaturaMaxC")} className="campo" /></Campo>
         <label className="flex items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={inicial ? Boolean(inicial.ativo) : true} className="h-5 w-5" /> Ativa</label>
       </fieldset>
       {estado && !estado.ok && <Alerta>{estado.erro}</Alerta>}

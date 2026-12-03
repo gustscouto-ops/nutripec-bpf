@@ -16,8 +16,7 @@ export function FormNovaEmpresa() {
       <Campo rotulo="Seu perfil nesta empresa *" ajuda="Você entra como Administrador e depois cadastra os usuários dela.">
         <select name="perfil" className="campo" defaultValue="RT">
           <option value="RT">Responsável Técnico</option>
-          <option value="CONSULTOR">Consultor de BPF</option>
-          <option value="CEO">CEO / Proprietário</option>
+          <option value="CEO">Proprietário / Responsável Legal</option>
         </select>
       </Campo>
       {estado?.erro && <Alerta>{estado.erro}</Alerta>}

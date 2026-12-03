@@ -6,8 +6,7 @@ import { prisma } from "@/lib/db";
 import { exigirCtx, hashSenha } from "@/lib/auth";
 import { atualizarAuditado, criarAuditado, registrarAuditoria } from "@/lib/audit";
 import { ErroNegocio, executar } from "@/lib/erros";
-
-const PERFIS: Perfil[] = ["CEO", "RT", "CONSULTOR", "OPERADOR", "AUDITOR"];
+import { PERFIS_ATIVOS as PERFIS } from "@/lib/permissions";
 
 export async function adicionarUsuario(_: unknown, form: FormData) {
   const r = await executar(async () => {

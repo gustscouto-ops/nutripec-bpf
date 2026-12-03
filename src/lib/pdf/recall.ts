@@ -68,7 +68,7 @@ export async function pdfRecall(tenantId: string, id: string): Promise<Buffer | 
       l.codigo,
       `${l.materiaPrima}\n${l.fornecedor} (${l.cnpj})`,
       `${l.nf}${l.loteFornecedor ? `\n${l.loteFornecedor}` : ""}`,
-      `${fmtData(l.recebidoEm)}${l.rq ? `\nRQ 1.2 nº ${String(l.rq.numero).padStart(4, "0")}` : "\nsem RQ 1.2"}`,
+      `${fmtData(l.recebidoEm)}${l.rq ? `\nRQ 02 nº ${String(l.rq.numero).padStart(4, "0")}` : "\nsem RQ 02"}`,
       kg(l.recebidoKg),
       kg(l.consumidoKg),
       kg(l.saldoKg),

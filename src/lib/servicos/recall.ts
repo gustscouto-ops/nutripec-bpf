@@ -84,28 +84,34 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
   const [lotes, ordensDb] = await Promise.all([
     prisma.loteMateriaPrima.findMany({
       where: { tenantId, id: { in: suspeitos } },
-      include: { materiaPrima: true, fornecedor: true, consumos: true, rqExecucao: { select: { id: true, numero: true, status: true } } },
+      include: {
+        materiaPrima: true,
+        fornecedor: true,
+        consumos: { where: { ordem: { excluidoEm: null } } },
+        vendasDiretas: { where: { venda: { excluidoEm: null } } },
+        rqExecucao: { select: { id: true, numero: true, status: true } },
+      },
       orderBy: { dataRecebimento: "asc" },
     }),
     prisma.producaoOrdem.findMany({
-      where: { tenantId, OR: [{ consumos: { some: { loteMateriaPrimaId: { in: suspeitos } } } }, ...(alvoTipo === "LOTE_PRODUTO" ? [{ id: alvoId }] : [])] },
-      include: { produto: true, consumos: { include: { lote: { select: { codigoLoteInterno: true } } } }, expedicoes: { orderBy: { dataHora: "asc" } } },
+      where: { tenantId, excluidoEm: null, OR: [{ consumos: { some: { loteMateriaPrimaId: { in: suspeitos } } } }, ...(alvoTipo === "LOTE_PRODUTO" ? [{ id: alvoId }] : [])] },
+      include: { produto: true, consumos: { include: { lote: { select: { codigoLoteInterno: true } } } }, expedicoes: { where: { excluidoEm: null }, orderBy: { dataHora: "asc" } } },
       orderBy: { dataHoraInicio: "asc" },
     }),
   ]);
 
   const pendencias: string[] = [];
   const lotesMp: LoteMpRecall[] = lotes.map((l) => {
-    const consumidoKg = l.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0);
+    const consumidoKg = l.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0) + l.vendasDiretas.reduce((s, v) => s + num(v.quantidadeKg), 0);
     const saldoKg = num(l.quantidadeKg) - consumidoKg;
-    if (!l.rqExecucao) pendencias.push(`Lote ${l.codigoLoteInterno} sem registro de recebimento (RQ 1.2) vinculado.`);
+    if (!l.rqExecucao) pendencias.push(`Lote ${l.codigoLoteInterno} sem registro de recebimento (RQ 02) vinculado.`);
     if (saldoKg < -0.001) pendencias.push(`Lote ${l.codigoLoteInterno} com consumo maior que o recebido (${saldoKg.toFixed(1)} kg).`);
     return {
       id: l.id,
       codigo: l.codigoLoteInterno,
       materiaPrima: l.materiaPrima.nomeComercial,
       fornecedor: l.fornecedor.razaoSocial,
-      cnpj: l.fornecedor.cnpj,
+      cnpj: l.fornecedor.cnpj ?? "—",
       nf: l.numeroNf,
       loteFornecedor: l.loteFornecedor,
       recebidoEm: l.dataRecebimento.toISOString(),
@@ -123,7 +129,7 @@ export async function rastrearRecall(tenantId: string, alvoTipo: AlvoRecall, alv
   const ordens: OrdemRecall[] = ordensDb.map((o) => {
     const expedidas = o.expedicoes.reduce((s, e) => s + e.quantidadeSacas, 0);
     const consumoTotal = o.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0);
-    const esperado = o.numeroBateladas * num(o.produto.tamanhoBateladaKg);
+    const esperado = (o.quantidadeKg ? num(o.quantidadeKg) : o.numeroBateladas * num(o.produto.tamanhoBateladaKg)) - num(o.flushingKg);
     if (!o.consumos.length) pendencias.push(`Lote ${o.codigoLoteProduzido} sem consumo de matéria-prima apontado.`);
     else if (esperado > 0 && consumoTotal < esperado * TOLERANCIA_CONSUMO) {
       pendencias.push(`Lote ${o.codigoLoteProduzido}: apontados ${consumoTotal.toFixed(0)} kg de ${esperado.toFixed(0)} kg esperados; parte da origem não está rastreada.`);

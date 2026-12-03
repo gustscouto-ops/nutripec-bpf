@@ -3,14 +3,22 @@ import { prisma, num } from "../db";
 import { registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
 import { hashAssinatura } from "../hash";
-import { gerarCodigoUnico, partesData } from "../lote";
+import { codigoLoteProduto, codigoUnico, partesData } from "../lote";
 import type { Ctx } from "../auth";
+import { saldosMp } from "./controles";
 
 export type OrdemInput = {
   produtoId: string;
   turno: Turno;
   misturador?: string | null;
-  numeroBateladas: number;
+  /** Item da Ordem do Dia (POP 05) que está sendo produzido: amarra o planejamento à produção. */
+  ordemDiaItemId?: string | null;
+  /** Total da ordem em kg (padrão: quantidade da Ordem do Dia ou bateladas × batida de referência). */
+  quantidadeKg?: number | null;
+  numeroBateladas?: number | null;
+  /** Flushing reaproveitado no lugar de um ingrediente (ex.: milho). */
+  flushing?: { itemId: string; kg: number; substituiMpId: string } | null;
+  tempoMisturaMin?: number | null;
   quantidadeSacas?: number | null;
   dataValidade?: string | null;
   observacoes?: string | null;
@@ -32,9 +40,12 @@ export function inicioDoDia(data: Date) {
  * que é a ligação da rastreabilidade entrada → transformação.
  */
 export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
-  if (!(input.numeroBateladas > 0) || !Number.isInteger(input.numeroBateladas)) {
+  if (input.numeroBateladas != null && (!(input.numeroBateladas > 0) || !Number.isInteger(input.numeroBateladas))) {
     throw new ErroNegocio("Número de bateladas inválido.");
   }
+  if (input.quantidadeKg != null && !(input.quantidadeKg > 0)) throw new ErroNegocio("Quantidade da ordem inválida.");
+  if (input.numeroBateladas == null && input.quantidadeKg == null && !input.ordemDiaItemId) throw new ErroNegocio("Informe o número de batidas ou o total da ordem (kg).");
+  if (input.tempoMisturaMin != null && !(input.tempoMisturaMin > 0)) throw new ErroNegocio("Tempo de mistura inválido.");
   const consumos = input.consumos.filter((c) => c.loteMateriaPrimaId && c.quantidadeKg > 0);
   if (!consumos.length) throw new ErroNegocio("Informe os lotes de matéria-prima utilizados.");
 
@@ -50,17 +61,51 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
           throw new ErroNegocio("Fórmula sem aprovação do RT. Produção bloqueada.");
         }
 
+        // Ordem do Dia (POP 05): a produção cumpre um item planejado
+        let itemOrdem: { id: string; sequencia: number; quantidadeKg: number; dataOrdem: string } | null = null;
+        if (input.ordemDiaItemId) {
+          const item = await tx.ordemDiaItem.findFirst({
+            where: { id: input.ordemDiaItemId, ordemDia: { tenantId: ctx.tenantId, excluidoEm: null } },
+            include: { producao: { select: { id: true } }, ordemDia: { select: { data: true } } },
+          });
+          if (!item) throw new ErroNegocio("Item da Ordem do Dia não encontrado.");
+          if (item.producao) throw new ErroNegocio("Este item da Ordem do Dia já foi produzido.");
+          if (item.produtoId !== produto.id) throw new ErroNegocio("O produto não confere com o item da Ordem do Dia.");
+          itemOrdem = { id: item.id, sequencia: item.sequencia, quantidadeKg: num(item.quantidadeKg), dataOrdem: item.ordemDia.data };
+        }
+        const bateladaKg = num(produto.tamanhoBateladaKg);
+        const totalKg = r3(input.quantidadeKg ?? (input.numeroBateladas ? bateladaKg * input.numeroBateladas : (itemOrdem?.quantidadeKg ?? 0)));
+        if (!(totalKg > 0)) throw new ErroNegocio("Informe o total da ordem (kg).");
+        // proporção da fórmula de referência (uma batida) que esta ordem representa
+        const fator = totalKg / bateladaKg;
+        const numeroBateladas = input.numeroBateladas ?? Math.max(1, Math.ceil(fator - 1e-9));
+
+        // Flushing reaproveitado: entra no lugar do ingrediente escolhido
+        let flushing: { itemId: string; kg: number; substituiMpId: string } | null = null;
+        if (input.flushing && input.flushing.kg > 0) {
+          const disponivel = await tx.ordemDiaItem.findFirst({
+            where: { id: input.flushing.itemId, limpezaPrevia: true, ordemDia: { tenantId: ctx.tenantId, excluidoEm: null } },
+            include: { reaproveitos: { where: { excluidoEm: null }, select: { flushingKg: true } } },
+          });
+          if (!disponivel) throw new ErroNegocio("Lote de flushing não encontrado.");
+          const saldoFl = num(disponivel.fubaKg) - disponivel.reaproveitos.reduce((s2, x) => s2 + num(x.flushingKg), 0);
+          if (input.flushing.kg > saldoFl + 0.0005) throw new ErroNegocio(`Saldo insuficiente no flushing ${disponivel.loteFlushing} (saldo ${saldoFl.toFixed(3)} kg).`);
+          if (disponivel.grupoFlushing != null && produto.grupoSensibilidade != null && disponivel.grupoFlushing !== produto.grupoSensibilidade) {
+            throw new ErroNegocio(`O flushing ${disponivel.loteFlushing} é do grupo ${disponivel.grupoFlushing} e só volta para rações desse grupo (${produto.nome} é do grupo ${produto.grupoSensibilidade}).`);
+          }
+          if (!produto.itens.some((i) => i.materiaPrimaId === input.flushing!.substituiMpId)) {
+            throw new ErroNegocio("Escolha o ingrediente da fórmula que o flushing substitui.");
+          }
+          flushing = { itemId: disponivel.id, kg: r3(input.flushing.kg), substituiMpId: input.flushing.substituiMpId };
+        }
+
         // Trava os lotes para que dois registros simultâneos não consumam o mesmo saldo.
         const ids = [...new Set(consumos.map((c) => c.loteMateriaPrimaId))];
         await tx.$queryRaw`SELECT id FROM lotes_materia_prima WHERE id IN (${Prisma.join(ids)}) FOR UPDATE`;
-        const lotes = await tx.loteMateriaPrima.findMany({ where: { id: { in: ids }, tenantId: ctx.tenantId }, include: { materiaPrima: true } });
+        const lotes = await tx.loteMateriaPrima.findMany({ where: { id: { in: ids }, tenantId: ctx.tenantId, excluidoEm: null }, include: { materiaPrima: true } });
         if (lotes.length !== ids.length) throw new ErroNegocio("Lote de matéria-prima inválido.");
-        const usados = await tx.producaoConsumoLote.groupBy({
-          by: ["loteMateriaPrimaId"],
-          where: { loteMateriaPrimaId: { in: ids } },
-          _sum: { quantidadeUtilizadaKg: true },
-        });
-        const usadoPorLote = new Map(usados.map((u) => [u.loteMateriaPrimaId, num(u._sum.quantidadeUtilizadaKg)]));
+        const saidas = await saldosMp(tx, ctx.tenantId, ids);
+        const usadoPorLote = new Map([...saidas].map(([id, x]) => [id, x.producao + x.venda]));
 
         const itensPorMp = new Map(produto.itens.map((i) => [i.materiaPrimaId, i]));
         const dosadoPorMp = new Map<string, number>();
@@ -85,8 +130,9 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
           dosadoPorMp.set(lote.materiaPrimaId, (dosadoPorMp.get(lote.materiaPrimaId) ?? 0) + pedido);
         }
 
+        if (flushing) dosadoPorMp.set(flushing.substituiMpId, (dosadoPorMp.get(flushing.substituiMpId) ?? 0) + flushing.kg);
         const desvios = produto.itens.map((i) => {
-          const previsto = r3(num(i.quantidadeBateladaKg) * input.numeroBateladas);
+          const previsto = r3(num(i.quantidadeBateladaKg) * fator);
           const dosado = r3(dosadoPorMp.get(i.materiaPrimaId) ?? 0);
           const desvioPct = previsto ? ((dosado - previsto) / previsto) * 100 : 0;
           return { materiaPrimaId: i.materiaPrimaId, nome: i.materiaPrima.nomeComercial, previsto, dosado, desvioPct: Math.round(desvioPct * 100) / 100 };
@@ -103,13 +149,14 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
         }
 
         const agora = new Date();
-        const sequenciaDia = (await tx.producaoOrdem.count({ where: { tenantId: ctx.tenantId, dataHoraInicio: { gte: inicioDoDia(agora) } } })) + 1;
-        const codigoLoteProduzido = await gerarCodigoUnico(
-          tenant.regraLoteProd,
-          { CODIGO: produto.codigo, data: agora },
+        const sequenciaDia =
+          itemOrdem?.sequencia ?? (await tx.producaoOrdem.count({ where: { tenantId: ctx.tenantId, excluidoEm: null, dataHoraInicio: { gte: inicioDoDia(agora) } } })) + 1;
+        // lote = nº da ordem (2 casas) + data da produção (a da Ordem do Dia, quando houver)
+        const dataProducao = itemOrdem ? new Date(`${itemOrdem.dataOrdem}T12:00:00-03:00`) : agora;
+        const codigoLoteProduzido = await codigoUnico(
+          codigoLoteProduto(sequenciaDia, dataProducao),
           async (c) => !!(await tx.producaoOrdem.findUnique({ where: { tenantId_codigoLoteProduzido: { tenantId: ctx.tenantId, codigoLoteProduzido: c } } })),
         );
-        const totalKg = num(produto.tamanhoBateladaKg) * input.numeroBateladas;
         const sacas = input.quantidadeSacas && input.quantidadeSacas > 0 ? Math.floor(input.quantidadeSacas) : Math.floor(totalKg / num(produto.pesoSacariaKg));
 
         const conteudo = {
@@ -120,7 +167,11 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
           dataHora: agora.toISOString(),
           turno: input.turno,
           misturador: input.misturador || null,
-          numeroBateladas: input.numeroBateladas,
+          ordemDiaItemId: itemOrdem?.id ?? null,
+          totalKg,
+          numeroBateladas,
+          flushing,
+          tempoMisturaMin: input.tempoMisturaMin ?? null,
           sacas,
           consumos: consumos.map((c) => ({ lote: c.loteMateriaPrimaId, kg: c.quantidadeKg })),
           operador: { id: ctx.userId, nome: ctx.nome },
@@ -135,9 +186,19 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
             misturador: input.misturador || null,
             dataHoraInicio: agora,
             turno: input.turno,
-            numeroBateladas: input.numeroBateladas,
+            numeroBateladas,
+            quantidadeKg: totalKg,
+            ordemDiaItemId: itemOrdem?.id ?? null,
+            flushingItemId: flushing?.itemId ?? null,
+            flushingKg: flushing?.kg ?? null,
+            flushingSubstituiMpId: flushing?.substituiMpId ?? null,
+            tempoMisturaMin: input.tempoMisturaMin ?? null,
             quantidadeSacasProduzidas: sacas,
-            dataValidade: input.dataValidade ? new Date(`${input.dataValidade}T12:00:00Z`) : null,
+            dataValidade: input.dataValidade
+              ? new Date(`${input.dataValidade}T12:00:00Z`)
+              : produto.validadeDias
+                ? new Date(inicioDoDia(agora).getTime() + 12 * 3600000 + produto.validadeDias * 86400000)
+                : null,
             versaoFormula: produto.versaoFormula,
             operadorUserId: ctx.userId,
             operadorNome: ctx.nome,
@@ -159,21 +220,26 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
 }
 
 /** Lotes liberados com saldo, por matéria-prima, ordenados por FEFO/FIFO (validade, depois recebimento). */
-export async function lotesDisponiveis(tenantId: string, materiaPrimaIds: string[]) {
+export async function lotesDisponiveis(tenantId: string, materiaPrimaIds?: string[]) {
   const lotes = await prisma.loteMateriaPrima.findMany({
-    where: { tenantId, status: "LIBERADO", materiaPrimaId: { in: materiaPrimaIds } },
-    include: { consumos: { select: { quantidadeUtilizadaKg: true } }, fornecedor: { select: { razaoSocial: true } } },
+    where: { tenantId, status: "LIBERADO", excluidoEm: null, ...(materiaPrimaIds ? { materiaPrimaId: { in: materiaPrimaIds } } : {}) },
+    include: { fornecedor: { select: { razaoSocial: true } }, materiaPrima: { select: { nomeComercial: true } } },
     orderBy: [{ dataValidade: { sort: "asc", nulls: "last" } }, { dataRecebimento: "asc" }],
   });
+  const saidas = await saldosMp(prisma, tenantId, lotes.map((l) => l.id));
   return lotes
-    .map((l) => ({
-      id: l.id,
-      materiaPrimaId: l.materiaPrimaId,
-      codigo: l.codigoLoteInterno,
-      fornecedor: l.fornecedor.razaoSocial,
-      dataValidade: l.dataValidade?.toISOString() ?? null,
-      saldoKg: r3(num(l.quantidadeKg) - l.consumos.reduce((s, c) => s + num(c.quantidadeUtilizadaKg), 0)),
-    }))
+    .map((l) => {
+      const s = saidas.get(l.id);
+      return {
+        id: l.id,
+        materiaPrimaId: l.materiaPrimaId,
+        materiaPrima: l.materiaPrima.nomeComercial,
+        codigo: l.codigoLoteInterno,
+        fornecedor: l.fornecedor.razaoSocial,
+        dataValidade: l.dataValidade?.toISOString() ?? null,
+        saldoKg: r3(num(l.quantidadeKg) - (s ? s.producao + s.venda : 0)),
+      };
+    })
     .filter((l) => l.saldoKg > 0);
 }
 
@@ -195,8 +261,8 @@ export async function registrarExpedicao(ctx: Ctx, input: ExpedicaoInput) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM producao_ordens WHERE id = ${input.producaoOrdemId} FOR UPDATE`;
     const ordem = await tx.producaoOrdem.findFirst({
-      where: { id: input.producaoOrdemId, tenantId: ctx.tenantId },
-      include: { expedicoes: { select: { quantidadeSacas: true } } },
+      where: { id: input.producaoOrdemId, tenantId: ctx.tenantId, excluidoEm: null },
+      include: { expedicoes: { where: { excluidoEm: null }, select: { quantidadeSacas: true } } },
     });
     if (!ordem) throw new ErroNegocio("Lote de produto acabado não encontrado.");
     const saldo = ordem.quantidadeSacasProduzidas - ordem.expedicoes.reduce((s, e) => s + e.quantidadeSacas, 0);

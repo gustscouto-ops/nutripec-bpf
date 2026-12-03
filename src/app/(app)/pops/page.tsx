@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codigoAtual } from "@/lib/rq/codigos";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { pode } from "@/lib/permissions";
@@ -23,20 +24,21 @@ export default async function Pops() {
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" } }),
     modelosEfetivos(ctx.tenantId, { incluirInativos: true }),
     itsEfetivas(ctx.tenantId),
-    prisma.rqExecucao.groupBy({ by: ["codigoRq"], where: { tenantId: ctx.tenantId }, _count: true, _max: { dataHoraExecucao: true } }),
+    prisma.rqExecucao.groupBy({ by: ["codigoRq"], where: { tenantId: ctx.tenantId, excluidoEm: null }, _count: true, _max: { dataHoraExecucao: true } }),
   ]);
-  const porCodigo = new Map(execucoes.map((e) => [e.codigoRq, e]));
+  const porCodigo = new Map<string, { _count: number; _max: { dataHoraExecucao: Date | null } }>();
+  for (const e of execucoes) {
+    const c = codigoAtual(e.codigoRq);
+    const a = porCodigo.get(c);
+    const max = [a?._max.dataHoraExecucao, e._max.dataHoraExecucao].filter(Boolean).sort((x, y) => y!.getTime() - x!.getTime())[0] ?? null;
+    porCodigo.set(c, { _count: (a?._count ?? 0) + e._count, _max: { dataHoraExecucao: max } });
+  }
   const agora = Date.now();
   return (
     <div className="mx-auto max-w-6xl">
       <Cabecalho
         titulo="POPs, Registros e Instruções"
         subtitulo="Os 9 POPs obrigatórios da IN MAPA 04/2007 já vêm estruturados. O RT pode adaptar os formulários (RQs) e as instruções de trabalho (ITs) à realidade da fábrica; registros já assinados não mudam."
-        acoes={
-          <a href="/api/rq/formularios" target="_blank" className="btn-secundario">
-            Todos os RQs em branco (PDF)
-          </a>
-        }
       />
       <div className="space-y-3">
         {pops.map((p) => {
@@ -57,11 +59,6 @@ export default async function Pops() {
 
               <div className="mt-4 mb-2 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Registros da qualidade</h3>
-                {rqs.some((m) => m.ativo) && (
-                  <a href={`/api/rq/formularios?pop=${p.numeroPop}`} target="_blank" className="link text-sm">
-                    RQs do POP {String(p.numeroPop).padStart(2, "0")} em branco (PDF)
-                  </a>
-                )}
               </div>
               <ul className="space-y-2">
                 {rqs.map((m) => {
@@ -90,9 +87,6 @@ export default async function Pops() {
                           </Selo>
                           {!m.ativo && <Selo>Desativado</Selo>}
                           {m.ativo && agora - m.dataRevisao.getTime() > UM_ANO && <Selo cor="amarelo">Revisar (mais de 1 ano)</Selo>}
-                          <a href={`/api/rq/modelo/${m.id}/pdf`} target="_blank" className="btn-secundario min-h-9 py-1">
-                            Em branco
-                          </a>
                           {customiza && (
                             <Link href={`/pops/modelos/${m.id}`} className="btn-secundario min-h-9 py-1">
                               Personalizar

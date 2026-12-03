@@ -2,68 +2,61 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Fornecedor, StatusQualificacao } from "@prisma/client";
-import { prisma } from "@/lib/db";
-import { exigirCtx } from "@/lib/auth";
-import { atualizarAuditado, criarAuditado, registrarAuditoria } from "@/lib/audit";
-import { ErroNegocio, executar } from "@/lib/erros";
+import type { StatusQualificacao } from "@prisma/client";
+import { exigirCtx, validarAssinatura } from "@/lib/auth";
+import { executar } from "@/lib/erros";
+import { excluirFicha, salvarFicha, type LinhaProduto, type PedidoAssinatura } from "@/lib/servicos/fornecedor";
 
-const texto = (f: FormData, k: string) => {
-  const v = String(f.get(k) ?? "").trim();
-  return v || null;
-};
+const texto = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-export async function salvarFornecedor(id: string | null, _: unknown, form: FormData) {
+/** Salva a ficha RQ 01 e grava as assinaturas cuja senha foi digitada. */
+export async function acaoSalvarFicha(id: string | null, _: unknown, form: FormData) {
+  const gerarPdf = form.get("intencao") === "pdf";
   const resultado = await executar(async () => {
-    const ctx = await exigirCtx("cadastros:editar");
-    const razaoSocial = texto(form, "razaoSocial");
-    const cnpj = texto(form, "cnpj");
-    if (!razaoSocial || !cnpj) throw new ErroNegocio("Razão social e CNPJ são obrigatórios.");
-    const status = (texto(form, "statusQualificacao") ?? "EM_AVALIACAO") as StatusQualificacao;
-    const vinculos = form.getAll("mp").map(String);
-    const homologados = new Set(form.getAll("homologado").map(String));
-    const mpsValidas = await prisma.materiaPrima.count({ where: { tenantId: ctx.tenantId, id: { in: vinculos } } });
-    if (mpsValidas !== vinculos.length) throw new ErroNegocio("Matéria-prima inválida.");
-
-    const dados = {
-      razaoSocial,
-      nomeFantasia: texto(form, "nomeFantasia"),
-      cnpj,
-      registroMapa: texto(form, "registroMapa"),
-      contato: texto(form, "contato"),
-      email: texto(form, "email"),
-      telefone: texto(form, "telefone"),
-      cidadeUf: texto(form, "cidadeUf"),
-      statusQualificacao: status,
-      observacoes: texto(form, "observacoes"),
-      ativo: form.get("ativo") !== null,
-    };
-
-    return prisma.$transaction(async (tx) => {
-      let fornecedor: Fornecedor;
-      if (id) {
-        const atual = await tx.fornecedor.findFirst({ where: { id, tenantId: ctx.tenantId } });
-        if (!atual) throw new ErroNegocio("Fornecedor não encontrado.");
-        fornecedor = await atualizarAuditado<Fornecedor>(tx, ctx, "fornecedor", id, {
-          ...dados,
-          dataQualificacao: status !== atual.statusQualificacao ? new Date() : atual.dataQualificacao,
-        });
-      } else {
-        fornecedor = await criarAuditado<Fornecedor>(tx, ctx, "fornecedor", {
-          ...dados,
-          tenantId: ctx.tenantId,
-          dataQualificacao: status === "EM_AVALIACAO" ? null : new Date(),
-        });
-      }
-      const antes = await tx.fornecedorMateriaPrima.findMany({ where: { fornecedorId: fornecedor.id } });
-      await tx.fornecedorMateriaPrima.deleteMany({ where: { fornecedorId: fornecedor.id } });
-      const depois = vinculos.map((m) => ({ fornecedorId: fornecedor.id, materiaPrimaId: m, homologado: homologados.has(m) }));
-      await tx.fornecedorMateriaPrima.createMany({ data: depois });
-      await registrarAuditoria(tx, ctx, { tabela: "fornecedorMateriaPrima", registroId: fornecedor.id, acao: "UPDATE", antes, depois });
-      return fornecedor.id;
-    });
+    const ctx = await exigirCtx();
+    let produtos: LinhaProduto[] = [];
+    try {
+      produtos = JSON.parse(texto(form, "produtos") || "[]");
+    } catch {
+      produtos = [];
+    }
+    const pedidos: PedidoAssinatura[] = [];
+    if (texto(form, "monitorSenha")) pedidos.push({ papel: "MONITORADO", userId: texto(form, "monitorUserId"), senha: texto(form, "monitorSenha") });
+    if (texto(form, "rtSenha")) pedidos.push({ papel: "VERIFICADO", userId: texto(form, "rtUserId"), senha: texto(form, "rtSenha") });
+    const input = !form.get("somenteAssinar")
+      ? {
+          razaoSocial: texto(form, "razaoSocial"),
+          cnpj: texto(form, "cnpj"),
+          endereco: texto(form, "endereco"),
+          numero: texto(form, "numero"),
+          cidadeUf: texto(form, "cidadeUf"),
+          cep: texto(form, "cep"),
+          email: texto(form, "email"),
+          telefone: texto(form, "telefone"),
+          produtos,
+          situacao: (texto(form, "situacao") || "EM_AVALIACAO") as StatusQualificacao,
+          observacoes: texto(form, "observacoes"),
+        }
+      : null;
+    const f = await salvarFicha(ctx, id, input, pedidos);
+    return f.id;
   });
   if (!resultado.ok) return resultado;
   revalidatePath("/fornecedores");
-  redirect(`/fornecedores/${resultado.dados}?salvo=1`);
+  revalidatePath("/recebimento/novo");
+  redirect(`/fornecedores?salvo=${resultado.dados}${gerarPdf ? "&pdf=1" : ""}`);
+}
+
+export async function acaoExcluirFicha(id: string, senha: string, motivo: string) {
+  const r = await executar(async () => {
+    const ctx = await exigirCtx();
+    await validarAssinatura(ctx, senha);
+    await excluirFicha(ctx, id, motivo);
+    return true;
+  });
+  if (r.ok) {
+    revalidatePath("/fornecedores");
+    revalidatePath("/recebimento/novo");
+  }
+  return r;
 }

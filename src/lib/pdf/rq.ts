@@ -1,10 +1,11 @@
-import type { Pop, RqModelo } from "@prisma/client";
+import type { RqModelo } from "@prisma/client";
+import { codigoAtual } from "../rq/codigos";
 import { prisma } from "../db";
 import { lerArquivo } from "../storage";
 import { ROTULO_PERFIL } from "../permissions";
 import type { CampoRq, Respostas } from "../rq/campos";
 import { ROTULO_FREQUENCIA } from "../rq/catalogo";
-import type { CabecalhoRecebimento } from "../servicos/recebimento";
+import { ROTULO_TIPO_CARGA, type CabecalhoRecebimento } from "../servicos/recebimento";
 import { CODIGO_RQ_RECEBIMENTO } from "../servicos/rq";
 import { revisaoDoRegistro } from "../servicos/modelos";
 import { identidadeParaPdf } from "../servicos/identidade";
@@ -17,16 +18,17 @@ import {
   VERDE,
   VERMELHO,
   assinaturas,
-  corpoEmBranco,
   emoldurar,
   espaco,
   grade,
   linhaInfo,
+  marcaDagua,
   novoFormulario,
   paraBuffer,
   subtitulo,
   t,
   tabelaRespostas,
+  tabelaSimNao,
   type InfoCabecalho,
 } from "./formulario";
 
@@ -55,7 +57,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     revisaoDoRegistro(tenantId, rq.codigoRq, rq.versaoModelo),
     prisma.user.findUnique({ where: { id: rq.userIdAssinatura }, select: { registroProfissional: true } }),
   ]);
-  const recebimento = rq.codigoRq === CODIGO_RQ_RECEBIMENTO;
+  const recebimento = codigoAtual(rq.codigoRq) === CODIGO_RQ_RECEBIMENTO;
   const c = rq.cabecalho as unknown as CabecalhoRecebimento & { periodo?: string };
   const respostas = rq.respostas as unknown as Respostas;
   const camposRq = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[];
@@ -80,7 +82,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     doc,
     [
       { titulo: "Registro nº", peso: 1, alinhar: "center" },
-      { titulo: recebimento ? "Lote interno" : "Referência", peso: 1.6, alinhar: "center" },
+      { titulo: recebimento ? "Número de lote" : "Referência", peso: 1.6, alinhar: "center" },
       { titulo: "Data/hora do registro", peso: 1.5, alinhar: "center" },
       { titulo: "Resultado", peso: 1.3, alinhar: "center" },
       { titulo: "Situação", peso: 1.7, alinhar: "center" },
@@ -99,25 +101,37 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
 
   if (recebimento) {
     subtitulo(doc, "Dados da carga");
+    const umidade = respostas.umidade?.valor;
+    const veiculo = [c.placaVeiculo, c.motorista, c.transportadora].filter(Boolean).join(" / ");
     const pares: [string, string | null | undefined][] = [
-      ["Fornecedor", `${c.fornecedor.razaoSocial} - CNPJ ${c.fornecedor.cnpj}`],
-      ["Registro MAPA do fornecedor", c.fornecedor.registroMapa],
-      ["Matéria-prima", c.materiaPrima.nome],
-      ["Nota fiscal", c.numeroNf],
-      ["Peso total da carga", `${c.quantidadeKg.toLocaleString("pt-BR")} kg`],
-      ["Lote do fornecedor", c.loteFornecedor],
-      ["Data de fabricação", fmtData(c.dataFabricacao ? `${c.dataFabricacao}T12:00:00Z` : null)],
-      ["Data de validade", fmtData(c.dataValidade ? `${c.dataValidade}T12:00:00Z` : null)],
-      ["Placa do veículo", c.placaVeiculo],
-      ["Transportadora / motorista", [c.transportadora, c.motorista].filter(Boolean).join(" / ") || null],
+      ["Produto", c.materiaPrima.nome],
+      ["Data recebimento", fmtData(c.dataRecebimento ? `${c.dataRecebimento}T12:00:00Z` : rq.dataHoraExecucao)],
+      ["Fornecedor", `${c.fornecedor.razaoSocial} - CNPJ/CPF ${c.fornecedor.cnpj ?? "-"}`],
+      ["Registro no MAPA", c.fornecedor.registroMapa],
+      ["Nº Nota Fiscal", c.numeroNf],
+      ["Número de lote", c.loteFornecedor],
+      ["Quantidade", `${c.quantidadeKg.toLocaleString("pt-BR")} kg`],
+      ["Tipo", c.tipo ? ROTULO_TIPO_CARGA[c.tipo] : null],
+      ["Fabricação", fmtData(c.dataFabricacao ? `${c.dataFabricacao}T12:00:00Z` : null)],
+      ["Validade", fmtData(c.dataValidade ? `${c.dataValidade}T12:00:00Z` : null)],
+      ["Umidade", umidade === undefined || umidade === null || umidade === "" ? null : umidade === "NA" ? "N.A" : `${String(umidade).replace(".", ",")} %`],
+      ["Placa / Motorista", veiculo || null],
     ];
     const linhas = [];
     for (let i = 0; i < pares.length; i += 2) linhas.push([{ texto: pares[i][0], negrito: true }, pares[i][1] || "—", { texto: pares[i + 1][0], negrito: true }, pares[i + 1][1] || "—"]);
     grade(doc, [{ titulo: "", peso: 1.1 }, { titulo: "", peso: 1.7 }, { titulo: "", peso: 1.1 }, { titulo: "", peso: 1.7 }], linhas, { semCabecalho: true, alturaMin: 16 });
   }
 
-  subtitulo(doc, recebimento ? "Checklist de inspeção" : "Itens verificados");
-  tabelaRespostas(doc, camposRq, respostas);
+  subtitulo(doc, recebimento ? "Avaliação do recebimento" : "Itens verificados");
+  // na entrada de MP a umidade já sai nos dados da carga
+  const fichaNova = recebimento && camposRq.some((x) => x.id === "veiculo_higiene");
+  if (fichaNova)
+    tabelaSimNao(
+      doc,
+      camposRq.filter((x) => x.tipo === "conformidade"),
+      respostas,
+    );
+  else tabelaRespostas(doc, camposRq, respostas);
   if (rq.observacoes) {
     espaco(doc, 30);
     doc.moveDown(0.4).fillColor(PRETO).font("Helvetica-Bold").fontSize(8.5).text("Observações: ", M, doc.y, { continued: true }).font("Helvetica").text(t(rq.observacoes), { width: W });
@@ -184,45 +198,14 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     codigo: `${rq.codigoRq} / POP ${pop2(rq.modelo.pop.numeroPop)}`,
     revisao: rq.versaoModelo,
     dataRevisao: revisao?.dataRevisao ?? (rq.modelo.versao === rq.versaoModelo ? rq.modelo.dataRevisao : null),
-    titulo,
+    titulo: recebimento ? `${titulo} (Registro 02)` : titulo,
     rodape: `NutriPEC Gestão BPF · ${rq.codigoRq} nº ${numero} · documento gerado em ${fmtDataHora(new Date())}`,
   };
   emoldurar(doc, ident, [{ inicio: 0, info }]);
-  return paraBuffer(doc);
-}
-
-/**
- * Formulários em branco (modelo aprovado, para anexar ao POP e apresentar à fiscalização),
- * um RQ por vez ou todos os de um POP num único PDF, na revisão vigente de cada um.
- */
-export async function pdfFormulariosEmBranco(tenantId: string, modelos: (RqModelo & { pop: Pop })[], tituloDoc: string): Promise<Buffer> {
-  const ident = await identidadeParaPdf(tenantId);
-  const doc = novoFormulario(tituloDoc);
-  const trechos: { inicio: number; info: InfoCabecalho }[] = [];
-  modelos.forEach((m, i) => {
-    if (i > 0) doc.addPage();
-    trechos.push({
-      inicio: doc.bufferedPageRange().count - 1,
-      info: {
-        codigo: `${m.codigoRq} / POP ${pop2(m.pop.numeroPop)}`,
-        revisao: m.versao,
-        dataRevisao: m.dataRevisao,
-        titulo: m.titulo,
-        rodape: `${m.codigoRq} rev. ${String(m.versao).padStart(2, "0")} · formulário em branco aprovado para uso · NutriPEC Gestão BPF`,
-      },
-    });
-    corpoEmBranco(doc, {
-      codigoRq: m.codigoRq,
-      titulo: m.titulo,
-      frequencia: m.frequencia,
-      campos: m.campos as unknown as CampoRq[],
-      orientacoes: m.orientacoes,
-      registrosPorFolha: m.registrosPorFolha,
-      popNumero: m.pop.numeroPop,
-      popTitulo: m.pop.titulo,
-      prazo: prazoDoModelo(m),
-    });
-  });
-  emoldurar(doc, ident, trechos);
+  // entrada de MP sem o Verificado por (RT): sai com a marca d'água
+  if (recebimento && !v) {
+    const n = doc.bufferedPageRange().count;
+    marcaDagua(doc, Array.from({ length: n }, (_, i) => i));
+  }
   return paraBuffer(doc);
 }

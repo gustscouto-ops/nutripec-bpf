@@ -14,7 +14,7 @@ import type { Ctx } from "../auth";
  */
 
 export { CODIGO_RQ_RECEBIMENTO } from "../rq/codigos";
-import { CODIGO_RQ_RECEBIMENTO } from "../rq/codigos";
+import { CODIGO_RQ_RECEBIMENTO, codigoAtual, codigosEquivalentes } from "../rq/codigos";
 export const MAX_FOTOS = 5;
 const MAX_BYTES_FOTO = 8 * 1024 * 1024;
 const TIPOS_FOTO: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
@@ -45,11 +45,11 @@ export async function modeloEfetivo(tenantId: string, codigoRq: string, db: Tx =
 
 /** Serializa numeração e checagem de período por empresa + RQ (evita duplicidade em registros simultâneos). */
 export async function travarRq(tx: Tx, tenantId: string, codigoRq: string) {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${tenantId}|${codigoRq}`}))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${tenantId}|${codigoAtual(codigoRq)}`}))`;
 }
 
 export async function proximoNumero(tx: Tx, tenantId: string, codigoRq: string) {
-  const ultimo = await tx.rqExecucao.aggregate({ where: { tenantId, codigoRq }, _max: { numero: true } });
+  const ultimo = await tx.rqExecucao.aggregate({ where: { tenantId, codigoRq: { in: codigosEquivalentes(codigoRq) } }, _max: { numero: true } });
   return (ultimo._max.numero ?? 0) + 1;
 }
 
@@ -130,7 +130,7 @@ export function resolverReferencia(modelo: Pick<RqModelo, "frequencia" | "diaSem
   return { periodo, atrasado: periodo.vencimento.getTime() <= agora.getTime() };
 }
 
-/** Registro assinado de qualquer RQ (exceto o RQ 1.2, que tem fluxo próprio de recebimento). */
+/** Registro assinado de qualquer RQ (exceto o RQ 02, que tem fluxo próprio de recebimento). */
 /** Registra e assina um RQ. Com `opcoes.tx`, roda dentro da transação de quem chama (ex.: simulado de recall). */
 export async function registrarExecucaoRq(ctx: Ctx, input: ExecucaoInput, opcoes: { agora?: Date; tx?: Tx } = {}) {
   const modelo = await prisma.rqModelo.findFirst({
@@ -138,7 +138,7 @@ export async function registrarExecucaoRq(ctx: Ctx, input: ExecucaoInput, opcoes
     include: { pop: true },
   });
   if (!modelo || !modelo.ativo) throw new ErroNegocio("RQ não encontrado ou inativo.");
-  if (modelo.codigoRq === CODIGO_RQ_RECEBIMENTO) throw new ErroNegocio("O RQ 1.2 é registrado pela tela de Recebimento.");
+  if (modelo.codigoRq === CODIGO_RQ_RECEBIMENTO) throw new ErroNegocio("O RQ 02 é registrado pela tela de Recebimento.");
   const vigente = await modeloEfetivo(ctx.tenantId, modelo.codigoRq);
   if (vigente?.id !== modelo.id) throw new ErroNegocio("Este formulário foi atualizado. Recarregue a página para usar a versão vigente.");
 
@@ -152,7 +152,7 @@ export async function registrarExecucaoRq(ctx: Ctx, input: ExecucaoInput, opcoes
   const corpo = async (tx: Tx) => {
     await travarRq(tx, ctx.tenantId, modelo.codigoRq);
     if (agendada(modelo.frequencia)) {
-      const existente = await tx.rqExecucao.findFirst({ where: { tenantId: ctx.tenantId, codigoRq: modelo.codigoRq, referenciaInicio: periodo.inicio } });
+      const existente = await tx.rqExecucao.findFirst({ where: { tenantId: ctx.tenantId, codigoRq: { in: codigosEquivalentes(modelo.codigoRq) }, referenciaInicio: periodo.inicio, excluidoEm: null } });
       if (existente) throw new ErroNegocio(`O ${modelo.codigoRq} de ${periodo.rotulo} já foi registrado (nº ${String(existente.numero).padStart(4, "0")}).`);
     }
     const numero = await proximoNumero(tx, ctx.tenantId, modelo.codigoRq);
@@ -234,10 +234,10 @@ export async function tarefas(tenantId: string, agora = new Date()) {
   });
   const maisAntigo = Math.min(...periodosPorModelo.flatMap((x) => x.lista.map((p) => p.inicio.getTime())), agora.getTime());
   const execucoes = await prisma.rqExecucao.findMany({
-    where: { tenantId, codigoRq: { in: agendados.map((m) => m.codigoRq) }, referenciaInicio: { gte: new Date(maisAntigo) } },
+    where: { tenantId, excluidoEm: null, codigoRq: { in: agendados.flatMap((m) => codigosEquivalentes(m.codigoRq)) }, referenciaInicio: { gte: new Date(maisAntigo) } },
     select: { id: true, codigoRq: true, numero: true, status: true, nomeAssinatura: true, atrasado: true, referenciaInicio: true },
   });
-  const feitas = new Map(execucoes.map((e) => [`${e.codigoRq}|${e.referenciaInicio!.toISOString()}`, e]));
+  const feitas = new Map(execucoes.map((e) => [`${codigoAtual(e.codigoRq)}|${e.referenciaInicio!.toISOString()}`, e]));
 
   const lista: Tarefa[] = [];
   for (const { m, lista: periodos } of periodosPorModelo) {

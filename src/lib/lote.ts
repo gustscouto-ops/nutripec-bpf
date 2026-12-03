@@ -52,3 +52,21 @@ export async function gerarCodigoUnico(
   }
   throw new Error("Não foi possível gerar um código de lote único");
 }
+
+/**
+ * Lote do produto acabado (POP 05/09): número da ordem com duas casas + data da produção (DDMMAA).
+ * Ex.: 1ª ração da Ordem do Dia de 30/11/2026 → 01-301126.
+ */
+export function codigoLoteProduto(sequencia: number, dataProducao: Date): string {
+  const d = partesData(dataProducao);
+  return `${pad(sequencia)}-${d.DD}${d.MM}${d.AA}`;
+}
+
+/** Usa o código pedido; se já existir, acrescenta -2, -3... */
+export async function codigoUnico(base: string, existe: (codigo: string) => Promise<boolean>): Promise<string> {
+  for (let n = 1; n < 1000; n++) {
+    const codigo = n === 1 ? base : `${base}-${n}`;
+    if (!(await existe(codigo))) return codigo;
+  }
+  throw new Error("Não foi possível gerar um código de lote único");
+}

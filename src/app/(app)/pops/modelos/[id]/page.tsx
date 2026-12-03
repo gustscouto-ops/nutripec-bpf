@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codigosEquivalentes } from "@/lib/rq/codigos";
 import { notFound, redirect } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -14,7 +15,7 @@ export const metadata = { title: "Personalizar RQ" };
 
 export default async function PersonalizarModelo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salvo?: string }> }) {
   const ctx = await exigirCtx();
-  if (!pode(ctx, "formulario:customizar")) return <Alerta>Somente o RT ou o consultor personalizam formulários.</Alerta>;
+  if (!pode(ctx, "formulario:customizar")) return <Alerta>Somente o RT personaliza formulários.</Alerta>;
   const { id } = await params;
   const { salvo } = await searchParams;
   const pedido = await prisma.rqModelo.findFirst({ where: { id, OR: [{ tenantId: null }, { tenantId: ctx.tenantId }] } });
@@ -23,7 +24,7 @@ export default async function PersonalizarModelo({ params, searchParams }: { par
   if (!modelo) notFound();
   if (modelo.id !== pedido.id) redirect(`/pops/modelos/${modelo.id}`);
   const [registros, revisoes] = await Promise.all([
-    prisma.rqExecucao.count({ where: { tenantId: ctx.tenantId, codigoRq: modelo.codigoRq } }),
+    prisma.rqExecucao.count({ where: { tenantId: ctx.tenantId, codigoRq: { in: codigosEquivalentes(modelo.codigoRq) } } }),
     historicoRevisoes(ctx.tenantId, modelo.codigoRq),
   ]);
   const rev = (n: number) => String(n).padStart(2, "0");
@@ -39,9 +40,6 @@ export default async function PersonalizarModelo({ params, searchParams }: { par
         }
         acoes={
           <>
-            <a href={`/api/rq/modelo/${modelo.id}/pdf`} target="_blank" className="btn-secundario">
-              PDF em branco
-            </a>
             <Link href="/pops" className="btn-secundario">
               Voltar
             </Link>
@@ -51,7 +49,7 @@ export default async function PersonalizarModelo({ params, searchParams }: { par
       <div className="mb-4">
         <Alerta tipo="info">
           {registros} registro(s) já assinado(s) guardam a revisão do formulário em que foram feitos e não mudam. Alterar o formulário gera a revisão {rev(modelo.versao + 1)}, usada nos
-          próximos preenchimentos e no formulário em branco. A IN 04/2007 (item 7.14) pede revisão dos POPs pelo menos uma vez ao ano e sempre que o procedimento mudar.
+          próximos preenchimentos. A IN 04/2007 (item 7.14) pede revisão dos POPs pelo menos uma vez ao ano e sempre que o procedimento mudar.
         </Alerta>
       </div>
       <EditorModelo

@@ -1,4 +1,5 @@
 import { SoAdminRt } from "@/components/so-admin-rt";
+import { codigoAtual, codigosEquivalentes } from "@/lib/rq/codigos";
 import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
@@ -17,8 +18,9 @@ export default async function Rqs({ searchParams }: { searchParams: Promise<{ po
   const pagina = Math.max(1, Number(p) || 1);
   const where: Prisma.RqExecucaoWhereInput = {
     tenantId: ctx.tenantId,
+    excluidoEm: null,
     ...(pop ? { modelo: { pop: { numeroPop: Number(pop) } } } : {}),
-    ...(rq ? { codigoRq: rq } : {}),
+    ...(rq ? { codigoRq: { in: codigosEquivalentes(rq) } } : {}),
     ...(status === "NAO_CONFORME" || status === "CONFORME" ? { status } : {}),
     ...(status === "ATRASADO" ? { atrasado: true } : {}),
     ...(status === "SEM_VERIFICACAO" ? { verificacao: { is: null } } : {}),
@@ -66,7 +68,7 @@ export default async function Rqs({ searchParams }: { searchParams: Promise<{ po
               {rqs.map((r) => (
                 <tr key={r.id}>
                   <td>
-                    <Link href={r.codigoRq === CODIGO_RQ_RECEBIMENTO ? `/recebimento/${r.id}` : `/rqs/${r.id}`} className="link">
+                    <Link href={codigoAtual(r.codigoRq) === CODIGO_RQ_RECEBIMENTO ? `/recebimento/${r.id}` : `/rqs/${r.id}`} className="link">
                       {r.codigoRq} nº {String(r.numero).padStart(4, "0")}
                     </Link>
                     <div className="text-xs text-slate-500">POP {String(r.modelo.pop.numeroPop).padStart(2, "0")} · {r.modelo.titulo}</div>

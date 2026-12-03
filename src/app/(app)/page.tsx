@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { codigoAtual, popDoCodigo } from "@/lib/rq/codigos";
 import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import { exigirCtx } from "@/lib/auth";
@@ -24,24 +25,24 @@ export default async function Painel() {
     tarefas(t),
     prisma.naoConformidade.count({ where: { tenantId: t, status: { in: ["ABERTA", "EM_TRATAMENTO", "AGUARDANDO_VERIFICACAO"] } } }),
     prisma.naoConformidade.count({ where: { tenantId: t, status: { in: ["ABERTA", "EM_TRATAMENTO"] }, prazo: { lt: new Date() } } }),
-    prisma.rqExecucao.groupBy({ by: ["codigoRq", "status"], where: { tenantId: t, dataHoraExecucao: { gte: ha30 } }, _count: true }),
+    prisma.rqExecucao.groupBy({ by: ["codigoRq", "status"], where: { tenantId: t, excluidoEm: null, dataHoraExecucao: { gte: ha30 } }, _count: true }),
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" }, select: { numeroPop: true, titulo: true } }),
   ]);
   const conformidadePop = pops.map((p) => {
-    const linhas = porPop30.filter((l) => l.codigoRq.startsWith(`RQ ${p.numeroPop}.`));
+    const linhas = porPop30.filter((l) => popDoCodigo(l.codigoRq) === p.numeroPop);
     const total = linhas.reduce((s, l) => s + l._count, 0);
     const conformes = linhas.filter((l) => l.status === "CONFORME").reduce((s, l) => s + l._count, 0);
     return { ...p, total, pct: total ? Math.round((conformes / total) * 100) : null };
   });
 
   const [rqsHoje, rqs30, quarentena, formulasPendentes, ordensHoje, producao30, ultimos, ncs90] = await Promise.all([
-    prisma.rqExecucao.groupBy({ by: ["status"], where: { tenantId: t, dataHoraExecucao: { gte: hoje } }, _count: true }),
-    prisma.rqExecucao.groupBy({ by: ["status"], where: { tenantId: t, dataHoraExecucao: { gte: ha30 } }, _count: true }),
-    prisma.loteMateriaPrima.count({ where: { tenantId: t, status: "QUARENTENA" } }),
+    prisma.rqExecucao.groupBy({ by: ["status"], where: { tenantId: t, excluidoEm: null, dataHoraExecucao: { gte: hoje } }, _count: true }),
+    prisma.rqExecucao.groupBy({ by: ["status"], where: { tenantId: t, excluidoEm: null, dataHoraExecucao: { gte: ha30 } }, _count: true }),
+    prisma.loteMateriaPrima.count({ where: { tenantId: t, excluidoEm: null, status: "QUARENTENA" } }),
     prisma.produto.count({ where: { tenantId: t, ativo: true, statusFormula: { not: "APROVADA" } } }),
     prisma.producaoOrdem.aggregate({ where: { tenantId: t, dataHoraInicio: { gte: hoje } }, _count: true, _sum: { quantidadeSacasProduzidas: true } }),
     prisma.producaoOrdem.groupBy({ by: ["produtoId"], where: { tenantId: t, dataHoraInicio: { gte: ha30 } }, _sum: { quantidadeSacasProduzidas: true, numeroBateladas: true } }),
-    prisma.rqExecucao.findMany({ where: { tenantId: t }, include: { modelo: true }, orderBy: { dataHoraExecucao: "desc" }, take: 6 }),
+    prisma.rqExecucao.findMany({ where: { tenantId: t, excluidoEm: null }, include: { modelo: true }, orderBy: { dataHoraExecucao: "desc" }, take: 6 }),
     prisma.loteMateriaPrima.groupBy({ by: ["fornecedorId", "status"], where: { tenantId: t, dataRecebimento: { gte: ha90 } }, _count: true }),
   ]);
 
@@ -149,11 +150,11 @@ export default async function Painel() {
                 return (
                   <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
-                      <Link href={r.codigoRq === CODIGO_RQ_RECEBIMENTO ? `/recebimento/${r.id}` : `/rqs/${r.id}`} className="link">
+                      <Link href={codigoAtual(r.codigoRq) === CODIGO_RQ_RECEBIMENTO ? `/recebimento/${r.id}` : `/rqs/${r.id}`} className="link">
                         {r.codigoRq} nº {String(r.numero).padStart(4, "0")}
                       </Link>
                       <div className="truncate text-sm text-slate-600">
-                        {r.codigoRq === CODIGO_RQ_RECEBIMENTO ? `${c.materiaPrima?.nome} · ${c.codigoLoteInterno}` : r.modelo.titulo} · {r.nomeAssinatura}
+                        {codigoAtual(r.codigoRq) === CODIGO_RQ_RECEBIMENTO ? `${c.materiaPrima?.nome} · ${c.codigoLoteInterno}` : r.modelo.titulo} · {r.nomeAssinatura}
                       </div>
                     </div>
                     <div className="shrink-0 text-right">

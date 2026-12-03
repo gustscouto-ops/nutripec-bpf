@@ -1,4 +1,6 @@
 import { enviarAlertas } from "@/lib/servicos/alertas";
+import { excluirEntradasVencidas } from "@/lib/servicos/recebimento";
+import { excluirAvaliacoesVencidas } from "@/lib/servicos/avaliacao-fornecedor";
 
 /**
  * Disparo diário dos alertas (agende no provedor: Vercel Cron, GitHub Actions, crontab…):
@@ -9,6 +11,9 @@ export async function GET(req: Request) {
   if (!segredo || req.headers.get("authorization") !== `Bearer ${segredo}`) {
     return Response.json({ erro: "Não autorizado" }, { status: 401 });
   }
+  // prazo de guarda de 2 anos das entradas de MP (IN MAPA 04/2007)
+  const expurgo = await excluirEntradasVencidas();
+  const avaliacoesExcluidas = await excluirAvaliacoesVencidas();
   const relatorio = await enviarAlertas({ urlBase: new URL(req.url).origin });
-  return Response.json({ enviados: relatorio.length, relatorio });
+  return Response.json({ enviados: relatorio.length, relatorio, entradasExcluidasPorPrazo: expurgo.length, avaliacoesExcluidasPorPrazo: avaliacoesExcluidas });
 }

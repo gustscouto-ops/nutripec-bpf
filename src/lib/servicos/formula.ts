@@ -23,6 +23,7 @@ export type ProdutoInput = {
   restricoes?: string | null;
   registroProduto?: string | null;
   validadeDias?: number | null;
+  grupoSensibilidade?: number | null;
   conservacao?: string | null;
   niveisGarantia: NivelGarantia[];
   base: "percentual" | "batelada";
@@ -79,6 +80,7 @@ export function conteudoFormula(p: Produto & { itens: { materiaPrimaId: string; 
       restricoes: p.restricoes,
       registroProduto: p.registroProduto,
       validadeDias: p.validadeDias,
+      grupoSensibilidade: p.grupoSensibilidade,
       conservacao: p.conservacao,
     },
   };
@@ -93,6 +95,26 @@ async function validarMateriasPrimas(tx: Tx, tenantId: string, ids: string[]) {
  * Cria ou altera produto + fórmula. Qualquer alteração em produto aprovado gera nova versão
  * e volta para RASCUNHO, exigindo nova aprovação do RT.
  */
+function validarGrupo(g: number | null | undefined) {
+  if (g === null || g === undefined || (g as unknown) === "") return null;
+  const n = Number(g);
+  if (!Number.isInteger(n) || n < 1 || n > 20) throw new ErroNegocio("Grupo da matriz de sensibilidade deve ser um número inteiro de 1 a 20.");
+  return n;
+}
+
+/**
+ * POP 05 — Grupo da matriz de sensibilidade (1 = mais sensível, produzido primeiro).
+ * Não mexe na fórmula: não exige nova aprovação do RT.
+ */
+export async function definirGrupoSensibilidade(ctx: Ctx, produtoId: string, grupo: number | null) {
+  const g = validarGrupo(grupo);
+  return prisma.$transaction(async (tx) => {
+    const atual = await tx.produto.findFirst({ where: { id: produtoId, tenantId: ctx.tenantId } });
+    if (!atual) throw new ErroNegocio("Produto não encontrado.");
+    return atualizarAuditado<Produto>(tx, ctx, "produto", produtoId, { grupoSensibilidade: g });
+  });
+}
+
 export async function salvarProduto(ctx: Ctx, id: string | null, input: ProdutoInput) {
   if (!input.codigo?.trim() || !input.nome?.trim()) throw new ErroNegocio("Código e nome são obrigatórios.");
   if (!(input.pesoSacariaKg > 0)) throw new ErroNegocio("Peso da sacaria deve ser maior que zero.");
@@ -115,6 +137,7 @@ export async function salvarProduto(ctx: Ctx, id: string | null, input: ProdutoI
     restricoes: input.restricoes || null,
     registroProduto: input.registroProduto?.trim() || null,
     validadeDias: input.validadeDias ? Math.round(Number(input.validadeDias)) : null,
+    grupoSensibilidade: validarGrupo(input.grupoSensibilidade),
     conservacao: input.conservacao?.trim() || null,
     niveisGarantia: (input.niveisGarantia ?? []).filter((n) => n.nutriente?.trim()) as unknown as Prisma.InputJsonValue,
   };

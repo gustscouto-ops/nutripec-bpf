@@ -7,7 +7,10 @@ import bcrypt from "bcryptjs";
 import { sincronizarCatalogo } from "../src/lib/rq/sincronizar";
 import { registrarExecucaoRq, modeloEfetivo } from "../src/lib/servicos/rq";
 import { chaveDia, meiaNoite, partesBrt } from "../src/lib/agenda";
-import { salvarProduto, aprovarFormula } from "../src/lib/servicos/formula";
+import { salvarProduto, aprovarFormula, definirGrupoSensibilidade } from "../src/lib/servicos/formula";
+import { criarOrdemDia, flushingDisponivel } from "../src/lib/servicos/ordem-dia";
+import { registrarVendaDireta } from "../src/lib/servicos/venda-direta";
+import { salvarFicha } from "../src/lib/servicos/fornecedor";
 import { registrarRecebimento } from "../src/lib/servicos/recebimento";
 import { registrarOrdem, registrarExpedicao, lotesDisponiveis } from "../src/lib/servicos/producao";
 import type { Ctx } from "../src/lib/auth";
@@ -70,25 +73,30 @@ async function main() {
   });
 
   const usuarios: { nome: string; email: string; perfil: Perfil; reg?: string; cargo: string; tenants: string[]; alertas?: boolean }[] = [
-    { nome: "Carlos Mendes", email: "ceo@nutripec.demo", perfil: "CEO", cargo: "Diretor", tenants: [fabrica.id] },
+    { nome: "Carlos Mendes", email: "ceo@nutripec.demo", perfil: "CEO", cargo: "Proprietário / Responsável Legal", tenants: [fabrica.id] },
     { nome: "Dra. Ana Ribeiro", email: "rt@nutripec.demo", perfil: "RT", reg: "CRMV-SP 12345", cargo: "Médica Veterinária RT", tenants: [fabrica.id], alertas: true },
-    { nome: "João Silva", email: "operador@nutripec.demo", perfil: "OPERADOR", cargo: "Operador de recebimento", tenants: [fabrica.id] },
-    { nome: "Marina Costa", email: "consultor@nutripec.demo", perfil: "CONSULTOR", reg: "CRZ 4567", cargo: "Consultora BPF", tenants: [fabrica.id, fabrica2.id] },
+    { nome: "João Silva", email: "recebimento@nutripec.demo", perfil: "MONITOR", cargo: "Monitor de recebimento e expedição", tenants: [fabrica.id] },
+    { nome: "Paula Souza", email: "monitor@nutripec.demo", perfil: "MONITOR", cargo: "Monitora de BPF", tenants: [fabrica.id] },
+    { nome: "Marina Costa", email: "rt2@nutripec.demo", perfil: "RT", reg: "CRZ 4567", cargo: "Zootecnista RT", tenants: [fabrica2.id] },
     { nome: "Fiscal MAPA", email: "auditor@nutripec.demo", perfil: "AUDITOR", cargo: "Auditor Fiscal Federal Agropecuário", tenants: [fabrica.id] },
   ];
-  const ids: Record<string, string> = {};
+  const ids: Record<string, string> = {}; // primeiro usuário de cada perfil
+  const porEmail: Record<string, string> = {};
   for (const u of usuarios) {
     const user = await prisma.user.create({
       data: { nome: u.nome, email: u.email, senhaHash, registroProfissional: u.reg, telefone: u.alertas ? "5516999990000" : null },
     });
-    ids[u.perfil] = user.id;
+    ids[u.perfil] ??= user.id;
+    porEmail[u.email] = user.id;
     for (const tenantId of u.tenants) {
       await prisma.membership.create({
-        data: { userId: user.id, tenantId, perfil: u.perfil, cargo: u.cargo, receberAlertas: !!u.alertas, administrador: u.perfil === "RT" || (u.perfil === "CONSULTOR" && tenantId === fabrica2.id) },
+        data: { userId: user.id, tenantId, perfil: u.perfil, cargo: u.cargo, receberAlertas: !!u.alertas, administrador: u.perfil === "RT" },
       });
     }
   }
 
+  // João Silva: Monitor do recebimento e da expedição
+  const joao = (): Ctx => ({ userId: porEmail["recebimento@nutripec.demo"], nome: "João Silva", tenantId: fabrica.id, tenantNome: "Nutripec Rações", perfil: "MONITOR", ip: "seed" });
   const ctx = (perfil: Perfil): Ctx => ({
     userId: ids[perfil],
     nome: usuarios.find((u) => u.perfil === perfil)!.nome,
@@ -113,28 +121,26 @@ async function main() {
     mp[m.prefixoLote] = criado.id;
   }
 
+  // Cadastro de Fornecedores no modelo da ficha RQ 01 (com o nº de registro no MAPA de cada produto)
   const fornecedores = [
-    { razaoSocial: "Cerealista Vale Verde Ltda", cnpj: "11.111.111/0001-11", registroMapa: "SP-00011-9", cidadeUf: "Orlândia/SP", status: "APROVADO", mps: ["MIL"] },
-    { razaoSocial: "Agro Soja Comércio S.A.", cnpj: "22.222.222/0001-22", registroMapa: "PR-00022-8", cidadeUf: "Maringá/PR", status: "APROVADO", mps: ["FSO"] },
-    { razaoSocial: "Mineração Calcário Paulista", cnpj: "33.333.333/0001-33", registroMapa: "SP-00033-7", cidadeUf: "Sorocaba/SP", status: "APROVADO", mps: ["CAL", "SAL"] },
-    { razaoSocial: "FosfaBrasil Nutrição Animal", cnpj: "44.444.444/0001-44", registroMapa: "MG-00044-6", cidadeUf: "Uberaba/MG", status: "APROVADO", mps: ["BIC", "PMX", "URE"] },
-    { razaoSocial: "Insumos Rápidos ME", cnpj: "55.555.555/0001-55", registroMapa: null, cidadeUf: "Franca/SP", status: "EM_AVALIACAO", mps: ["MIL"] },
+    { razaoSocial: "Cerealista Vale Verde Ltda", cnpj: "11.111.111/0001-11", endereco: "Rodovia Anhanguera, km 372", numero: "s/n", cidadeUf: "Orlândia - SP", cep: "14620-000", email: "vendas@valeverde.demo", telefone: "(16) 3820-1100", situacao: "APROVADO", mps: [["MIL", "SP-00011-9"]], assina: ["MONITORADO", "VERIFICADO"] },
+    { razaoSocial: "Agro Soja Comércio S.A.", cnpj: "22.222.222/0001-22", endereco: "Av. Colombo", numero: "5790", cidadeUf: "Maringá - PR", cep: "87020-900", email: "comercial@agrosoja.demo", telefone: "(44) 3011-2200", situacao: "APROVADO", mps: [["FSO", "PR-00022-8"]], assina: ["MONITORADO", "VERIFICADO"] },
+    { razaoSocial: "Mineração Calcário Paulista", cnpj: "33.333.333/0001-33", endereco: "Estrada Municipal SOR-120", numero: "800", cidadeUf: "Sorocaba - SP", cep: "18087-000", email: "calcario@mcp.demo", telefone: "(15) 3224-3300", situacao: "APROVADO", mps: [["CAL", "SP-00033-7"], ["SAL", "SP-00033-8"]], assina: ["MONITORADO", "VERIFICADO"] },
+    { razaoSocial: "FosfaBrasil Nutrição Animal", cnpj: "44.444.444/0001-44", endereco: "Distrito Industrial III, Rua 4", numero: "120", cidadeUf: "Uberaba - MG", cep: "38064-750", email: "pedidos@fosfabrasil.demo", telefone: "(34) 3319-4400 / (34) 99800-4400", situacao: "APROVADO", mps: [["BIC", "MG-00044-6"], ["PMX", "MG-00044-7"], ["URE", "MG-00044-9"]], assina: ["MONITORADO"] },
+    { razaoSocial: "Insumos Rápidos ME", cnpj: "55.555.555/0001-55", endereco: "Rua Major Claudiano", numero: "1500", cidadeUf: "Franca - SP", cep: "14400-690", email: null, telefone: "(16) 3722-5500", situacao: "EM_AVALIACAO", mps: [["MIL", null]], assina: [] },
   ] as const;
   const forn: Record<string, string> = {};
   for (const f of fornecedores) {
-    const criado = await prisma.fornecedor.create({
-      data: {
-        tenantId: fabrica.id,
-        razaoSocial: f.razaoSocial,
-        cnpj: f.cnpj,
-        registroMapa: f.registroMapa,
-        cidadeUf: f.cidadeUf,
-        statusQualificacao: f.status,
-        dataQualificacao: f.status === "APROVADO" ? new Date("2026-01-15") : null,
-        materiasPrimas: { create: f.mps.map((p) => ({ materiaPrimaId: mp[p], homologado: f.status === "APROVADO" })) },
-      },
-    });
-    for (const p of f.mps) forn[p] ??= criado.id;
+    const criado = await salvarFicha(
+      ctx("RT"),
+      null,
+      { ...f, produtos: f.mps.map(([p, reg]) => ({ materiaPrimaId: mp[p], registroMapa: reg })) },
+      (f.assina as readonly string[]).includes("MONITORADO") ? [{ papel: "MONITORADO", userId: ids.MONITOR, senha: "nutripec123" }] : [],
+      new Date("2026-01-15T13:00:00Z"),
+    );
+    // o RT confere e assina depois que o Monitor assinou e salvou
+    if ((f.assina as readonly string[]).includes("VERIFICADO")) await salvarFicha(ctx("RT"), criado.id, null, [{ papel: "VERIFICADO", userId: ids.RT, senha: "nutripec123" }], new Date("2026-01-16T12:00:00Z"));
+    for (const [p] of f.mps) forn[p] ??= criado.id;
   }
 
   const c130 = await salvarProduto(ctx("RT"), null, {
@@ -173,7 +179,7 @@ async function main() {
   });
   await aprovarFormula(ctx("RT"), c130.id);
 
-  await salvarProduto(ctx("RT"), null, {
+  const sm80 = await salvarProduto(ctx("RT"), null, {
     codigo: "SM80",
     nome: "Sal Mineral 80 P",
     especieDestino: "Bovinos",
@@ -191,12 +197,17 @@ async function main() {
     ],
   });
 
+  await aprovarFormula(ctx("RT"), sm80.id);
+  // POP 05 — matriz de sensibilidade: o sal mineral (grupo 2) vem antes do concentrado com ureia (grupo 3)
+  await definirGrupoSensibilidade(ctx("RT"), sm80.id, 2);
+  await definirGrupoSensibilidade(ctx("RT"), c130.id, 3);
+
   // Recebimentos de demonstração (todos conformes, exceto um milho com umidade alta → quarentena)
   const conforme = (umidade: number) => ({
-    veiculo_limpo: { valor: "C" }, lona_integra: { valor: "C" }, sem_pragas: { valor: "C" }, sem_mofo: { valor: "C" },
-    embalagem_integra: { valor: "NA" }, rotulagem: { valor: "C" }, carga_exclusiva: { valor: "C" }, laudo: { valor: "C" },
-    ingrediente_registrado: { valor: "C" }, validade: { valor: "C" }, descarga_coberta: { valor: "C" },
-    nf_confere: { valor: "C" }, umidade: { valor: umidade }, temperatura: { valor: 28 },
+    veiculo_higiene: { valor: "C" }, transporte_protegido: { valor: "C" }, cor: { valor: "C" }, umidade_padrao: { valor: "C" },
+    uniformidade: { valor: "C" }, sem_sujidades: { valor: "C" }, sem_pragas: { valor: "C" }, validade: { valor: "C" },
+    laudo: { valor: "C" }, espaco: { valor: "C" }, registro_mapa: { valor: "C" },
+    umidade: { valor: umidade },
   });
   const cargas: [string, string, number, string][] = [
     ["MIL", "100231", 30000, "VV-2209"],
@@ -207,34 +218,56 @@ async function main() {
     ["PMX", "7782", 2000, "PMX-2026-09"],
     ["URE", "7783", 1500, "URE-4410"],
   ];
-  for (const [p, nf, kg, loteForn] of cargas) {
-    await registrarRecebimento(ctx("OPERADOR"), {
+  const diaBrt = (diasAtras: number) => new Date(Date.now() - diasAtras * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  for (const [i, [p, nf, kg, loteForn]] of cargas.entries()) {
+    await registrarRecebimento(joao(), {
       fornecedorId: forn[p], materiaPrimaId: mp[p], numeroNf: nf, quantidadeKg: kg, loteFornecedor: loteForn,
-      placaVeiculo: "ABC1D23", respostas: conforme(p === "FSO" ? 11.8 : 12.1), fotos: [],
+      dataRecebimento: diaBrt(cargas.length - i), tipo: p === "MIL" || p === "FSO" ? "A_GRANEL" : "ENSACADO",
+      dataFabricacao: diaBrt(cargas.length - i + 10), dataValidade: diaBrt(cargas.length - i - 180),
+      respostas: conforme(p === "FSO" ? 11.8 : 12.1), fotos: [],
     });
   }
   const r = conforme(16.2);
-  await registrarRecebimento(ctx("OPERADOR"), {
-    fornecedorId: forn.MIL, materiaPrimaId: mp.MIL, numeroNf: "100245", quantidadeKg: 28000, loteFornecedor: "VV-2215",
-    placaVeiculo: "XYZ9K87",
-    respostas: { ...r, umidade: { valor: 16.2, descricaoNc: "Umidade de 16,2% acima do limite de 14%.", acaoCorretiva: "Carga segregada no silo pulmão 3 e encaminhada para secagem; RT acionado." } },
-    observacoes: "Carga com cheiro de abafado na parte traseira.",
+  await registrarRecebimento(joao(), {
+    fornecedorId: forn.MIL, materiaPrimaId: mp.MIL, numeroNf: "100245", quantidadeKg: 28000, loteFornecedor: "VV-2215", tipo: "A_GRANEL",
+    respostas: { ...r, umidade_padrao: { valor: "NC" }, umidade: { valor: 16.2 } },
+    observacoes: "Umidade de 16,2% acima do limite de 14% e cheiro de abafado na parte traseira. Carga segregada no silo pulmão 3 para secagem; RT acionado.",
     fotos: [],
   });
 
-  // Produção e expedição de demonstração
+  // POP 05 — Ordem do Dia de hoje: ontem terminou no C130 (grupo 3), então o SM80 (grupo 2) exige limpeza com fubá
+  const ordemDia = await criarOrdemDia(ctx("MONITOR"), {
+    data: chaveDia(new Date()),
+    ultimaRacaoAnteriorId: c130.id,
+    itens: [{ produtoId: c130.id, quantidadeKg: 4000 }, { produtoId: sm80.id, quantidadeKg: 1500 }],
+  });
+  const itemC130 = ordemDia.itens.find((i) => i.produtoId === c130.id)!;
+
+  // POP 09 — Produção do C130 amarrada à Ordem do Dia, reaproveitando o flushing do grupo 3 no lugar do milho
   const produto = await prisma.produto.findUniqueOrThrow({ where: { id: c130.id }, include: { itens: true } });
   const disp = await lotesDisponiveis(fabrica.id, produto.itens.map((i) => i.materiaPrimaId));
+  const flushing = (await flushingDisponivel(prisma, fabrica.id)).find((f) => f.grupo === 3);
   const consumos = produto.itens.map((i) => ({
     loteMateriaPrimaId: disp.find((l) => l.materiaPrimaId === i.materiaPrimaId)!.id,
-    quantidadeKg: Number(i.quantidadeBateladaKg) * 4,
+    quantidadeKg: Number(i.quantidadeBateladaKg) * 4 - (flushing && i.materiaPrimaId === mp.MIL ? flushing.saldoKg : 0),
   }));
-  const ordem = await registrarOrdem(ctx("OPERADOR"), { produtoId: c130.id, turno: "MANHA", misturador: "Misturador horizontal 1 t", numeroBateladas: 4, consumos });
-  await registrarExpedicao(ctx("OPERADOR"), {
+  const ordem = await registrarOrdem(ctx("MONITOR"), {
+    produtoId: c130.id, turno: "MANHA", misturador: "Misturador horizontal 1 t", ordemDiaItemId: itemC130.id, tempoMisturaMin: 5,
+    flushing: flushing ? { itemId: flushing.id, kg: flushing.saldoKg, substituiMpId: mp.MIL } : null,
+    consumos,
+  });
+
+  // POP 01 — Venda direta de milho: uma por FIFO e outra num lote específico
+  const loteMilho = disp.find((l) => l.materiaPrimaId === mp.MIL)!;
+  await registrarVendaDireta(ctx("MONITOR"), { data: chaveDia(new Date()), materiaPrimaId: mp.MIL, clienteNome: "Eduardo", quantidadeKg: 500, modoBaixa: "FIFO" });
+  await registrarVendaDireta(ctx("MONITOR"), {
+    data: chaveDia(new Date()), materiaPrimaId: mp.MIL, clienteNome: "Sítio Boa Esperança", numeroNf: "45100", quantidadeKg: 2000, modoBaixa: "LOTE", loteMateriaPrimaId: loteMilho.id,
+  });
+  await registrarExpedicao(joao(), {
     producaoOrdemId: ordem.id, clienteNome: "Fazenda Santa Luzia", clienteDocumento: "123.456.789-00", clienteCidadeUf: "Barretos/SP",
     numeroNf: "45001", placaVeiculo: "QWE4R56", quantidadeSacas: 100,
   });
-  await registrarExpedicao(ctx("OPERADOR"), {
+  await registrarExpedicao(joao(), {
     producaoOrdemId: ordem.id, clienteNome: "Agropecuária Três Irmãos", clienteDocumento: "66.777.888/0001-99", clienteCidadeUf: "Bebedouro/SP",
     numeroNf: "45002", quantidadeSacas: 40,
   });
@@ -251,7 +284,7 @@ async function main() {
       if ((codigo === "RQ 4.1" && diasAtras === 2) || (codigo === "RQ 2.1" && diasAtras === 1)) continue; // falhas propositais
       const m = (await modeloEfetivo(fabrica.id, codigo))!;
       await registrarExecucaoRq(
-        ctx("OPERADOR"),
+        joao(),
         { modeloId: m.id, referencia: chaveDia(dia), respostas: ok(m.campos as never), fotos: [] },
         { agora: new Date(dia.getTime() + 8 * 3600_000) },
       );
@@ -259,7 +292,7 @@ async function main() {
   }
   const m71 = (await modeloEfetivo(fabrica.id, "RQ 7.1"))!;
   await registrarExecucaoRq(
-    ctx("OPERADOR"),
+    joao(),
     {
       modeloId: m71.id,
       referencia: chaveDia(meiaNoite(hoje.a, hoje.m, hoje.d - 10)),

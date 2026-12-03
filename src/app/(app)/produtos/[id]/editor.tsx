@@ -23,6 +23,7 @@ export type ProdutoEditor = {
   restricoes: string | null;
   registroProduto: string | null;
   validadeDias: number | null;
+  grupoSensibilidade: number | null;
   conservacao: string | null;
   niveisGarantia: NivelGarantia[];
   statusFormula: "RASCUNHO" | "AGUARDANDO_RT" | "APROVADA";
@@ -66,6 +67,7 @@ export function EditorProduto({
     restricoes: inicial?.restricoes ?? "",
     registroProduto: inicial?.registroProduto ?? "",
     validadeDias: inicial?.validadeDias ? String(inicial.validadeDias) : "",
+    grupoSensibilidade: inicial?.grupoSensibilidade != null ? String(inicial.grupoSensibilidade) : "",
     conservacao: inicial?.conservacao ?? "Conservar em local seco, arejado e ao abrigo da luz solar, sobre estrados.",
   });
   const [batelada, setBatelada] = useState(String(inicial?.tamanhoBateladaKg ?? 1000));
@@ -116,6 +118,7 @@ export function EditorProduto({
         ...dados,
         pesoSacariaKg: n(dados.pesoSacariaKg),
         validadeDias: dados.validadeDias ? n(dados.validadeDias) : null,
+        grupoSensibilidade: dados.grupoSensibilidade ? n(dados.grupoSensibilidade) : null,
         tamanhoBateladaKg: n(batelada),
         niveisGarantia: niveis.map((x) => ({ ...x, valor: Number(x.valor) })),
         base,
@@ -237,6 +240,7 @@ export function EditorProduto({
           </div>
           <Campo rotulo="Nº de registro do produto no MAPA" ajuda='Ou "Produto isento de registro".'><input value={dados.registroProduto} onChange={set("registroProduto")} className="campo" /></Campo>
           <Campo rotulo="Prazo de validade (dias após a fabricação)"><input value={dados.validadeDias} onChange={set("validadeDias")} inputMode="numeric" className="campo" /></Campo>
+          <Campo rotulo="Grupo da matriz de sensibilidade (POP 05)" ajuda="1 = mais sensível (produzido primeiro). Voltar de um grupo maior para um menor exige limpeza com fubá."><input value={dados.grupoSensibilidade} onChange={set("grupoSensibilidade")} inputMode="numeric" className="campo" placeholder="Ex.: 1" /></Campo>
           <div className="sm:col-span-2">
             <Campo rotulo="Condições de conservação"><input value={dados.conservacao} onChange={set("conservacao")} className="campo" /></Campo>
           </div>

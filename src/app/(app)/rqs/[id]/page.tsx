@@ -1,4 +1,5 @@
 import { SoAdminRt } from "@/components/so-admin-rt";
+import { codigoAtual } from "@/lib/rq/codigos";
 import { pode } from "@/lib/permissions";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -10,7 +11,8 @@ import { COR_STATUS_NC, ROTULO_STATUS_NC } from "@/lib/servicos/nc";
 import type { CampoRq, Respostas } from "@/lib/rq/campos";
 import { Alerta, Cabecalho, Dl, Selo } from "@/components/ui";
 import { dataHora } from "@/lib/formato";
-import { BlocoVerificacao } from "@/components/bloco-verificacao";
+import { AvisoExcluido, BlocoControle } from "@/components/bloco-controle";
+import { exclusaoDe } from "@/lib/servicos/controles";
 
 export const metadata = { title: "Registro da qualidade" };
 const ROT: Record<string, string> = { C: "Conforme", NC: "Não conforme", NA: "N/A" };
@@ -25,10 +27,11 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
     include: { modelo: { include: { pop: true } }, fotos: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
   });
   if (!rq) notFound();
-  if (rq.codigoRq === CODIGO_RQ_RECEBIMENTO) redirect(`/recebimento/${rq.id}${novo ? "?novo=1" : ""}`);
+  if (codigoAtual(rq.codigoRq) === CODIGO_RQ_RECEBIMENTO) redirect(`/recebimento/${rq.id}${novo ? "?novo=1" : ""}`);
   const campos = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[];
   const respostas = rq.respostas as unknown as Respostas;
   const periodo = (rq.cabecalho as { periodo?: string }).periodo;
+  const exclusao = await exclusaoDe("RQ", rq.id);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -37,6 +40,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
         subtitulo={`POP ${String(rq.modelo.pop.numeroPop).padStart(2, "0")} · ${rq.modelo.titulo}`}
         acoes={<a href={`/api/rq/${rq.id}/pdf`} target="_blank" className="btn-primario">Baixar PDF assinado</a>}
       />
+      <AvisoExcluido exclusao={exclusao} />
       {novo && (
         <Alerta tipo={rq.status === "CONFORME" ? "sucesso" : "aviso"}>
           Registro assinado.{rq.naoConformidades.length > 0 && ` ${rq.naoConformidades.length} não conformidade(s) aberta(s) para tratamento do RT.`}
@@ -111,7 +115,16 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
         <p className="font-mono text-xs break-all text-slate-600">SHA-256: {rq.hashAssinatura}</p>
       </section>
 
-      <BlocoVerificacao ctx={ctx} rq={rq} />
+      <BlocoControle
+        ctx={ctx}
+        tipo="RQ"
+        id={rq.id}
+        autorId={rq.userIdAssinatura}
+        verificacao={rq.verificacao}
+        excluido={!!rq.excluidoEm}
+        naoConforme={rq.status === "NAO_CONFORME"}
+        voltarPara="/rqs"
+      />
     </div>
   );
 }

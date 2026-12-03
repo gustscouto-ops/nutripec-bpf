@@ -3,13 +3,12 @@ import { prisma, num } from "../db";
 import { registrarAuditoria } from "../audit";
 import { csv } from "../csv";
 import { sha256 } from "../hash";
-import { pdfFormulariosEmBranco, pdfRq } from "../pdf/rq";
+import { pdfRq } from "../pdf/rq";
 import { pdfRecall } from "../pdf/recall";
 import { pdfIndiceDossie, pdfNcsPeriodo } from "../pdf/dossie";
 import { chaveDia } from "../agenda";
 import type { Ctx } from "../auth";
 import { intervalo, resumoDossie } from "./dossie";
-import { modelosEfetivos } from "./rq";
 
 const semAcento = (t: string) =>
   t
@@ -40,7 +39,7 @@ export async function gerarPacoteDossie(ctx: Ctx, inicio: string, fim: string) {
 
   // 1. Registros da qualidade, por POP
   const execucoes = await prisma.rqExecucao.findMany({
-    where: { tenantId: ctx.tenantId, dataHoraExecucao: { gte: de, lt: ate } },
+    where: { tenantId: ctx.tenantId, excluidoEm: null, dataHoraExecucao: { gte: de, lt: ate } },
     select: { id: true, codigoRq: true, numero: true, dataHoraExecucao: true, modelo: { select: { pop: { select: { numeroPop: true, titulo: true } } } } },
     orderBy: [{ codigoRq: "asc" }, { numero: "asc" }],
   });
@@ -54,10 +53,6 @@ export async function gerarPacoteDossie(ctx: Ctx, inicio: string, fim: string) {
   // 2. Não conformidades
   add("Nao-conformidades.pdf", await pdfNcsPeriodo(tenant, de, ate));
 
-  // 2b. Formulários vigentes em branco: o modelo aprovado de cada RQ, como anexado aos POPs
-  const vigentes = await modelosEfetivos(ctx.tenantId);
-  if (vigentes.length) add("RQs-vigentes-em-branco.pdf", await pdfFormulariosEmBranco(ctx.tenantId, vigentes, "RQs vigentes em branco"));
-
   // 3. Simulados e recolhimentos
   const recalls = await prisma.recallRegistro.findMany({ where: { tenantId: ctx.tenantId, concluidoEm: { gte: de, lt: ate } }, orderBy: { numero: "asc" } });
   for (const r of recalls) {
@@ -67,13 +62,13 @@ export async function gerarPacoteDossie(ctx: Ctx, inicio: string, fim: string) {
 
   // 4. Rastreabilidade do período (entrada, produção com consumo, saída)
   const [lotes, ordens, envios] = await Promise.all([
-    prisma.loteMateriaPrima.findMany({ where: { tenantId: ctx.tenantId, dataRecebimento: { gte: de, lt: ate } }, include: { materiaPrima: true, fornecedor: true }, orderBy: { dataRecebimento: "asc" } }),
+    prisma.loteMateriaPrima.findMany({ where: { tenantId: ctx.tenantId, excluidoEm: null, dataRecebimento: { gte: de, lt: ate } }, include: { materiaPrima: true, fornecedor: true }, orderBy: { dataRecebimento: "asc" } }),
     prisma.producaoOrdem.findMany({
-      where: { tenantId: ctx.tenantId, dataHoraInicio: { gte: de, lt: ate } },
+      where: { tenantId: ctx.tenantId, excluidoEm: null, dataHoraInicio: { gte: de, lt: ate } },
       include: { produto: true, consumos: { include: { lote: { include: { materiaPrima: true } } } } },
       orderBy: { dataHoraInicio: "asc" },
     }),
-    prisma.expedicaoEnvio.findMany({ where: { tenantId: ctx.tenantId, dataHora: { gte: de, lt: ate } }, include: { ordem: { include: { produto: true } } }, orderBy: { dataHora: "asc" } }),
+    prisma.expedicaoEnvio.findMany({ where: { tenantId: ctx.tenantId, excluidoEm: null, dataHora: { gte: de, lt: ate } }, include: { ordem: { include: { produto: true } } }, orderBy: { dataHora: "asc" } }),
   ]);
   add(
     "Rastreabilidade/1-entrada-lotes-mp.csv",
@@ -121,15 +116,17 @@ export async function gerarPacoteDossie(ctx: Ctx, inicio: string, fim: string) {
   add(
     "Cadastros/fornecedores-qualificacao.csv",
     csv([
-      ["Fornecedor", "CNPJ", "Registro MAPA", "Situação", "Qualificado em", "Matérias-primas homologadas", "Ativo"],
+      ["Código", "Fornecedor", "CNPJ/CPF", "Registro MAPA", "Situação", "Qualificado em", "Matérias-primas homologadas", "Ativo", "Excluído em"],
       ...fornecedores.map((f) => [
+        f.codigo ? String(f.codigo).padStart(3, "0") : "",
         f.razaoSocial,
         f.cnpj,
-        f.registroMapa,
+        f.materiasPrimas.map((m) => `${m.materiaPrima.nomeComercial}: ${m.registroMapa ?? "-"}`).join("; ") || f.registroMapa,
         f.statusQualificacao,
         d(f.dataQualificacao),
         f.materiasPrimas.filter((m) => m.homologado).map((m) => m.materiaPrima.nomeComercial).join(", "),
         f.ativo ? "sim" : "não",
+        d(f.excluidoEm),
       ]),
     ]),
   );

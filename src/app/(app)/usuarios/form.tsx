@@ -8,15 +8,14 @@ export function FormUsuario() {
   return (
     <form action={acao} className="cartao space-y-3 self-start">
       <h2 className="font-semibold">Adicionar usuário</h2>
-      <p className="text-xs text-slate-500">Se o e-mail já existir (ex.: consultor de outra fábrica), apenas o acesso a esta empresa é criado.</p>
+      <p className="text-xs text-slate-500">Se o e-mail já existir (ex.: RT de outra fábrica), apenas o acesso a esta empresa é criado.</p>
       <Campo rotulo="E-mail *"><input name="email" type="email" required className="campo" /></Campo>
       <Campo rotulo="Nome"><input name="nome" className="campo" /></Campo>
       <Campo rotulo="Perfil *">
-        <select name="perfil" className="campo" defaultValue="OPERADOR">
-          <option value="OPERADOR">Operador</option>
+        <select name="perfil" className="campo" defaultValue="MONITOR">
+          <option value="MONITOR">Monitor (preenche e assina os controles)</option>
           <option value="RT">Responsável Técnico</option>
-          <option value="CEO">CEO / Proprietário</option>
-          <option value="CONSULTOR">Consultor de BPF</option>
+          <option value="CEO">Proprietário / Responsável Legal</option>
           <option value="AUDITOR">Auditor Fiscal (leitura)</option>
         </select>
       </Campo>

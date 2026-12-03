@@ -1,4 +1,5 @@
 import { Prisma, type Frequencia, type InstrucaoTrabalho, type RqModelo, type RqModeloRevisao } from "@prisma/client";
+import { CODIGO_RQ_FORNECEDORES, CODIGOS_ANTIGOS, RQ_SEQUENCIAL_POP01, codigosEquivalentes, popDoCodigo, prefixoRqDoPop } from "../rq/codigos";
 import { prisma, type Tx } from "../db";
 import { atualizarAuditado, criarAuditado, registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
@@ -141,7 +142,7 @@ export async function registrarRevisao(
 /** Revisões de um RQ (da empresa e, antes da personalização, do modelo padrão), da mais recente para a mais antiga. */
 export async function historicoRevisoes(tenantId: string, codigoRq: string) {
   const todas = await prisma.rqModeloRevisao.findMany({
-    where: { codigoRq, OR: [{ tenantId }, { tenantId: null }] },
+    where: { codigoRq: { in: codigosEquivalentes(codigoRq) }, OR: [{ tenantId }, { tenantId: null }] },
     orderBy: [{ revisao: "desc" }, { createdAt: "desc" }],
   });
   // depois que a empresa personaliza, revisões posteriores do modelo padrão não se aplicam a ela
@@ -179,7 +180,7 @@ export async function salvarModelo(ctx: Ctx, modeloId: string, input: ModeloInpu
   if (!titulo) throw new ErroNegocio("Informe o título do RQ.");
   if (!FREQUENCIAS.includes(input.frequencia)) throw new ErroNegocio("Frequência inválida.");
   if (atual.codigoRq === CODIGO_RQ_RECEBIMENTO && input.frequencia !== "QUANDO_OCORRE") {
-    throw new ErroNegocio("O RQ 1.2 acontece a cada carga recebida: a frequência é sempre 'quando ocorre'.");
+    throw new ErroNegocio("O RQ 02 acontece a cada carga recebida: a frequência é sempre 'quando ocorre'.");
   }
   const porFolha = input.registrosPorFolha === undefined || input.registrosPorFolha === null || (input.registrosPorFolha as unknown) === "" ? null : Number(input.registrosPorFolha);
   if (porFolha !== null && (!Number.isInteger(porFolha) || porFolha < 1 || porFolha > 12)) throw new ErroNegocio("Registros por folha: de 1 a 12.");
@@ -229,12 +230,12 @@ export async function salvarModelo(ctx: Ctx, modeloId: string, input: ModeloInpu
 
 export async function criarModelo(ctx: Ctx, input: { popId: string; codigoRq: string; titulo: string; frequencia: Frequencia }) {
   const codigoRq = input.codigoRq?.trim().toUpperCase().replace(/^RQ\s*/, "RQ ");
-  if (!/^RQ \d+\.\d+$/.test(codigoRq ?? "")) throw new ErroNegocio("Use o formato RQ 2.3.");
+  if (!/^RQ \d+\.\d+$/.test(codigoRq ?? "") && !RQ_SEQUENCIAL_POP01.test(codigoRq ?? "")) throw new ErroNegocio("Use o formato RQ 2.3 (no POP 01, RQ 05).");
   const pop = await prisma.pop.findUnique({ where: { id: input.popId } });
   if (!pop) throw new ErroNegocio("POP inválido.");
-  if (!codigoRq.startsWith(`RQ ${pop.numeroPop}.`)) throw new ErroNegocio(`RQs do POP ${pop.numeroPop} começam com RQ ${pop.numeroPop}.`);
+  if (popDoCodigo(codigoRq) !== pop.numeroPop) throw new ErroNegocio(`RQs do POP ${pop.numeroPop} começam com ${prefixoRqDoPop(pop.numeroPop)}.`);
   const existe = await prisma.rqModelo.findFirst({ where: { codigoRq, OR: [{ tenantId: null }, { tenantId: ctx.tenantId }] } });
-  if (existe) throw new ErroNegocio(`${codigoRq} já existe.`);
+  if (existe || codigoRq === CODIGO_RQ_FORNECEDORES || CODIGOS_ANTIGOS[codigoRq]) throw new ErroNegocio(`${codigoRq} já existe.`);
   if (!FREQUENCIAS.includes(input.frequencia)) throw new ErroNegocio("Frequência inválida.");
   return prisma.$transaction(async (tx) => {
     const novo = await criarAuditado<RqModelo>(tx, ctx, "rqModelo", {

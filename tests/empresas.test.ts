@@ -35,12 +35,12 @@ afterAll(() => prisma.$disconnect());
 
 describe("quem vê, assina e confere os controles", () => {
   it("Administrador ou RT vê e assina; os demais só lançam", () => {
-    for (const perfil of ["RT", "CEO", "CONSULTOR", "OPERADOR"] as const) {
+    for (const perfil of ["RT", "CEO", "MONITOR"] as const) {
       expect(pode({ perfil, administrador: true }, "controles:ver")).toBe(true);
       expect(pode({ perfil, administrador: true }, "rq:verificar")).toBe(true);
     }
     expect(pode({ perfil: "RT" }, "rq:verificar")).toBe(true);
-    for (const perfil of ["CEO", "CONSULTOR", "OPERADOR"] as const) {
+    for (const perfil of ["CEO", "MONITOR"] as const) {
       expect(pode({ perfil }, "controles:ver")).toBe(false);
       expect(pode({ perfil }, "rq:verificar")).toBe(false);
       expect(pode({ perfil }, "lote:decidir")).toBe(false);
@@ -56,8 +56,8 @@ describe("quem vê, assina e confere os controles", () => {
   });
 
   it("o operador lança o RQ e só o Administrador/RT confere e assina a verificação", async () => {
-    const operador = await usuario(rt.tenantId, "Operador Um", "OPERADOR");
-    const consultor = await usuario(rt.tenantId, "Consultor Sem Marca", "CONSULTOR");
+    const operador = await usuario(rt.tenantId, "Operador Um", "MONITOR");
+    const consultor = await usuario(rt.tenantId, "Proprietário Sem Marca", "CEO");
     const m = (await modeloEfetivo(rt.tenantId, "RQ 6.3"))!;
     const respostas = Object.fromEntries((m.campos as CampoRq[]).map((c) => [c.id, { valor: c.tipo === "numerico" ? 0.1 : "Peso padrão 20 kg" }]));
     const { execucao } = await registrarExecucaoRq(operador, { modeloId: m.id, respostas, fotos: [] }, { agora: AGORA });
@@ -70,7 +70,7 @@ describe("quem vê, assina e confere os controles", () => {
 
 describe("cadastro de várias empresas", () => {
   it("só o Administrador de alguma fábrica cadastra outra", async () => {
-    const operador = await usuario(rt.tenantId, "Operador Dois", "OPERADOR");
+    const operador = await usuario(rt.tenantId, "Operador Dois", "MONITOR");
     expect(await podeCadastrarEmpresa(operador.userId)).toBe(false);
     await expect(cadastrarEmpresa(operador, { razaoSocial: "Não pode Ltda", cnpj: cnpj(9) })).rejects.toThrow(/Administrador\/RT/);
     expect(await podeCadastrarEmpresa(rt.userId)).toBe(true);
@@ -91,7 +91,7 @@ describe("cadastro de várias empresas", () => {
     const outra = await cadastrarEmpresa(rt, { razaoSocial: `Fábrica C ${uid}`, cnpj: cnpj(3) });
     const rtOutra: Ctx = { ...rt, tenantId: outra.id, tenantNome: "C" };
     // controle lançado na fábrica A
-    const operador = await usuario(rt.tenantId, "Operador Tres", "OPERADOR");
+    const operador = await usuario(rt.tenantId, "Operador Tres", "MONITOR");
     const m = (await modeloEfetivo(rt.tenantId, "RQ 6.3"))!;
     const respostas = Object.fromEntries((m.campos as CampoRq[]).map((c) => [c.id, { valor: c.tipo === "numerico" ? 0.1 : "20 kg" }]));
     const { execucao } = await registrarExecucaoRq(operador, { modeloId: m.id, referencia: "2026-09-30", respostas, fotos: [] }, { agora: AGORA });

@@ -39,12 +39,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Dl
           itens={[
             ["Matéria-prima", lote.materiaPrima.nomeComercial],
-            ["Fornecedor", `${lote.fornecedor.razaoSocial} · CNPJ ${lote.fornecedor.cnpj}`],
-            ["NF / lote do fornecedor", `${lote.numeroNf} / ${lote.loteFornecedor ?? "—"}`],
+            ["Fornecedor", `${lote.fornecedor.razaoSocial} · CNPJ/CPF ${lote.fornecedor.cnpj ?? "—"}`],
+            ["NF de entrada", lote.numeroNf],
             ["Recebido em", dataHora(lote.dataRecebimento)],
             ["Validade", data(lote.dataValidade)],
             [
-              "Inspeção (RQ 1.2)",
+              "Inspeção (RQ 02)",
               lote.rqExecucao ? (
                 <Link href={`/recebimento/${lote.rqExecucao.id}`} className="link">
                   nº {String(lote.rqExecucao.numero).padStart(4, "0")} · {lote.rqExecucao.status === "CONFORME" ? "conforme" : "não conforme"} · {lote.rqExecucao.nomeAssinatura}
@@ -53,6 +53,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             ],
             ["Recebido", kg(num(lote.quantidadeKg))],
             ["Consumido em produção", kg(r.consumidoKg)],
+            ["Baixa por venda direta", kg(r.vendidoKg)],
             ["Saldo no estoque de MP", kg(r.saldoKg)],
           ]}
         />
@@ -112,6 +113,26 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </table>
         ) : (
           <Vazio>Nenhuma expedição com este lote.</Vazio>
+        )}
+      </section>
+
+      <section className="cartao">
+        <h2 className="mb-3 font-semibold">Baixas do estoque por venda direta (POP 01)</h2>
+        {r.baixasVendaDireta.length ? (
+          <table className="tabela">
+            <thead><tr><th>Data</th><th>Venda</th><th className="text-right">Quantidade</th></tr></thead>
+            <tbody>
+              {r.baixasVendaDireta.map((v) => (
+                <tr key={v.id}>
+                  <td className="whitespace-nowrap">{dataHora(v.data)}</td>
+                  <td><Link href={`/venda-direta/${v.id}`} className="link font-mono">nº {String(v.numero).padStart(4, "0")}</Link></td>
+                  <td className="text-right tabular-nums">{kg(v.kg)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <Vazio>Nenhuma venda direta deste lote.</Vazio>
         )}
       </section>
     </div>

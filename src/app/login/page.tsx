@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <FormLogin />
         </div>
         <p className="mt-4 text-center text-xs text-marca-100">
-          Demonstração: rt@nutripec.demo, operador@nutripec.demo, ceo@nutripec.demo, consultor@nutripec.demo ou auditor@nutripec.demo · senha nutripec123
+          Demonstração: rt@nutripec.demo, monitor@nutripec.demo, recebimento@nutripec.demo, ceo@nutripec.demo, rt2@nutripec.demo ou auditor@nutripec.demo · senha nutripec123
         </p>
       </div>
     </main>
