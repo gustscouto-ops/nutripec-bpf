@@ -22,7 +22,7 @@ export default async function Configuracoes() {
   const whatsReal = !!process.env.WHATSAPP_API_URL;
   return (
     <div className="mx-auto max-w-3xl">
-      <Cabecalho titulo="Configurações da empresa" subtitulo="Dados que aparecem na folha timbrada dos PDFs e regras de codificação de lotes." />
+      <Cabecalho titulo="Configurações da empresa" subtitulo="Dados que aparecem na folha timbrada dos PDFs." />
       <FormEmpresa
         inicial={{
           razaoSocial: t.razaoSocial,

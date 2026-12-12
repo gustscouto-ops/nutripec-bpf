@@ -20,10 +20,10 @@ let ctx: Ctx;
 const ids: Record<string, string> = {};
 
 const checklistOk = {
-  veiculo_limpo: { valor: "C" }, lona_integra: { valor: "C" }, sem_pragas: { valor: "C" }, sem_mofo: { valor: "C" },
-  embalagem_integra: { valor: "NA" }, rotulagem: { valor: "C" }, carga_exclusiva: { valor: "C" }, laudo: { valor: "C" },
-  ingrediente_registrado: { valor: "C" }, validade: { valor: "C" }, descarga_coberta: { valor: "C" },
-  nf_confere: { valor: "C" }, umidade: { valor: 12 }, temperatura: { valor: 25 },
+  veiculo_higiene: { valor: "C" }, transporte_protegido: { valor: "C" }, cor: { valor: "C" }, umidade_padrao: { valor: "C" },
+  uniformidade: { valor: "C" }, sem_sujidades: { valor: "C" }, sem_pragas: { valor: "C" }, validade: { valor: "C" },
+  laudo: { valor: "C" }, espaco: { valor: "C" }, registro_mapa: { valor: "C" },
+  umidade: { valor: 12 },
 };
 
 async function ordem(codigo: string, consumos: [string, number][], sacas: number, envios: [string, number][]) {
@@ -52,7 +52,7 @@ beforeAll(async () => {
     data: { tenantId: tenant.id, razaoSocial: "Forn", cnpj: "1", statusQualificacao: "APROVADO", materiasPrimas: { create: [{ materiaPrimaId: mp.id, homologado: true }, { materiaPrimaId: milho.id, homologado: true }] } },
   });
   // lote com RQ 1.2 (recebimento completo) e lote lançado sem inspeção (gera pendência)
-  ids.fos = (await registrarRecebimento(ctx, { fornecedorId: forn.id, materiaPrimaId: mp.id, numeroNf: "882", quantidadeKg: 100, respostas: checklistOk, fotos: [] })).lote.id;
+  ids.fos = (await registrarRecebimento(ctx, { fornecedorId: forn.id, materiaPrimaId: mp.id, numeroNf: "882", loteFornecedor: "LT-882", quantidadeKg: 100, respostas: checklistOk, fotos: [] })).lote.id;
   ids.mil = (
     await prisma.loteMateriaPrima.create({
       data: { tenantId: tenant.id, materiaPrimaId: milho.id, fornecedorId: forn.id, codigoLoteInterno: `MIL-${uid}`, numeroNf: "1", quantidadeKg: 2000, status: "LIBERADO", aprovado: true },
@@ -174,7 +174,7 @@ describe("dossiê de fiscalização", () => {
     const hoje = chaveDia(new Date());
     const { de, ate } = intervalo(chaveDia(new Date(Date.now() - 20 * 86_400_000)), hoje);
     const r = await resumoDossie(ctx.tenantId, de, ate);
-    const rq21 = r.pops.find((p) => p.numero === 2)!.rqs.find((x) => x.codigoRq === "RQ 2.1")!;
+    const rq21 = r.pops.find((p) => p.numero === 3)!.rqs.find((x) => x.codigoRq === "RQ 3.1")!; // RQ diário
     expect(rq21.esperados).toBeGreaterThanOrEqual(19); // dias vencidos no intervalo
     expect(rq21.cobertos).toBe(0);
     expect(r.pops.find((p) => p.numero === 1)!.rqs.find((x) => x.codigoRq === "RQ 1.2")!.esperados).toBeNull();
@@ -192,7 +192,7 @@ describe("dossiê de fiscalização", () => {
     const rel = nomes.map((n) => n.slice(raiz.length + 1));
     expect(rel).toContain("00-Indice-e-resumo.pdf");
     expect(rel).toContain("Nao-conformidades.pdf");
-    expect(rel).toContain("RQs-vigentes-em-branco.pdf");
+    expect(rel).not.toContain("em-branco");
     expect(rel).toContain("Trilha-de-auditoria.csv");
     expect(rel.some((n) => n.startsWith("POP-01 ") && n.includes("RQ-1.2 n0001"))).toBe(true);
     expect(rel.some((n) => n.startsWith("POP-09 ") && n.includes("RQ-9.1"))).toBe(true);

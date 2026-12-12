@@ -1,0 +1,40 @@
+"use client";
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { acaoAnexarFichaEpi } from "./actions";
+
+/** Botão para anexar (arquivar) a ficha assinada pelo colaborador: PDF escaneado ou foto. */
+export function AnexarFicha({ id, trocar }: { id: string; trocar?: boolean }) {
+  const router = useRouter();
+  const ref = useRef<HTMLInputElement>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [pendente, iniciar] = useTransition();
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <input
+        ref={ref}
+        type="file"
+        accept="application/pdf,image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          if (!arquivo) return;
+          const fd = new FormData();
+          fd.set("id", id);
+          fd.set("arquivo", arquivo);
+          setErro(null);
+          iniciar(async () => {
+            const r = await acaoAnexarFichaEpi(fd);
+            if (!r.ok) setErro(r.erro);
+            router.refresh();
+          });
+          e.target.value = "";
+        }}
+      />
+      <button type="button" onClick={() => ref.current?.click()} disabled={pendente} className={trocar ? "text-sm font-medium text-marca-700" : "btn-primario px-3 py-1.5 text-sm"}>
+        {pendente ? "Enviando…" : trocar ? "Trocar anexo" : "Anexar ficha assinada"}
+      </button>
+      {erro && <span className="text-xs text-red-600">{erro}</span>}
+    </span>
+  );
+}

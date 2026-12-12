@@ -4,7 +4,7 @@ import { registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
 
 /** Perfis com que quem cadastra a empresa pode entrar nela (sempre como Administrador). */
-export const PERFIS_CADASTRANTE: Perfil[] = ["RT", "CONSULTOR", "CEO"];
+export const PERFIS_CADASTRANTE: Perfil[] = ["RT", "CEO"];
 
 export type NovaEmpresa = {
   razaoSocial: string;

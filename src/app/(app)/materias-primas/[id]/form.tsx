@@ -15,7 +15,7 @@ export function FormMateriaPrima({ id, inicial, somenteLeitura }: { id: string |
         <Campo rotulo="Nome comercial *"><input name="nomeComercial" defaultValue={v("nomeComercial")} required className="campo" /></Campo>
         <Campo rotulo="Nome técnico"><input name="nomeTecnico" defaultValue={v("nomeTecnico")} className="campo" /></Campo>
         <Campo rotulo="Código interno"><input name="codigo" defaultValue={v("codigo")} className="campo" /></Campo>
-        <Campo rotulo="Prefixo do lote interno *" ajuda="Ex.: BIC → BIC-03102026">
+        <Campo rotulo="Sigla *" ajuda="Abreviação curta da matéria-prima. Ex.: BIC (fosfato bicálcico).">
           <input name="prefixoLote" defaultValue={v("prefixoLote")} required maxLength={8} className="campo font-mono uppercase" />
         </Campo>
         <Campo rotulo="Categoria">

@@ -13,14 +13,18 @@ describe("menu Auto controles", () => {
   });
 
   it("move as telas para dentro dos POPs certos", () => {
-    expect(hrefs(1).slice(0, 3)).toEqual(["/fornecedores", "/materias-primas", "/recebimento"]);
-    expect(hrefs(5)[0]).toBe("/produtos");
+    expect(hrefs(1).slice(0, 3)).toEqual(["/fornecedores", "/recebimento", "/venda-direta"]);
+    expect(hrefs(5).slice(0, 2)).toEqual(["/matriz-sensibilidade", "/ordem-do-dia"]);
+    // Produtos e fórmulas saiu do POP 05 (fica em Cadastros) e a Ordem do Dia substitui o RQ 5.1
+    expect(hrefs(5)).not.toContain("/produtos");
+    expect(grupos[4].filhos.some((f) => f.rotulo.startsWith("RQ 5.1"))).toBe(false);
     expect(hrefs(9).slice(0, 4)).toEqual(["/producao", "/expedicao", "/rastreabilidade", "/recall"]);
   });
 
-  it("lista os RQs do POP (o 1.2 fica na tela de Recebimento) e o histórico", () => {
+  it("lista os RQs do POP (o RQ 1.2 fica na tela de Recebimento) e o histórico", () => {
     const pop1 = grupos[0].filhos.map((f) => f.rotulo);
-    expect(pop1.some((r) => r.startsWith("RQ 1.1"))).toBe(true);
+    expect(pop1.some((r) => r.includes("(RQ 1.3)"))).toBe(true);
+    expect(hrefs(1)).toContain("/avaliacao-fornecedores");
     expect(pop1.some((r) => r.startsWith("RQ 1.2"))).toBe(false);
     expect(hrefs(2)).toContain("/rqs/novo?modelo=RQ-2.1");
     expect(hrefs(2).at(-1)).toBe("/rqs?pop=2");

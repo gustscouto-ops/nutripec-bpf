@@ -40,7 +40,7 @@ const nova = (c: Partial<CampoRq> = {}): Item => ({ ...c, chave: `k${++seq}` });
 const rev = (n: number) => String(n).padStart(2, "0");
 const hoje = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
-export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; inicial: Inicial; recebimento: boolean; salvo?: string }) {
+export function EditorModelo({ id, inicial, recebimento, frequenciaFixa, salvo }: { id: string; inicial: Inicial; recebimento: boolean; frequenciaFixa?: string; salvo?: string }) {
   const router = useRouter();
   const [titulo, setTitulo] = useState(inicial.titulo);
   const [frequencia, setFrequencia] = useState<Frequencia>(inicial.frequencia);
@@ -58,7 +58,7 @@ export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; 
   const [pendente, iniciar] = useTransition();
 
   const conteudo = (o: { titulo: string; frequencia: Frequencia; diaSemana: number | null; diaMes: number | null; orientacoes: string; porFolha: string; campos: Partial<CampoRq>[] }) =>
-    JSON.stringify([o.titulo.trim(), o.frequencia, o.diaSemana, o.diaMes, o.orientacoes.trim(), o.porFolha, o.campos.map((c) => [c.rotulo?.trim(), c.tipo, c.min, c.max, c.unidade ?? "", c.padrao ?? "", c.ajuda ?? "", c.obrigatorio !== false])]);
+    JSON.stringify([o.titulo.trim(), o.frequencia, o.diaSemana, o.diaMes, o.orientacoes.trim(), o.porFolha, o.campos.map((c) => [c.rotulo?.trim(), c.tipo, c.min, c.max, c.unidade ?? "", c.padrao ?? "", c.ajuda ?? "", c.obrigatorio !== false, !!c.semNa, !!c.observacao])]);
   const semanal = frequencia === "SEMANAL" || frequencia === "QUINZENAL";
   const mensal = ["MENSAL", "SEMESTRAL", "ANUAL"].includes(frequencia);
   const mudou =
@@ -111,8 +111,8 @@ export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; 
         <Campo rotulo="Título do registro">
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} className="campo" />
         </Campo>
-        <Campo rotulo="Frequência" ajuda={recebimento ? "O recebimento acontece a cada carga." : "Define a agenda de tarefas e os alertas de atraso."}>
-          <select value={frequencia} onChange={(e) => setFrequencia(e.target.value as Frequencia)} className="campo" disabled={recebimento}>
+        <Campo rotulo="Frequência" ajuda={frequenciaFixa ?? "Define a agenda de tarefas e os alertas de atraso."}>
+          <select value={frequencia} onChange={(e) => setFrequencia(e.target.value as Frequencia)} className="campo" disabled={!!frequenciaFixa}>
             {FREQ.map(([v, r]) => (
               <option key={v} value={v}>
                 {r}
@@ -134,13 +134,6 @@ export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; 
         {["MENSAL", "SEMESTRAL", "ANUAL"].includes(frequencia) && (
           <Campo rotulo="Prazo: até o dia do mês">
             <input type="number" min={1} max={28} value={diaMes} onChange={(e) => setDiaMes(Number(e.target.value))} className="campo" />
-          </Campo>
-        )}
-        {frequencia === "DIARIA" ? (
-          <p className="self-end pb-2 text-sm text-slate-500">Formulário em branco: grade do mês (itens nas linhas, dias 1 a 31 nas colunas).</p>
-        ) : (
-          <Campo rotulo="Registros por folha (formulário em branco)" ajuda="Ex.: 5 semanas por folha, como no formulário de aferição. Vazio = padrão da frequência.">
-            <input type="number" min={1} max={12} value={porFolha} onChange={(e) => setPorFolha(e.target.value)} className="campo" placeholder="automático" />
           </Campo>
         )}
         <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
@@ -207,7 +200,11 @@ export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; 
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => setItens([...itens, nova({ tipo: "conformidade", rotulo: "" })])} className="btn-secundario w-full">
+        <button type="button" onClick={() => {
+            // na ficha SIM / NÃO (com ou sem observação), o item novo segue o mesmo formato dos outros
+            const ficha = itens.find((x) => x.tipo === "conformidade" && x.semNa);
+            setItens([...itens, nova({ tipo: "conformidade", rotulo: "", ...(ficha ? { semNa: true, observacao: ficha.observacao } : {}) })]);
+          }} className="btn-secundario w-full">
           + Adicionar item
         </button>
       </section>

@@ -52,7 +52,7 @@ export default async function NovoRecall({ searchParams }: { searchParams: Promi
         <>
           <form className="cartao flex flex-col gap-2 sm:flex-row">
             <input type="hidden" name="inicio" value={inicio} />
-            <input name="q" defaultValue={sp.q ?? ""} autoFocus placeholder="Lote suspeito: lote de produto, lote interno de MP, lote do fornecedor ou NF" className="campo text-lg" />
+            <input name="q" defaultValue={sp.q ?? ""} autoFocus placeholder="Lote suspeito: lote de produto, Nº do Lote da MP ou NF" className="campo text-lg" />
             <button className="btn-primario">Buscar</button>
           </form>
           {busca && (

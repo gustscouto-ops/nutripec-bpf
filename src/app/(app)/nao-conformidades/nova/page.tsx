@@ -9,7 +9,7 @@ export default async function NovaNc() {
   const ctx = await exigirCtx("operacao:registrar");
   const [pops, fornecedores] = await Promise.all([
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" }, select: { numeroPop: true, titulo: true } }),
-    prisma.fornecedor.findMany({ where: { tenantId: ctx.tenantId }, orderBy: { razaoSocial: "asc" }, select: { id: true, razaoSocial: true } }),
+    prisma.fornecedor.findMany({ where: { tenantId: ctx.tenantId, excluidoEm: null }, orderBy: { razaoSocial: "asc" }, select: { id: true, razaoSocial: true } }),
   ]);
   return (
     <div className="mx-auto max-w-3xl">

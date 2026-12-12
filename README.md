@@ -91,9 +91,10 @@ Usuários de demonstração (senha `nutripec123`):
 | E-mail | Perfil |
 |---|---|
 | rt@nutripec.demo | Responsável Técnico |
-| operador@nutripec.demo | Operador de chão de fábrica |
-| ceo@nutripec.demo | CEO / proprietário |
-| consultor@nutripec.demo | Consultor de BPF (acessa 2 fábricas) |
+| monitor@nutripec.demo | Monitor (preenche e assina os controles) |
+| recebimento@nutripec.demo | Monitor do recebimento e da expedição |
+| ceo@nutripec.demo | Proprietário / Responsável Legal |
+| rt2@nutripec.demo | Responsável Técnico da 2ª fábrica |
 | auditor@nutripec.demo | Auditor fiscal (somente leitura) |
 
 Testes: `npm test` (regras puras, agenda, rótulo/ZPL e integração contra o banco do `DATABASE_URL`; 71 testes; os de PDF do manual rodam quando o LibreOffice está instalado).

@@ -14,7 +14,7 @@ import type { Ctx } from "../auth";
  */
 
 export { CODIGO_RQ_RECEBIMENTO } from "../rq/codigos";
-import { CODIGO_RQ_RECEBIMENTO } from "../rq/codigos";
+import { CODIGO_RQ_FORNECEDORES, CODIGO_RQ_RECEBIMENTO, CODIGO_RQ_TREINAMENTO, codigoAtual, codigosEquivalentes } from "../rq/codigos";
 export const MAX_FOTOS = 5;
 const MAX_BYTES_FOTO = 8 * 1024 * 1024;
 const TIPOS_FOTO: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
@@ -45,11 +45,11 @@ export async function modeloEfetivo(tenantId: string, codigoRq: string, db: Tx =
 
 /** Serializa numeração e checagem de período por empresa + RQ (evita duplicidade em registros simultâneos). */
 export async function travarRq(tx: Tx, tenantId: string, codigoRq: string) {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${tenantId}|${codigoRq}`}))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${tenantId}|${codigoAtual(codigoRq)}`}))`;
 }
 
 export async function proximoNumero(tx: Tx, tenantId: string, codigoRq: string) {
-  const ultimo = await tx.rqExecucao.aggregate({ where: { tenantId, codigoRq }, _max: { numero: true } });
+  const ultimo = await tx.rqExecucao.aggregate({ where: { tenantId, codigoRq: { in: codigosEquivalentes(codigoRq) } }, _max: { numero: true } });
   return (ultimo._max.numero ?? 0) + 1;
 }
 
@@ -132,7 +132,13 @@ export function resolverReferencia(modelo: Pick<RqModelo, "frequencia" | "diaSem
 
 /** Registro assinado de qualquer RQ (exceto o RQ 1.2, que tem fluxo próprio de recebimento). */
 /** Registra e assina um RQ. Com `opcoes.tx`, roda dentro da transação de quem chama (ex.: simulado de recall). */
-export async function registrarExecucaoRq(ctx: Ctx, input: ExecucaoInput, opcoes: { agora?: Date; tx?: Tx } = {}) {
+export async function registrarExecucaoRq(
+  ctx: Ctx,
+  input: ExecucaoInput,
+  opcoes: { agora?: Date; tx?: Tx; monitor?: { userId: string; nome: string; perfil: Ctx["perfil"] } } = {},
+) {
+  // "Monitorado por": a pessoa escolhida assina com a própria senha (sem escolha, assina quem está logado)
+  const assinante = opcoes.monitor ?? { userId: ctx.userId, nome: ctx.nome, perfil: ctx.perfil };
   const modelo = await prisma.rqModelo.findFirst({
     where: { id: input.modeloId, OR: [{ tenantId: null }, { tenantId: ctx.tenantId }] },
     include: { pop: true },
@@ -152,7 +158,7 @@ export async function registrarExecucaoRq(ctx: Ctx, input: ExecucaoInput, opcoes
   const corpo = async (tx: Tx) => {
     await travarRq(tx, ctx.tenantId, modelo.codigoRq);
     if (agendada(modelo.frequencia)) {
-      const existente = await tx.rqExecucao.findFirst({ where: { tenantId: ctx.tenantId, codigoRq: modelo.codigoRq, referenciaInicio: periodo.inicio } });
+      const existente = await tx.rqExecucao.findFirst({ where: { tenantId: ctx.tenantId, codigoRq: { in: codigosEquivalentes(modelo.codigoRq) }, referenciaInicio: periodo.inicio, excluidoEm: null } });
       if (existente) throw new ErroNegocio(`O ${modelo.codigoRq} de ${periodo.rotulo} já foi registrado (nº ${String(existente.numero).padStart(4, "0")}).`);
     }
     const numero = await proximoNumero(tx, ctx.tenantId, modelo.codigoRq);
@@ -165,7 +171,7 @@ export async function registrarExecucaoRq(ctx: Ctx, input: ExecucaoInput, opcoes
       numero,
       dataHora: agora.toISOString(),
       referencia: { inicio: periodo.inicio.toISOString(), fim: periodo.fim.toISOString(), atrasado },
-      assinante: { id: ctx.userId, nome: ctx.nome, perfil: ctx.perfil },
+      assinante: { id: assinante.userId, nome: assinante.nome, perfil: assinante.perfil },
       status: avaliacao.status,
       respostas: avaliacao.respostas,
       observacoes,
@@ -182,9 +188,9 @@ export async function registrarExecucaoRq(ctx: Ctx, input: ExecucaoInput, opcoes
         referenciaInicio: periodo.inicio,
         referenciaFim: periodo.fim,
         atrasado,
-        userIdAssinatura: ctx.userId,
-        nomeAssinatura: ctx.nome,
-        perfilAssinatura: ctx.perfil,
+        userIdAssinatura: assinante.userId,
+        nomeAssinatura: assinante.nome,
+        perfilAssinatura: assinante.perfil,
         dataHoraExecucao: agora,
         status: avaliacao.status,
         respostas: avaliacao.respostas as Prisma.InputJsonValue,
@@ -234,10 +240,10 @@ export async function tarefas(tenantId: string, agora = new Date()) {
   });
   const maisAntigo = Math.min(...periodosPorModelo.flatMap((x) => x.lista.map((p) => p.inicio.getTime())), agora.getTime());
   const execucoes = await prisma.rqExecucao.findMany({
-    where: { tenantId, codigoRq: { in: agendados.map((m) => m.codigoRq) }, referenciaInicio: { gte: new Date(maisAntigo) } },
+    where: { tenantId, excluidoEm: null, codigoRq: { in: agendados.flatMap((m) => codigosEquivalentes(m.codigoRq)) }, referenciaInicio: { gte: new Date(maisAntigo) } },
     select: { id: true, codigoRq: true, numero: true, status: true, nomeAssinatura: true, atrasado: true, referenciaInicio: true },
   });
-  const feitas = new Map(execucoes.map((e) => [`${e.codigoRq}|${e.referenciaInicio!.toISOString()}`, e]));
+  const feitas = new Map(execucoes.map((e) => [`${codigoAtual(e.codigoRq)}|${e.referenciaInicio!.toISOString()}`, e]));
 
   const lista: Tarefa[] = [];
   for (const { m, lista: periodos } of periodosPorModelo) {
@@ -260,4 +266,50 @@ export async function tarefas(tenantId: string, agora = new Date()) {
     quandoOcorre: quandoOcorre.map((m) => ({ id: m.id, codigoRq: m.codigoRq, titulo: m.titulo, popNumero: m.pop.numeroPop })),
     hoje: chaveDia(agora),
   };
+}
+
+// ───────────────────────── Prazo de guarda ─────────────────────────
+
+/**
+ * Todos os RQs ficam guardados por 2 anos e depois são excluídos automaticamente (a marca de exclusão e o motivo
+ * ficam no banco). Ficam de fora o RQ 1.1 (cadastro de fornecedores, excluído só quando for necessário), o RQ 1.2,
+ * que tem regra própria (a entrada só sai depois de 2 anos e sem saldo no estoque), e o RQ 3.3 (registro de treinamento),
+ * guardado em definitivo depois de anexada a lista de presença e conferido pelo RT.
+ */
+export const RQS_FORA_DA_GUARDA = [CODIGO_RQ_FORNECEDORES, CODIGO_RQ_RECEBIMENTO, CODIGO_RQ_TREINAMENTO];
+export const rqTemGuardaDoisAnos = (codigoRq: string) => !RQS_FORA_DA_GUARDA.includes(codigoAtual(codigoRq));
+export const ANOS_GUARDA_RQ = 2;
+
+export function rqArquivadoAte(d: Date) {
+  const r = new Date(d);
+  r.setFullYear(r.getFullYear() + ANOS_GUARDA_RQ);
+  return r;
+}
+
+export async function excluirRqsVencidos(agora = new Date(), somenteEmpresa?: string) {
+  const limite = new Date(agora);
+  limite.setFullYear(limite.getFullYear() - ANOS_GUARDA_RQ);
+  const vencidos = await prisma.rqExecucao.findMany({
+    where: {
+      ...(somenteEmpresa ? { tenantId: somenteEmpresa } : {}),
+      excluidoEm: null,
+      codigoRq: { notIn: RQS_FORA_DA_GUARDA.flatMap((c) => codigosEquivalentes(c)) },
+      dataHoraExecucao: { lt: limite },
+      loteMp: null,
+    },
+    include: { verificacao: { select: { id: true } } },
+  });
+  for (const rq of vencidos) {
+    const descricao = `${rq.codigoRq} nº ${String(rq.numero).padStart(4, "0")}`;
+    const motivo = `Prazo de guarda de ${ANOS_GUARDA_RQ} anos encerrado (registrado em ${rq.dataHoraExecucao.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}). Exclusão automática conforme a IN MAPA 04/2007.`;
+    const conteudo = { tipo: "RQ", registroId: rq.id, descricao, motivo, estavaAssinado: !!rq.verificacao, por: "sistema", dataHora: agora.toISOString() };
+    await prisma.$transaction(async (tx) => {
+      await tx.rqExecucao.update({ where: { id: rq.id }, data: { excluidoEm: agora } });
+      await tx.controleExclusao.create({
+        data: { tenantId: rq.tenantId, tipo: "RQ", registroId: rq.id, descricao, motivo, estavaAssinado: !!rq.verificacao, userId: "sistema", nome: "Sistema (prazo de guarda)", perfil: null, dataHora: agora, hash: hashAssinatura(conteudo) },
+      });
+      await tx.auditLog.create({ data: { tenantId: rq.tenantId, userNome: "Sistema", tabelaAfetada: "RQ", registroId: rq.id, acao: "EXCLUSAO_PRAZO_GUARDA", dadosNovos: conteudo } });
+    });
+  }
+  return vencidos.map((r) => ({ tenantId: r.tenantId, id: r.id }));
 }

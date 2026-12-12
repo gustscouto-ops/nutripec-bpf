@@ -5,6 +5,8 @@
  */
 
 export type TipoCampo = "conformidade" | "numerico" | "texto";
+export type TipoAnexoCampo = "CONTA_AGUA" | "LAUDO" | "COMPROVANTE";
+export const TIPOS_ANEXO_CAMPO: TipoAnexoCampo[] = ["CONTA_AGUA", "LAUDO", "COMPROVANTE"];
 
 export type CampoRq = {
   id: string;
@@ -19,6 +21,18 @@ export type CampoRq = {
   max?: number;
   /** Para numéricos: nome do limite que pode vir do cadastro da matéria-prima. */
   limiteDinamico?: "umidadeMaxPct" | "temperaturaMaxC";
+  /** Numérico que pode ser respondido com N.A (ex.: umidade de produto que não precisa ser analisado). */
+  aceitaNa?: boolean;
+  /** Conformidade respondida só com SIM / NÃO (a ficha da fábrica não tem a coluna N.A). */
+  semNa?: boolean;
+  /** Coluna OBSERVAÇÃO na frente do item (ex.: avaliação da higienização dos equipamentos, RQ 2.1). */
+  observacao?: boolean;
+  /** Texto escolhido na lista de participantes (cadastro de colaboradores + monitores + nomes novos), um por linha.
+   *  O RQ com este campo imprime a lista de presença e só é conferido depois de anexada a lista assinada (RQ 3.3). */
+  participantes?: boolean;
+  /** Item ligado a um documento anexado ao registro: conta de água (RQ 4.1 de água tratada), laudo da análise
+   *  ou comprovante da higienização do reservatório. O RQ com este campo só é conferido pelo RT depois do anexo. */
+  anexo?: TipoAnexoCampo;
 };
 
 export type Resposta = {
@@ -26,6 +40,8 @@ export type Resposta = {
   conforme?: boolean;
   descricaoNc?: string;
   acaoCorretiva?: string;
+  /** Observação livre do item (campos com `observacao`). */
+  observacao?: string;
 };
 
 export type Respostas = Record<string, Resposta>;
@@ -95,6 +111,14 @@ export function avaliarRespostas(campos: CampoRq[], entrada: Respostas, limites:
       erros[campo.id] = "Resposta inválida";
       continue;
     }
+    if (campo.tipo === "conformidade" && campo.semNa && r.valor === "NA") {
+      erros[campo.id] = "Responda SIM ou NÃO";
+      continue;
+    }
+    if (campo.tipo === "numerico" && campo.aceitaNa && String(r.valor).trim().toUpperCase().replace(/[./]/g, "") === "NA") {
+      respostas[campo.id] = { valor: "NA", conforme: true };
+      continue;
+    }
     if (campo.tipo === "numerico" && Number.isNaN(Number(r.valor))) {
       erros[campo.id] = "Informe um número";
       continue;
@@ -104,6 +128,7 @@ export function avaliarRespostas(campos: CampoRq[], entrada: Respostas, limites:
       valor: campo.tipo === "numerico" ? Number(r.valor) : String(r.valor).trim(),
       conforme: !nc,
     };
+    if (campo.observacao && r.observacao?.trim()) normal.observacao = r.observacao.trim().slice(0, 300);
     if (nc) {
       const descricaoNc = (r.descricaoNc ?? "").trim();
       const acaoCorretiva = (r.acaoCorretiva ?? "").trim();

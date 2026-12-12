@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { Frequencia } from "@prisma/client";
 import { exigirCtx } from "@/lib/auth";
 import { executar } from "@/lib/erros";
+import { definirAbastecimento } from "@/lib/servicos/agua";
 import { criarIt, criarModelo, salvarIt, salvarModelo, type ItInput, type ModeloInput } from "@/lib/servicos/modelos";
 
 function revalidar() {
@@ -46,5 +47,17 @@ export async function acaoCriarIt(input: { popId: string; titulo: string }) {
     return { id: (await criarIt(ctx, input)).id };
   });
   if (r.ok) revalidar();
+  return r;
+}
+
+export async function acaoDefinirAbastecimento(tipo: string) {
+  const r = await executar(async () => {
+    const ctx = await exigirCtx("formulario:customizar");
+    return { tipo: await definirAbastecimento(ctx, tipo) };
+  }, "Tipo de abastecimento salvo. Os RQs do POP 04 foram ajustados.");
+  if (r.ok) {
+    revalidar();
+    revalidatePath("/", "layout");
+  }
   return r;
 }

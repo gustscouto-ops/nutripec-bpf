@@ -1,4 +1,5 @@
 import { SoAdminRt } from "@/components/so-admin-rt";
+import { codigoAtual } from "@/lib/rq/codigos";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
@@ -53,7 +54,7 @@ export default async function NcDetalhe({ params, searchParams }: { params: Prom
             [
               "Registro de origem",
               nc.rqExecucao ? (
-                <Link href={nc.rqExecucao.codigoRq === CODIGO_RQ_RECEBIMENTO ? `/recebimento/${nc.rqExecucao.id}` : `/rqs/${nc.rqExecucao.id}`} className="link">
+                <Link href={codigoAtual(nc.rqExecucao.codigoRq) === CODIGO_RQ_RECEBIMENTO ? `/recebimento/${nc.rqExecucao.id}` : `/rqs/${nc.rqExecucao.id}`} className="link">
                   {nc.rqExecucao.codigoRq} nº {String(nc.rqExecucao.numero).padStart(4, "0")}
                 </Link>
               ) : "—",

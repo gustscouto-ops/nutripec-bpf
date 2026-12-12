@@ -16,7 +16,7 @@ export default async function MateriasPrimas() {
       include: { fornecedores: { where: { homologado: true, fornecedor: { statusQualificacao: "APROVADO" } } } },
       orderBy: { nomeComercial: "asc" },
     }),
-    prisma.loteMateriaPrima.findMany({ where: { tenantId: ctx.tenantId, status: "LIBERADO" }, select: { id: true, materiaPrimaId: true, quantidadeKg: true } }),
+    prisma.loteMateriaPrima.findMany({ where: { tenantId: ctx.tenantId, status: "LIBERADO", excluidoEm: null }, select: { id: true, materiaPrimaId: true, quantidadeKg: true } }),
     saldosLotes(ctx.tenantId),
   ]);
   const estoque = new Map<string, number>();
@@ -26,7 +26,7 @@ export default async function MateriasPrimas() {
     <div className="mx-auto max-w-7xl">
       <Cabecalho
         titulo="Matérias-primas e insumos"
-        subtitulo="O prefixo define o código do lote interno gerado no recebimento (ex.: BIC-03102026)."
+        subtitulo="Matérias-primas usadas nas fórmulas. O lote de cada carga é o Nº do Lote informado na Entrada de MP."
         acoes={pode(ctx, "cadastros:editar") && <BotaoLink href="/materias-primas/novo">+ Nova matéria-prima</BotaoLink>}
       />
       <div className="cartao overflow-x-auto p-0 sm:p-0">

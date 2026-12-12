@@ -17,7 +17,7 @@ export default async function Rastreabilidade({ searchParams }: { searchParams: 
     <div className="mx-auto max-w-5xl">
       <Cabecalho titulo="Rastreabilidade bidirecional" subtitulo="POP 09 — do fornecedor ao cliente e do cliente ao fornecedor, em um clique." />
       <form className="cartao mb-6 flex flex-col gap-2 sm:flex-row">
-        <input name="q" defaultValue={q} autoFocus placeholder="Lote de produto (ex.: C130-031026-01), lote interno de MP, lote do fornecedor ou NF" className="campo text-lg" />
+        <input name="q" defaultValue={q} autoFocus placeholder="Lote de produto (ex.: 01-301126), Nº do Lote da MP ou NF" className="campo text-lg" />
         <button className="btn-primario">Rastrear</button>
       </form>
       {q && (
@@ -54,7 +54,7 @@ export default async function Rastreabilidade({ searchParams }: { searchParams: 
                       </div>
                       <div className="text-sm text-slate-600">
                         {l.materiaPrima.nomeComercial} · {l.fornecedor.razaoSocial} · NF {l.numeroNf}
-                        {l.loteFornecedor && ` · lote forn. ${l.loteFornecedor}`}
+                        
                       </div>
                     </Link>
                   </li>

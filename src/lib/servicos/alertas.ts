@@ -21,7 +21,7 @@ export async function pendencias(tenantId: string, agora = new Date()) {
       where: { tenantId, status: { in: ["ABERTA", "EM_TRATAMENTO"] }, prazo: { lt: agora } },
       select: { numero: true, titulo: true, prazo: true },
     }),
-    prisma.loteMateriaPrima.findMany({ where: { tenantId, status: "QUARENTENA" }, select: { codigoLoteInterno: true } }),
+    prisma.loteMateriaPrima.findMany({ where: { tenantId, excluidoEm: null, status: "QUARENTENA" }, select: { codigoLoteInterno: true } }),
     prisma.produto.count({ where: { tenantId, ativo: true, statusFormula: { not: "APROVADA" } } }),
   ]);
   const semPlano = await prisma.naoConformidade.count({ where: { tenantId, status: "ABERTA" } });

@@ -1,4 +1,5 @@
 import { prisma } from "../db";
+import { codigoAtual } from "../rq/codigos";
 import { ErroNegocio } from "../erros";
 import { agendada, deChave, periodoDe } from "../agenda";
 import { modelosEfetivos } from "./rq";
@@ -47,7 +48,7 @@ export async function resumoDossie(tenantId: string, de: Date, ate: Date, agora 
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" } }),
     modelosEfetivos(tenantId, { incluirInativos: true }),
     prisma.rqExecucao.findMany({
-      where: { tenantId, dataHoraExecucao: { gte: de, lt: ate } },
+      where: { tenantId, excluidoEm: null, dataHoraExecucao: { gte: de, lt: ate } },
       select: { codigoRq: true, status: true, atrasado: true, referenciaInicio: true },
     }),
     prisma.naoConformidade.groupBy({ by: ["status"], where: { tenantId, abertaEm: { gte: de, lt: ate } }, _count: true }),
@@ -55,17 +56,17 @@ export async function resumoDossie(tenantId: string, de: Date, ate: Date, agora 
   ]);
   // registros que cobrem períodos do intervalo, mesmo assinados depois (atrasados)
   const referencias = await prisma.rqExecucao.findMany({
-    where: { tenantId, referenciaInicio: { gte: new Date(de.getTime() - 366 * 86_400_000), lt: ate } },
+    where: { tenantId, excluidoEm: null, referenciaInicio: { gte: new Date(de.getTime() - 366 * 86_400_000), lt: ate } },
     select: { codigoRq: true, referenciaInicio: true },
   });
-  const feitos = new Set(referencias.map((r) => `${r.codigoRq}|${r.referenciaInicio!.toISOString()}`));
+  const feitos = new Set(referencias.map((r) => `${codigoAtual(r.codigoRq)}|${r.referenciaInicio!.toISOString()}`));
   const limite = new Date(Math.min(ate.getTime(), agora.getTime()));
   const comeco = new Date(Math.max(de.getTime(), tenant.createdAt.getTime()));
 
   let esperadosTotal = 0;
   let cobertosTotal = 0;
   const linhas: (LinhaRq & { popId: string })[] = modelos.map((m) => {
-    const doRq = execucoes.filter((e) => e.codigoRq === m.codigoRq);
+    const doRq = execucoes.filter((e) => codigoAtual(e.codigoRq) === m.codigoRq);
     let esperados: number | null = null;
     let cobertos = 0;
     if (agendada(m.frequencia) && m.ativo) {
