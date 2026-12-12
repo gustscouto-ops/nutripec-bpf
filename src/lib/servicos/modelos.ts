@@ -6,7 +6,7 @@ import { ErroNegocio } from "../erros";
 import { hashAssinatura, jsonCanonico } from "../hash";
 import { padraoDoCampo } from "../rq/campos";
 import { ROTULO_FREQUENCIA } from "../rq/catalogo";
-import type { CampoRq } from "../rq/campos";
+import { TIPOS_ANEXO_CAMPO, type CampoRq } from "../rq/campos";
 import type { PassoIt } from "../rq/instrucoes";
 import type { Ctx } from "../auth";
 
@@ -50,7 +50,7 @@ export function normalizarCampos(entrada: Partial<CampoRq>[]): CampoRq[] {
     if (campo.tipo === "conformidade" && c.semNa) campo.semNa = true;
     if (campo.tipo === "conformidade" && c.observacao) campo.observacao = true;
     if (campo.tipo === "texto" && c.participantes) campo.participantes = true;
-    if (c.anexo) campo.anexo = true;
+    if (c.anexo && TIPOS_ANEXO_CAMPO.includes(c.anexo)) campo.anexo = c.anexo;
     if (campo.tipo === "numerico" && c.aceitaNa) campo.aceitaNa = true;
     if (campo.tipo === "numerico") {
       const num = (v: unknown) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? undefined : Number(v));

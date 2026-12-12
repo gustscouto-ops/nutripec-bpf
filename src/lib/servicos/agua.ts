@@ -1,7 +1,6 @@
 import { prisma } from "../db";
 import { registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
-import { pode } from "../permissions";
 import type { Ctx } from "../auth";
 import { CATALOGO_POPS, RQ41_AGUA_TRATADA, type RqCatalogo } from "../rq/catalogo";
 import { modeloEfetivo } from "./rq";
@@ -13,7 +12,7 @@ import type { CampoRq } from "../rq/campos";
  * POP 04 — tipo de abastecimento de água da fábrica. Define quais RQs do POP 04 ficam ativos e o conteúdo do RQ 4.1:
  * - PROPRIA: captação própria (poço, mina…): RQ 4.1 cloro e pH semanal, RQ 4.2 análise anual com laudo, RQ 4.3 reservatório.
  * - TRATADA: só água tratada da concessionária, sem reservatório: só o RQ 4.1 mensal (avaliação + foto da conta de água).
- * - TRATADA_RESERVATORIO: água tratada com reservatório: RQ 4.1 mensal, RQ 4.2 análise com laudo e RQ 4.3 reservatório.
+ * - TRATADA_RESERVATORIO: água tratada com reservatório: RQ 4.1 mensal e o controle do reservatório, que nesta opção é o RQ 4.2.
  * A troca vira uma revisão dos formulários da empresa (o histórico fica guardado; registros assinados não mudam).
  */
 export const TIPOS_ABASTECIMENTO = {
@@ -27,7 +26,7 @@ export const TIPOS_ABASTECIMENTO = {
   },
   TRATADA_RESERVATORIO: {
     rotulo: "Só água tratada, com reservatório",
-    descricao: "RQ 4.1 mensal (avaliação + conta de água), RQ 4.2 análise laboratorial (anual, com laudo) e RQ 4.3 higienização do reservatório.",
+    descricao: "RQ 4.1 mensal (avaliação + conta de água) e RQ 4.2 higienização do reservatório (semestral, com comprovante).",
   },
 } as const;
 export type TipoAbastecimento = keyof typeof TIPOS_ABASTECIMENTO;
@@ -39,12 +38,17 @@ const doCatalogo = (codigo: string) => CATALOGO_POPS.flatMap((p) => p.rqs).find(
 /** Conteúdo desejado de cada RQ do POP 04 para o tipo de abastecimento. */
 export function rqsDoAbastecimento(tipo: TipoAbastecimento): Record<(typeof RQS_POP4)[number], { def: RqCatalogo; ativo: boolean }> {
   const tratada = tipo !== "PROPRIA";
+  const reservatorio = doCatalogo("RQ 4.3");
   return {
     "RQ 4.1": { def: tratada ? { codigoRq: "RQ 4.1", ...RQ41_AGUA_TRATADA } : doCatalogo("RQ 4.1"), ativo: true },
-    "RQ 4.2": { def: doCatalogo("RQ 4.2"), ativo: tipo !== "TRATADA" },
-    "RQ 4.3": { def: doCatalogo("RQ 4.3"), ativo: tipo !== "TRATADA" },
+    // com água tratada e reservatório, o controle do reservatório passa a ser o RQ 4.2 (sem a análise laboratorial)
+    "RQ 4.2": tipo === "TRATADA_RESERVATORIO" ? { def: { ...reservatorio, codigoRq: "RQ 4.2" }, ativo: true } : { def: doCatalogo("RQ 4.2"), ativo: tipo === "PROPRIA" },
+    "RQ 4.3": { def: reservatorio, ativo: tipo === "PROPRIA" },
   };
 }
+
+/** Só o Responsável Técnico (perfil RT) escolhe o tipo de captação. */
+export const podeDefinirAbastecimento = (ctx: Pick<Ctx, "perfil">) => ctx.perfil === "RT";
 
 export async function abastecimentoDaEmpresa(tenantId: string): Promise<TipoAbastecimento> {
   const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { abastecimentoAgua: true } });
@@ -53,7 +57,7 @@ export async function abastecimentoDaEmpresa(tenantId: string): Promise<TipoAbas
 
 /** O RT escolhe o tipo de abastecimento no POP 04; os formulários da empresa são ajustados (nova revisão quando mudam). */
 export async function definirAbastecimento(ctx: Ctx, tipo: string) {
-  if (!pode(ctx, "formulario:customizar")) throw new ErroNegocio("Somente o RT escolhe o tipo de abastecimento de água.");
+  if (!podeDefinirAbastecimento(ctx)) throw new ErroNegocio("Somente o Responsável Técnico escolhe o tipo de abastecimento de água.");
   if (!ehTipoAbastecimento(tipo)) throw new ErroNegocio("Tipo de abastecimento inválido.");
   const anterior = await abastecimentoDaEmpresa(ctx.tenantId);
   const desejado = rqsDoAbastecimento(tipo);

@@ -5,8 +5,7 @@ import { sha256 } from "../hash";
 import { pode } from "../permissions";
 import type { Ctx } from "../auth";
 import { salvarArquivo } from "../storage";
-import type { CampoRq, Respostas } from "../rq/campos";
-import { CODIGO_RQ_ANALISE_AGUA, CODIGO_RQ_RESERVATORIO, codigoAtual } from "../rq/codigos";
+import type { CampoRq, Respostas, TipoAnexoCampo } from "../rq/campos";
 
 /**
  * RQ 3.3 — Registro de Treinamento: os participantes saem do cadastro de colaboradores, dos monitores
@@ -32,9 +31,10 @@ export type DocumentoRq = {
   imprimir: boolean;
 };
 
-const DOCUMENTOS: Record<string, DocumentoRq> = {
-  [CODIGO_RQ_ANALISE_AGUA]: { tipo: "LAUDO", nome: "laudo", rotulo: "laudo da análise", titulo: "Laudo da análise", artigo: "o", imprimir: false },
-  [CODIGO_RQ_RESERVATORIO]: {
+const DOCUMENTOS: Record<TipoAnexoCampo, DocumentoRq> = {
+  CONTA_AGUA: { tipo: "CONTA_AGUA", nome: "conta", rotulo: "foto da conta de água", titulo: "Conta de água", artigo: "a", imprimir: false },
+  LAUDO: { tipo: "LAUDO", nome: "laudo", rotulo: "laudo da análise", titulo: "Laudo da análise", artigo: "o", imprimir: false },
+  COMPROVANTE: {
     tipo: "COMPROVANTE",
     nome: "comprovante",
     rotulo: "comprovante da higienização",
@@ -46,12 +46,12 @@ const DOCUMENTOS: Record<string, DocumentoRq> = {
 
 /**
  * Documento que acompanha o registro e é anexado antes da conferência do RT (arquivamento):
- * RQ 3.3 lista de presença assinada; RQ 4.2 laudo da análise de água; RQ 4.3 comprovante da higienização do reservatório.
+ * RQ 3.3 lista de presença assinada; nos demais, o item marcado com `anexo` no formulário (conta de água, laudo, comprovante).
  */
 export function documentoDoRq(codigoRq: string, campos: CampoRq[]): DocumentoRq | null {
   if (exigeListaPresenca(campos)) return { tipo: "LISTA_PRESENCA", nome: "lista", rotulo: "lista de presença assinada", titulo: "Participantes e lista de presença", artigo: "a", imprimir: true };
-  if (campos.some((c) => c.anexo)) return { tipo: "CONTA_AGUA", nome: "conta", rotulo: "foto da conta de água", titulo: "Conta de água", artigo: "a", imprimir: false };
-  return DOCUMENTOS[codigoAtual(codigoRq)] ?? null;
+  const comAnexo = campos.find((c) => c.anexo);
+  return comAnexo?.anexo ? DOCUMENTOS[comAnexo.anexo] : null;
 }
 
 /** Nomes dos participantes, um por linha, sem repetição. */

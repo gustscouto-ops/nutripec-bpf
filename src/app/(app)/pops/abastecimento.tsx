@@ -44,6 +44,7 @@ export function Abastecimento({ atual, opcoes, podeMudar }: { atual: string; opc
           <span className="text-xs text-slate-600">A troca gera uma nova revisão dos RQs do POP 04; registros já assinados não mudam.</span>
         </div>
       )}
+      {!podeMudar && <p className="mt-2 text-xs text-slate-600">Somente o Responsável Técnico escolhe o tipo de captação.</p>}
       {msg && <p className={`mt-2 text-sm ${msg.ok ? "text-marca-700" : "text-red-600"}`}>{msg.texto}</p>}
     </div>
   );

@@ -26,7 +26,7 @@ export const RQ41_AGUA_TRATADA = {
   campos: [
     O("aspecto", "Aspecto da água normal (cor, turbidez, cheiro, partículas)?"),
     O("tubulacoes", "Tubulações sem vazamento?"),
-    { ...O("conta_arquivada", "Conta de água arquivada? (anexar a foto da conta)"), anexo: true },
+    { ...O("conta_arquivada", "Conta de água arquivada? (anexar a foto da conta)"), anexo: "CONTA_AGUA" },
     T("ocorrencias", "Ocorrências no abastecimento (água com aspecto anormal ou falta de água): data/hora, ocorrência, comunicado à concessionária (data/hora e nº do protocolo), ação tomada e normalizado em", {
       obrigatorio: false,
       ajuda: "Deixe em branco se não houve ocorrência no mês.",
@@ -310,7 +310,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
           O("coliformes", "Coliformes totais (ausência em 100 mL)"),
           O("ecoli", "Escherichia coli (ausência em 100 mL)"),
           O("fisico_quimico", "Físico-químico dentro do padrão (cor, turbidez, pH)"),
-          O("laudo_potavel", "Laudo conclui que a água é potável"),
+          { ...O("laudo_potavel", "Laudo conclui que a água é potável"), anexo: "LAUDO" },
           T("laboratorio", "Laboratório e número do laudo"),
         ],
       },
@@ -325,7 +325,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
           O("desinfeccao", "Desinfecção com solução clorada na concentração e no tempo da IT"),
           T("produto", "Produto, concentração e tempo de contato"),
           O("tampa", "Reservatório tampado, vedado e sem rachaduras"),
-          T("executado_por", "Executado por (colaborador ou empresa)"),
+          T("executado_por", "Executado por (colaborador ou empresa)", { anexo: "COMPROVANTE" }),
         ],
       },
     ],

@@ -11,7 +11,7 @@ import { Cabecalho, Selo } from "@/components/ui";
 import { data } from "@/lib/formato";
 import { NovoItem } from "./novo-item";
 import { Abastecimento } from "./abastecimento";
-import { TIPOS_ABASTECIMENTO, abastecimentoDaEmpresa } from "@/lib/servicos/agua";
+import { TIPOS_ABASTECIMENTO, abastecimentoDaEmpresa, podeDefinirAbastecimento } from "@/lib/servicos/agua";
 
 export const metadata = { title: "POPs, RQs e ITs" };
 
@@ -64,7 +64,7 @@ export default async function Pops({ searchParams }: { searchParams: Promise<{ p
               {p.numeroPop === 4 && (
                 <Abastecimento
                   atual={abastecimento}
-                  podeMudar={customiza}
+                  podeMudar={podeDefinirAbastecimento(ctx)}
                   opcoes={Object.entries(TIPOS_ABASTECIMENTO).map(([tipo, o]) => ({ tipo, rotulo: o.rotulo, descricao: o.descricao }))}
                 />
               )}

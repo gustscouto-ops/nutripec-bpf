@@ -11,7 +11,7 @@ import type { CampoRq } from "@/lib/rq/campos";
 import { modeloEfetivo, modelosEfetivos, registrarExecucaoRq } from "@/lib/servicos/rq";
 import { verificarRq } from "@/lib/servicos/verificacao";
 import { abastecimentoDaEmpresa, definirAbastecimento } from "@/lib/servicos/agua";
-import { anexarDocumentoRq } from "@/lib/servicos/treinamento";
+import { anexarDocumentoRq, documentoDoRq } from "@/lib/servicos/treinamento";
 
 const uid = randomUUID().slice(0, 8);
 let rt: Ctx;
@@ -35,7 +35,8 @@ describe("POP 04 — tipo de abastecimento de água", () => {
   it("começa como captação própria, com os três RQs", async () => {
     expect(await abastecimentoDaEmpresa(rt.tenantId)).toBe("PROPRIA");
     expect(await ativos()).toEqual(["RQ 4.1", "RQ 4.2", "RQ 4.3"]);
-    await expect(definirAbastecimento(mon, "TRATADA")).rejects.toThrow(/RT/);
+    await expect(definirAbastecimento(mon, "TRATADA")).rejects.toThrow(/Responsável Técnico/);
+    await expect(definirAbastecimento({ ...rt, perfil: "CEO" }, "TRATADA")).rejects.toThrow(/Responsável Técnico/);
     await expect(definirAbastecimento(rt, "X")).rejects.toThrow(/inválido/);
   });
 
@@ -46,7 +47,7 @@ describe("POP 04 — tipo de abastecimento de água", () => {
     const m = (await modeloEfetivo(rt.tenantId, "RQ 4.1"))!;
     expect(m).toMatchObject({ titulo: "Avaliação da Água e Ocorrências no Abastecimento", frequencia: "MENSAL" });
     const campos = m.campos as unknown as CampoRq[];
-    expect(campos.find((c) => c.id === "conta_arquivada")?.anexo).toBe(true);
+    expect(campos.find((c) => c.id === "conta_arquivada")?.anexo).toBe("CONTA_AGUA");
     const { execucao } = await registrarExecucaoRq(
       mon,
       { modeloId: m.id, referencia: null, respostas: { aspecto: { valor: "C" }, tubulacoes: { valor: "C" }, conta_arquivada: { valor: "C" } }, observacoes: null, fotos: [] },
@@ -58,14 +59,18 @@ describe("POP 04 — tipo de abastecimento de água", () => {
     await verificarRq(rt, execucao.id, "ok");
   });
 
-  it("água tratada com reservatório: RQ 4.1 mensal, RQ 4.2 e RQ 4.3 ativos; volta para captação própria", async () => {
+  it("água tratada com reservatório: RQ 4.1 mensal e o reservatório como RQ 4.2; volta para captação própria", async () => {
     await definirAbastecimento(rt, "TRATADA_RESERVATORIO");
-    expect(await ativos()).toEqual(["RQ 4.1", "RQ 4.2", "RQ 4.3"]);
+    expect(await ativos()).toEqual(["RQ 4.1", "RQ 4.2"]);
     expect((await modeloEfetivo(rt.tenantId, "RQ 4.1"))!.frequencia).toBe("MENSAL");
+    const r42 = (await modeloEfetivo(rt.tenantId, "RQ 4.2"))!;
+    expect(r42).toMatchObject({ titulo: "Higienização do Reservatório de Água", frequencia: "SEMESTRAL" });
+    expect(documentoDoRq(r42.codigoRq, r42.campos as unknown as CampoRq[])?.tipo).toBe("COMPROVANTE");
     await definirAbastecimento(rt, "PROPRIA");
     const m41 = (await modeloEfetivo(rt.tenantId, "RQ 4.1"))!;
     expect(m41).toMatchObject({ frequencia: "SEMANAL", titulo: "Monitoramento Semanal da Água (Cloro e pH)" });
     expect(await ativos()).toEqual(["RQ 4.1", "RQ 4.2", "RQ 4.3"]);
+    expect((await modeloEfetivo(rt.tenantId, "RQ 4.2"))!.titulo).toBe("Análise Laboratorial da Água");
     // o histórico de revisões fica guardado
     expect(await prisma.rqModeloRevisao.count({ where: { tenantId: rt.tenantId, codigoRq: "RQ 4.1" } })).toBeGreaterThanOrEqual(2);
   });

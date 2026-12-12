@@ -5,6 +5,8 @@
  */
 
 export type TipoCampo = "conformidade" | "numerico" | "texto";
+export type TipoAnexoCampo = "CONTA_AGUA" | "LAUDO" | "COMPROVANTE";
+export const TIPOS_ANEXO_CAMPO: TipoAnexoCampo[] = ["CONTA_AGUA", "LAUDO", "COMPROVANTE"];
 
 export type CampoRq = {
   id: string;
@@ -28,9 +30,9 @@ export type CampoRq = {
   /** Texto escolhido na lista de participantes (cadastro de colaboradores + monitores + nomes novos), um por linha.
    *  O RQ com este campo imprime a lista de presença e só é conferido depois de anexada a lista assinada (RQ 3.3). */
   participantes?: boolean;
-  /** Item ligado a um documento anexado ao registro (ex.: foto da conta de água no RQ 4.1 de água tratada).
-   *  O RQ com este campo só é conferido pelo RT depois do anexo. */
-  anexo?: boolean;
+  /** Item ligado a um documento anexado ao registro: conta de água (RQ 4.1 de água tratada), laudo da análise
+   *  ou comprovante da higienização do reservatório. O RQ com este campo só é conferido pelo RT depois do anexo. */
+  anexo?: TipoAnexoCampo;
 };
 
 export type Resposta = {

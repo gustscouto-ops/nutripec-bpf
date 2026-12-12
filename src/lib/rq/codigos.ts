@@ -9,10 +9,6 @@ export const CODIGO_RQ_AVALIACAO_FORNECEDOR = "RQ 1.3";
 export const CODIGO_RQ_EPI = "RQ 3.2";
 /** POP 03: Registro de Treinamento (lista de presença impressa e anexada; guarda definitiva). */
 export const CODIGO_RQ_TREINAMENTO = "RQ 3.3";
-/** Análise laboratorial da água: o laudo é anexado ao registro. */
-export const CODIGO_RQ_ANALISE_AGUA = "RQ 4.2";
-/** Higienização do reservatório de água: o comprovante é anexado ao registro. */
-export const CODIGO_RQ_RESERVATORIO = "RQ 4.3";
 
 /** RQs com frequência travada: o customizador não deixa mudar. */
 export const FREQUENCIA_FIXA: Record<string, { frequencia: "QUANDO_OCORRE" | "SEMESTRAL"; motivo: string }> = {
