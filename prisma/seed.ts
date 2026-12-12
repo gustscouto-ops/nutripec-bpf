@@ -280,8 +280,8 @@ async function main() {
   const hoje = partesBrt(new Date());
   for (let diasAtras = 13; diasAtras >= 1; diasAtras--) {
     const dia = meiaNoite(hoje.a, hoje.m, hoje.d - diasAtras);
-    for (const codigo of ["RQ 2.1", "RQ 3.1", "RQ 4.1"]) {
-      if ((codigo === "RQ 4.1" && diasAtras === 2) || (codigo === "RQ 2.1" && diasAtras === 1)) continue; // falhas propositais
+    for (const codigo of ["RQ 3.1", "RQ 4.1"]) {
+      if (codigo === "RQ 4.1" && (diasAtras === 2 || diasAtras === 1)) continue; // falhas propositais
       const m = (await modeloEfetivo(fabrica.id, codigo))!;
       await registrarExecucaoRq(
         joao(),

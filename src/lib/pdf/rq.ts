@@ -137,7 +137,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
       camposRq.filter((x) => x.tipo === "conformidade"),
       respostas,
     );
-  else if (fichaSimNao) tabelaSimNao(doc, camposRq.filter((x) => x.tipo === "conformidade"), respostas, { semNa: true });
+  else if (fichaSimNao) tabelaSimNao(doc, camposRq.filter((x) => x.tipo === "conformidade"), respostas, { semNa: true, observacao: camposRq.some((x) => x.observacao) });
   else tabelaRespostas(doc, camposRq, respostas);
   if (rq.observacoes) {
     espaco(doc, 30);

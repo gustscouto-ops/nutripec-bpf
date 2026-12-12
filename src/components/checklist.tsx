@@ -38,17 +38,17 @@ export function Checklist({
             key={c.id}
             className={
               compacto
-                ? `flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between ${nc ? "bg-red-50" : erro ? "bg-amber-50" : ""}`
+                ? `flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${nc ? "bg-red-50" : erro ? "bg-amber-50" : ""}`
                 : `rounded-xl border bg-white p-3 sm:p-4 ${nc ? "border-red-400 bg-red-50/40" : erro ? "border-amber-400" : "border-slate-200"}`
             }
           >
-            <div className={compacto ? "flex gap-2 text-sm font-medium" : "mb-2 flex gap-2 font-medium"}>
+            <div className={compacto ? "flex min-w-0 flex-1 basis-64 gap-2 text-sm font-medium" : "mb-2 flex gap-2 font-medium"}>
               <span className={compacto ? "w-5 shrink-0 text-slate-400 tabular-nums" : "text-slate-400"}>{compacto ? String(i + 1).padStart(2, "0") : `${i + 1}.`}</span>
               <span>{c.rotulo}</span>
             </div>
 
             {c.tipo === "conformidade" && (
-              <div className={compacto ? "flex shrink-0 gap-1.5 self-end sm:self-auto" : `grid ${c.semNa ? "grid-cols-2" : "grid-cols-3"} gap-2`}>
+              <div className={compacto ? "ml-auto flex shrink-0 gap-1.5" : `grid ${c.semNa ? "grid-cols-2" : "grid-cols-3"} gap-2`}>
                 {(
                   [
                     ["C", rotulos[0], "bg-emerald-600 text-white border-emerald-600"],
@@ -95,8 +95,18 @@ export function Checklist({
               <textarea value={String(r.valor ?? "")} onChange={(e) => set(c.id, { valor: e.target.value })} rows={2} className="campo" />
             )}
 
+            {c.observacao && (
+              <input
+                value={r.observacao ?? ""}
+                onChange={(e) => set(c.id, { observacao: e.target.value })}
+                placeholder="Observação (opcional)"
+                aria-label={`Observação do item ${i + 1}`}
+                className={`campo ${compacto ? "basis-full py-1.5 text-sm" : "mt-2"}`}
+              />
+            )}
+
             {nc && !ncNasObservacoes && (
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div className={`grid gap-2 sm:grid-cols-2 ${compacto ? "basis-full" : "mt-3"}`}>
                 <label>
                   <span className="rotulo text-red-800">Descreva o ocorrido *</span>
                   <textarea value={r.descricaoNc ?? ""} onChange={(e) => set(c.id, { descricaoNc: e.target.value })} rows={2} className="campo" />

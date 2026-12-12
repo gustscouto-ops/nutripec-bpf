@@ -48,6 +48,9 @@ export function normalizarCampos(entrada: Partial<CampoRq>[]): CampoRq[] {
     if (c.obrigatorio === false) campo.obrigatorio = false;
     if (c.ajuda?.trim()) campo.ajuda = c.ajuda.trim();
     if (c.padrao?.trim()) campo.padrao = c.padrao.trim();
+    if (campo.tipo === "conformidade" && c.semNa) campo.semNa = true;
+    if (campo.tipo === "conformidade" && c.observacao) campo.observacao = true;
+    if (campo.tipo === "numerico" && c.aceitaNa) campo.aceitaNa = true;
     if (campo.tipo === "numerico") {
       const num = (v: unknown) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? undefined : Number(v));
       const min = num(c.min);

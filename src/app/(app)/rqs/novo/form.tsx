@@ -54,6 +54,8 @@ export function FormRq({
   const [motivo, setMotivo] = useState("");
   const [carga, setCarga] = useState({ numeroNf: edicao?.recebimento?.numeroNf ?? "", placaVeiculo: edicao?.recebimento?.placaVeiculo ?? "", motorista: edicao?.recebimento?.motorista ?? "" });
   const receb = edicao?.recebimento;
+  // ficha só SIM / NÃO (RQ 1.4, RQ 2.1): lista compacta, com a resposta na frente de cada item
+  const fichaSimNao = campos.some((c) => c.tipo === "conformidade" && c.semNa);
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
@@ -193,7 +195,7 @@ export function FormRq({
         onChange={setRespostas}
         limites={receb?.limites}
         erros={Object.fromEntries(Object.entries(erros).filter(([k]) => avaliacao.erros[k]))}
-        {...(receb ? { rotulos: ["SIM", "NÃO", "N.A"] as [string, string, string], ncNasObservacoes: true, compacto: true } : {})}
+        {...(receb ? { rotulos: ["SIM", "NÃO", "N.A"] as [string, string, string], ncNasObservacoes: true, compacto: true } : fichaSimNao ? { compacto: true } : {})}
       />
 
       {ncsEncontradas.length > 0 && <QuadroNcs itens={ncsEncontradas} />}

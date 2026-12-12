@@ -357,22 +357,27 @@ export function marcaDagua(doc: Doc, paginas: number[]) {
 }
 
 /** Avaliação no modelo da ficha da fábrica (RQ 1.2): Item | AVALIAÇÃO | SIM | NÃO | N.A, com X na coluna marcada. */
-export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas, opcoes: { semNa?: boolean } = {}) {
+export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas, opcoes: { semNa?: boolean; observacao?: boolean } = {}) {
   const marca = (r: string | number | null | undefined, v: string): Celula =>
     r === v ? { texto: "X", negrito: true, cor: v === "NC" ? VERMELHO : PRETO, alinhar: "center" } : "";
   grade(
     doc,
     [
-      { titulo: "Item", peso: 0.55, alinhar: "center" },
-      { titulo: "AVALIAÇÃO", peso: 6.2 },
+      { titulo: opcoes.observacao ? "EQ./EST" : "Item", peso: 0.55, alinhar: "center" },
+      { titulo: opcoes.observacao ? "EQUIPAMENTO / INSTALAÇÕES" : "AVALIAÇÃO", peso: opcoes.observacao ? 4.2 : 6.2 },
       { titulo: "SIM", peso: 0.75, alinhar: "center" },
       { titulo: "NÃO", peso: 0.75, alinhar: "center" },
       ...(opcoes.semNa ? [] : [{ titulo: "N.A", peso: 0.75, alinhar: "center" as const }]),
+      ...(opcoes.observacao ? [{ titulo: "OBSERVAÇÃO", peso: 2.6 }] : []),
     ],
     campos.map((c, i) => {
       const v = respostas[c.id]?.valor;
       const linha: Celula[] = [{ texto: String(i + 1).padStart(2, "0"), negrito: true, alinhar: "center" }, c.rotulo, marca(v, "C"), marca(v, "NC")];
       if (!opcoes.semNa) linha.push(marca(v, "NA"));
+      if (opcoes.observacao) {
+        const r = respostas[c.id];
+        linha.push({ texto: [r?.observacao, r?.valor === "NC" ? r?.descricaoNc : null].filter(Boolean).join(" · "), fonte: 7.5 });
+      }
       return linha;
     }),
     { alturaMin: 16 },

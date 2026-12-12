@@ -14,6 +14,8 @@ import { corrigirAvaliacao, corrigirRq, lancamentosAlteraveis, liberarParaCorrec
 import { registrarAvaliacao } from "@/lib/servicos/avaliacao-fornecedor";
 import { conferirControle } from "@/lib/servicos/controles";
 import { pdfRq } from "@/lib/pdf/rq";
+import { salvarModelo } from "@/lib/servicos/modelos";
+import { pode } from "@/lib/permissions";
 
 const uid = randomUUID().slice(0, 8);
 let rt: Ctx;
@@ -138,5 +140,32 @@ describe("Correção dos registros (todas as RQs)", () => {
     expect(rqTemGuardaDoisAnos("RQ 1.1")).toBe(false);
     expect(rqTemGuardaDoisAnos("RQ 1.2")).toBe(false);
     expect(rqTemGuardaDoisAnos("RQ 1.2")).toBe(false);
+  });
+});
+
+describe("RQ 2.1 — Avaliação da Higienização dos Equipamentos, Instalações e Utensílios", () => {
+  it("é mensal, com os 57 itens SIM / NÃO e a observação de cada item", async () => {
+    const m = (await modeloEfetivo(rt.tenantId, "RQ 2.1"))!;
+    const c = m.campos as unknown as CampoRq[];
+    expect(m.titulo).toBe("Registro de Avaliação da Higienização dos Equipamentos, Instalações e Utensílios");
+    expect(m.frequencia).toBe("MENSAL");
+    expect(c).toHaveLength(57);
+    expect(c.every((x) => x.semNa && x.observacao)).toBe(true);
+    const r = avaliarRespostas(c, Object.fromEntries(c.map((x) => [x.id, { valor: "C", observacao: x.id === "eq01" ? "Peneira trocada" : "" }])));
+    expect(r.respostas.eq01.observacao).toBe("Peneira trocada");
+  });
+
+  it("só o RT inclui e exclui itens, e o item novo segue o formato SIM / NÃO com observação", async () => {
+    expect(pode(monitorCtx, "formulario:customizar")).toBe(false);
+    expect(pode(rt, "formulario:customizar")).toBe(true);
+    const m = (await modeloEfetivo(rt.tenantId, "RQ 2.1"))!;
+    const c = (m.campos as unknown as CampoRq[]).filter((x) => x.id !== "eq57");
+    const salvo = await salvarModelo(rt, m.id, { titulo: m.titulo, frequencia: "MENSAL", ativo: true, campos: [...c, { rotulo: "Peneira rotativa", tipo: "conformidade", semNa: true, observacao: true }] });
+    const novos = salvo.campos as unknown as CampoRq[];
+    expect(novos).toHaveLength(57);
+    expect(novos.some((x) => x.id === "eq57")).toBe(false);
+    expect(novos.at(-1)).toMatchObject({ rotulo: "Peneira rotativa", semNa: true, observacao: true });
+    const { execucao } = await registrarExecucaoRq(monitorCtx, { modeloId: salvo.id, respostas: Object.fromEntries(novos.map((x) => [x.id, { valor: "C" }])) as never, fotos: [] }, { monitor });
+    expect((await pdfRq(rt.tenantId, execucao.id))!.subarray(0, 4).toString()).toBe("%PDF");
   });
 });

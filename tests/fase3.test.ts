@@ -174,7 +174,7 @@ describe("dossiê de fiscalização", () => {
     const hoje = chaveDia(new Date());
     const { de, ate } = intervalo(chaveDia(new Date(Date.now() - 20 * 86_400_000)), hoje);
     const r = await resumoDossie(ctx.tenantId, de, ate);
-    const rq21 = r.pops.find((p) => p.numero === 2)!.rqs.find((x) => x.codigoRq === "RQ 2.1")!;
+    const rq21 = r.pops.find((p) => p.numero === 4)!.rqs.find((x) => x.codigoRq === "RQ 4.1")!; // RQ diário
     expect(rq21.esperados).toBeGreaterThanOrEqual(19); // dias vencidos no intervalo
     expect(rq21.cobertos).toBe(0);
     expect(r.pops.find((p) => p.numero === 1)!.rqs.find((x) => x.codigoRq === "RQ 1.2")!.esperados).toBeNull();

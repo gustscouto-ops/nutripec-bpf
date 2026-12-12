@@ -58,7 +58,7 @@ export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; 
   const [pendente, iniciar] = useTransition();
 
   const conteudo = (o: { titulo: string; frequencia: Frequencia; diaSemana: number | null; diaMes: number | null; orientacoes: string; porFolha: string; campos: Partial<CampoRq>[] }) =>
-    JSON.stringify([o.titulo.trim(), o.frequencia, o.diaSemana, o.diaMes, o.orientacoes.trim(), o.porFolha, o.campos.map((c) => [c.rotulo?.trim(), c.tipo, c.min, c.max, c.unidade ?? "", c.padrao ?? "", c.ajuda ?? "", c.obrigatorio !== false])]);
+    JSON.stringify([o.titulo.trim(), o.frequencia, o.diaSemana, o.diaMes, o.orientacoes.trim(), o.porFolha, o.campos.map((c) => [c.rotulo?.trim(), c.tipo, c.min, c.max, c.unidade ?? "", c.padrao ?? "", c.ajuda ?? "", c.obrigatorio !== false, !!c.semNa, !!c.observacao])]);
   const semanal = frequencia === "SEMANAL" || frequencia === "QUINZENAL";
   const mensal = ["MENSAL", "SEMESTRAL", "ANUAL"].includes(frequencia);
   const mudou =
@@ -200,7 +200,11 @@ export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; 
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => setItens([...itens, nova({ tipo: "conformidade", rotulo: "" })])} className="btn-secundario w-full">
+        <button type="button" onClick={() => {
+            // na ficha SIM / NÃO (com ou sem observação), o item novo segue o mesmo formato dos outros
+            const ficha = itens.find((x) => x.tipo === "conformidade" && x.semNa);
+            setItens([...itens, nova({ tipo: "conformidade", rotulo: "", ...(ficha ? { semNa: true, observacao: ficha.observacao } : {}) })]);
+          }} className="btn-secundario w-full">
           + Adicionar item
         </button>
       </section>
