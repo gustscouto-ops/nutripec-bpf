@@ -9,6 +9,7 @@ import type { CampoRq, Limites, Respostas } from "@/lib/rq/campos";
 import { assinantesDaEmpresa } from "@/lib/servicos/fornecedor";
 import { podeAlterar } from "@/lib/servicos/correcao";
 import { MAX_FOTOS } from "@/lib/servicos/rq";
+import { exigeListaPresenca, pessoasParaParticipantes } from "@/lib/servicos/treinamento";
 import { Alerta, BotaoLink } from "@/components/ui";
 import { FormRq } from "../../novo/form";
 
@@ -40,6 +41,7 @@ export default async function AlterarRq({ params }: { params: Promise<{ id: stri
     prisma.controleLiberacao.findFirst({ where: { tipo: "RQ", registroId: rq.id }, orderBy: { dataHora: "desc" } }),
   ]);
   const campos = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[];
+  const participantes = exigeListaPresenca(campos) ? await pessoasParaParticipantes(ctx.tenantId) : undefined;
   const c = rq.cabecalho as Record<string, unknown> & { periodo?: string };
   const numero = String(rq.numero).padStart(4, "0");
   // na Entrada de MP a umidade e os itens SIM / NÃO / N.A são alterados; o NÃO fica descrito em Observações
@@ -50,6 +52,7 @@ export default async function AlterarRq({ params }: { params: Promise<{ id: stri
     <FormRq
       modelo={{ id: rq.modelo.id, codigoRq: rq.codigoRq, titulo: rq.modelo.titulo, versao: rq.versaoModelo, popNumero: rq.modelo.pop.numeroPop, popTitulo: rq.modelo.pop.titulo, frequencia: ROTULO_FREQUENCIA[rq.modelo.frequencia], agendado: agendada(rq.modelo.frequencia) }}
       campos={campos}
+      participantes={participantes}
       referencia={{ rotulo: recebimento ? `entrada do lote ${String(c.codigoLoteInterno ?? "")}` : (c.periodo ?? "—"), atrasado: rq.atrasado, chave: "" }}
       maxFotos={MAX_FOTOS}
       usuario={ctx.nome}

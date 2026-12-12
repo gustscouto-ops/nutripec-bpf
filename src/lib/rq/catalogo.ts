@@ -245,14 +245,14 @@ export const CATALOGO_POPS: PopCatalogo[] = [
       {
         codigoRq: "RQ 3.3",
         titulo: "Registro de Treinamento",
-        frequencia: "QUANDO_OCORRE",
+        frequencia: "SEMESTRAL",
         orientacoes:
           "Integração de novos funcionários e treinamento contínuo em BPF, higiene e nos POPs, inclusive de monitores e verificadores, com cronograma, carga horária, instrutor qualificado e avaliação de eficácia (IN 04/2007, 5.1, 6.4.1, 6.4.2 e 7.3).",
         campos: [
           T("tema", "Tema e conteúdo programático"),
           { id: "carga_horaria", rotulo: "Carga horária", tipo: "numerico", unidade: "h", min: 0.5 },
           T("instrutor", "Instrutor e qualificação"),
-          T("participantes", "Participantes"),
+          T("participantes", "Participantes", { participantes: true }),
           O("lista_presenca", "Lista de presença assinada e arquivada"),
           O("avaliacao_eficacia", "Avaliação de eficácia realizada (prova ou observação prática) (6.4.1)"),
         ],

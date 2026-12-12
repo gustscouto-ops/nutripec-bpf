@@ -25,6 +25,9 @@ export type CampoRq = {
   semNa?: boolean;
   /** Coluna OBSERVAÇÃO na frente do item (ex.: avaliação da higienização dos equipamentos, RQ 2.1). */
   observacao?: boolean;
+  /** Texto escolhido na lista de participantes (cadastro de colaboradores + monitores + nomes novos), um por linha.
+   *  O RQ com este campo imprime a lista de presença e só é conferido depois de anexada a lista assinada (RQ 3.3). */
+  participantes?: boolean;
 };
 
 export type Resposta = {

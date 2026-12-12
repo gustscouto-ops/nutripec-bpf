@@ -403,6 +403,7 @@ model RqExecucao {
   tenant Tenant            @relation(fields: [tenantId], references: [id])
   modelo RqModelo          @relation(fields: [rqModeloId], references: [id])
   fotos  RqExecucaoFoto[]
+  anexos RqAnexo[]
   loteMp LoteMateriaPrima?
 
   naoConformidades NaoConformidade[]
@@ -430,6 +431,27 @@ model RqExecucaoFoto {
   execucao RqExecucao @relation(fields: [rqExecucaoId], references: [id])
 
   @@map("rq_execucoes_fotos")
+}
+
+/// Anexo do registro (ex.: lista de presença assinada do RQ 3.3). Imutável: trocar = anexar outro (vale o mais novo).
+/// Só entra antes da assinatura do verificador.
+model RqAnexo {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  rqExecucaoId String   @map("rq_execucao_id")
+  tipo         String // LISTA_PRESENCA
+  url          String
+  mimeType     String   @map("mime_type")
+  nome         String?
+  hashArquivo  String   @map("hash_arquivo")
+  userId       String   @map("user_id")
+  userNome     String   @map("user_nome")
+  dataHora     DateTime @default(now()) @map("data_hora")
+
+  execucao RqExecucao @relation(fields: [rqExecucaoId], references: [id])
+
+  @@index([rqExecucaoId])
+  @@map("rq_anexos")
 }
 
 /// Histórico de revisões de cada RQ (imutável): o que mudou, por quê, quem aprovou e o conteúdo da revisão.

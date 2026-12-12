@@ -3,6 +3,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Checklist } from "@/components/checklist";
 import { Fotos, anexarFotos, type Foto } from "@/components/fotos";
+import { Participantes, type PessoaParticipante } from "@/components/participantes";
 import { Alerta, Campo } from "@/components/ui";
 import { avaliarRespostas, respostaNaoConforme, type CampoRq, type Limites, type Respostas } from "@/lib/rq/campos";
 import { acaoCorrigirRq, acaoRegistrarRq } from "../actions";
@@ -36,6 +37,7 @@ export function FormRq({
   monitores,
   usuarioId,
   edicao,
+  participantes,
 }: {
   modelo: Modelo;
   campos: CampoRq[];
@@ -49,6 +51,8 @@ export function FormRq({
   monitores: Pessoa[];
   usuarioId: string;
   edicao?: Edicao;
+  /** RQ 3.3: pessoas para escolher como participantes (cadastro de colaboradores e monitores). */
+  participantes?: { colaboradores: PessoaParticipante[]; monitores: PessoaParticipante[] };
 }) {
   const router = useRouter();
   const [respostas, setRespostas] = useState<Respostas>(edicao?.respostas ?? {});
@@ -58,6 +62,9 @@ export function FormRq({
   const receb = edicao?.recebimento;
   // ficha só SIM / NÃO (RQ 1.4, RQ 2.1): lista compacta, com a resposta na frente de cada item
   const fichaSimNao = campos.some((c) => c.tipo === "conformidade" && c.semNa);
+  // RQ 3.3: os participantes são escolhidos numa lista própria (cadastro + monitores + nomes novos)
+  const campoParticipantes = campos.find((c) => c.participantes);
+  const camposChecklist = campoParticipantes ? campos.filter((c) => c !== campoParticipantes) : campos;
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [remover, setRemover] = useState<string[]>([]);
   const fotosAtuais = edicao?.fotos ?? [];
@@ -131,7 +138,7 @@ export function FormRq({
         } catch {}
       }
       if (aba) aba.location.href = `/api/rq/${r.dados!.id}/pdf`;
-      router.push(edicao ? `${edicao.voltar}${edicao.voltar.includes("?") ? "&" : "?"}alterado=1` : `/rqs/${r.dados!.id}?novo=1`);
+      router.push(edicao ? `${edicao.voltar}${edicao.voltar.includes("?") ? "&" : "?"}alterado=1` : campoParticipantes && lancamento ? `/lancamentos?lista=${r.dados!.id}` : `/rqs/${r.dados!.id}?novo=1${campoParticipantes ? "&lista=1" : ""}`);
       router.refresh();
     });
   }
@@ -193,8 +200,18 @@ export function FormRq({
         </section>
       )}
 
+      {campoParticipantes && (
+        <Participantes
+          valor={String(respostas[campoParticipantes.id]?.valor ?? "")}
+          onChange={(v) => setRespostas({ ...respostas, [campoParticipantes.id]: { valor: v } })}
+          colaboradores={participantes?.colaboradores ?? []}
+          monitores={participantes?.monitores ?? []}
+          erro={erros[campoParticipantes.id] && avaliacao.erros[campoParticipantes.id]}
+        />
+      )}
+
       <Checklist
-        campos={campos}
+        campos={camposChecklist}
         respostas={respostas}
         onChange={setRespostas}
         limites={receb?.limites}

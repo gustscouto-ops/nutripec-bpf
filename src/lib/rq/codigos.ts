@@ -7,6 +7,8 @@ export const CODIGO_RQ_AVALIACAO_FORNECEDOR = "RQ 1.3";
 /** Armazenamento de Matérias-Primas e Embalagens. */
 /** POP 03: Ficha de Controle de EPI e Uniformes (tela própria /epi, com o cadastro de colaboradores). */
 export const CODIGO_RQ_EPI = "RQ 3.2";
+/** POP 03: Registro de Treinamento (lista de presença impressa e anexada; guarda definitiva). */
+export const CODIGO_RQ_TREINAMENTO = "RQ 3.3";
 export const CODIGO_RQ_ARMAZENAMENTO = "RQ 1.4";
 
 /**

@@ -1,3 +1,4 @@
+import { exigeListaPresenca } from "./treinamento";
 import { Prisma, type ControleCorrecao, type ControleLiberacao } from "@prisma/client";
 import { prisma, type Tx } from "../db";
 import { registrarAuditoria } from "../audit";
@@ -354,7 +355,7 @@ export async function lancamentosAlteraveis(ctx: Ctx) {
   const [rqs, avaliacoes, liberadas] = await Promise.all([
     prisma.rqExecucao.findMany({
       where: { tenantId: ctx.tenantId, excluidoEm: null, verificacao: null, ...(todos ? {} : { userIdAssinatura: ctx.userId }) },
-      include: { modelo: { select: { titulo: true } }, loteMp: { select: { codigoLoteInterno: true } } },
+      include: { modelo: { select: { titulo: true, campos: true } }, loteMp: { select: { codigoLoteInterno: true } }, _count: { select: { anexos: true } } },
       orderBy: { dataHoraExecucao: "desc" },
       take: 200,
     }),
@@ -385,6 +386,7 @@ export async function lancamentosAlteraveis(ctx: Ctx) {
       monitor: r.nomeAssinatura,
       alterarHref: `/rqs/${r.id}/alterar`,
       liberacao: pendente(r.id, r.alteradoEm),
+      lista: exigeListaPresenca(((r.campos as unknown as CampoRq[]).length ? r.campos : r.modelo.campos) as unknown as CampoRq[]) ? { anexada: r._count.anexos > 0 } : null,
     })),
     ...avaliacoes
       .filter((a) => !verificadas.has(a.id))
@@ -396,6 +398,7 @@ export async function lancamentosAlteraveis(ctx: Ctx) {
         monitor: a.nome,
         alterarHref: `/avaliacao-fornecedores/${a.id}/alterar`,
         liberacao: pendente(a.id, a.alteradoEm),
+        lista: null,
       })),
   ].sort((x, y) => y.dataHora.getTime() - x.dataHora.getTime());
 }

@@ -3,6 +3,7 @@ import { pode } from "@/lib/permissions";
 import { dataHora } from "@/lib/formato";
 import { lancamentosAlteraveis } from "@/lib/servicos/correcao";
 import { Alerta, Cabecalho, Selo } from "@/components/ui";
+import { AnexarLista } from "../rqs/anexar-lista";
 
 export const metadata = { title: "Alterar lançamentos" };
 
@@ -10,7 +11,8 @@ export const metadata = { title: "Alterar lançamentos" };
  * Registros que ainda podem ser alterados pelo monitor: os que o verificador (RT) ainda não assinou
  * e os que ele liberou para correção. Depois da assinatura do RT, o registro some desta lista.
  */
-export default async function Lancamentos() {
+export default async function Lancamentos({ searchParams }: { searchParams: Promise<{ lista?: string }> }) {
+  const { lista: listaNova } = await searchParams;
   const ctx = await exigirCtx();
   if (!pode(ctx, "operacao:registrar")) return <Alerta>Seu perfil não altera registros.</Alerta>;
   const lista = await lancamentosAlteraveis(ctx);
@@ -22,6 +24,11 @@ export default async function Lancamentos() {
         titulo="Alterar lançamentos"
         subtitulo={pode(ctx, "rq:verificar") ? "Registros sem a assinatura do verificador (RT)" : "Registros assinados por você como Monitorado por e ainda não conferidos pelo RT"}
       />
+      {listaNova && lista.some((l) => l.id === listaNova && l.lista && !l.lista.anexada) && (
+        <Alerta tipo="sucesso">
+          Registro de treinamento salvo. Imprima a lista de presença, colha as assinaturas dos participantes e anexe a lista assinada (botão no registro abaixo). O RT só confere depois do anexo.
+        </Alerta>
+      )}
       <Alerta tipo="info">
         O monitor pode alterar o registro até o RT assinar o Verificado por. Depois disso, só com a liberação para correção dada pelo RT. Cada alteração pede a senha de
         quem assina e a versão anterior fica guardada.
@@ -55,6 +62,14 @@ function Tabela({ titulo, itens, destaque }: { titulo: string; itens: Awaited<Re
               <tr key={`${l.tipo}-${l.id}`}>
                 <td className="px-4 py-2">
                   <div className="font-medium">{l.titulo}</div>
+                  {l.lista && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
+                      {l.lista.anexada ? <Selo cor="verde">Lista assinada anexada</Selo> : <Selo cor="amarelo">Falta anexar a lista de presença</Selo>}
+                      <a href={`/api/rq/${l.id}/lista-presenca`} target="_blank" className="font-medium text-marca-700">Imprimir lista</a>
+                      {l.lista.anexada && <a href={`/api/rq/${l.id}/anexo`} target="_blank" className="font-medium text-marca-700">Ver lista assinada</a>}
+                      <AnexarLista id={l.id} trocar={l.lista.anexada} compacto />
+                    </div>
+                  )}
                   {l.liberacao && (
                     <div className="mt-1 text-xs text-amber-800">
                       <Selo cor="amarelo">Corrigir</Selo> {l.liberacao.nome}: {l.liberacao.motivo}

@@ -11,6 +11,7 @@ import { ROTULO_FREQUENCIA } from "@/lib/rq/catalogo";
 import { Alerta } from "@/components/ui";
 import { FormRq } from "./form";
 import { assinantesDaEmpresa } from "@/lib/servicos/fornecedor";
+import { exigeListaPresenca, pessoasParaParticipantes } from "@/lib/servicos/treinamento";
 
 export const metadata = { title: "Registrar RQ" };
 
@@ -32,12 +33,18 @@ export default async function NovoRq({ searchParams }: { searchParams: Promise<{
   } catch (e) {
     return <Alerta>{(e as Error).message}</Alerta>;
   }
-  const [its, pessoas] = await Promise.all([itsEfetivas(ctx.tenantId, modelo.popId), assinantesDaEmpresa(ctx.tenantId)]);
+  const campos = modelo.campos as unknown as CampoRq[];
+  const [its, pessoas, participantes] = await Promise.all([
+    itsEfetivas(ctx.tenantId, modelo.popId),
+    assinantesDaEmpresa(ctx.tenantId),
+    exigeListaPresenca(campos) ? pessoasParaParticipantes(ctx.tenantId) : undefined,
+  ]);
 
   return (
     <FormRq
       modelo={{ id: modelo.id, codigoRq: modelo.codigoRq, titulo: modelo.titulo, versao: modelo.versao, popNumero: modelo.pop.numeroPop, popTitulo: modelo.pop.titulo, frequencia: ROTULO_FREQUENCIA[modelo.frequencia], agendado: agendada(modelo.frequencia) }}
-      campos={modelo.campos as unknown as CampoRq[]}
+      campos={campos}
+      participantes={participantes}
       referencia={referencia}
       maxFotos={MAX_FOTOS}
       usuario={ctx.nome}
