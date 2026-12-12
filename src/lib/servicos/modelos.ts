@@ -1,5 +1,5 @@
 import { Prisma, type Frequencia, type InstrucaoTrabalho, type RqModelo, type RqModeloRevisao } from "@prisma/client";
-import { CODIGO_RQ_FORNECEDORES, CODIGOS_ANTIGOS, codigosEquivalentes, popDoCodigo, prefixoRqDoPop } from "../rq/codigos";
+import { CODIGO_RQ_FORNECEDORES, CODIGOS_ANTIGOS, FREQUENCIA_FIXA, codigoAtual, codigosEquivalentes, popDoCodigo, prefixoRqDoPop } from "../rq/codigos";
 import { prisma, type Tx } from "../db";
 import { atualizarAuditado, criarAuditado, registrarAuditoria } from "../audit";
 import { ErroNegocio } from "../erros";
@@ -9,7 +9,6 @@ import { ROTULO_FREQUENCIA } from "../rq/catalogo";
 import type { CampoRq } from "../rq/campos";
 import type { PassoIt } from "../rq/instrucoes";
 import type { Ctx } from "../auth";
-import { CODIGO_RQ_RECEBIMENTO } from "./rq";
 
 /**
  * Customizador de formulários e de ITs. Modelos padrão (tenantId nulo) nunca são alterados pela empresa:
@@ -183,9 +182,8 @@ export async function salvarModelo(ctx: Ctx, modeloId: string, input: ModeloInpu
   const titulo = input.titulo?.trim();
   if (!titulo) throw new ErroNegocio("Informe o título do RQ.");
   if (!FREQUENCIAS.includes(input.frequencia)) throw new ErroNegocio("Frequência inválida.");
-  if (atual.codigoRq === CODIGO_RQ_RECEBIMENTO && input.frequencia !== "QUANDO_OCORRE") {
-    throw new ErroNegocio("O RQ 1.2 acontece a cada carga recebida: a frequência é sempre 'quando ocorre'.");
-  }
+  const fixa = FREQUENCIA_FIXA[codigoAtual(atual.codigoRq)];
+  if (fixa && input.frequencia !== fixa.frequencia) throw new ErroNegocio(fixa.motivo);
   const porFolha = input.registrosPorFolha === undefined || input.registrosPorFolha === null || (input.registrosPorFolha as unknown) === "" ? null : Number(input.registrosPorFolha);
   if (porFolha !== null && (!Number.isInteger(porFolha) || porFolha < 1 || porFolha > 12)) throw new ErroNegocio("Registros por folha: de 1 a 12.");
   const campos = normalizarCampos(input.campos);

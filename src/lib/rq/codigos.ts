@@ -9,6 +9,12 @@ export const CODIGO_RQ_AVALIACAO_FORNECEDOR = "RQ 1.3";
 export const CODIGO_RQ_EPI = "RQ 3.2";
 /** POP 03: Registro de Treinamento (lista de presença impressa e anexada; guarda definitiva). */
 export const CODIGO_RQ_TREINAMENTO = "RQ 3.3";
+
+/** RQs com frequência travada: o customizador não deixa mudar. */
+export const FREQUENCIA_FIXA: Record<string, { frequencia: "QUANDO_OCORRE" | "SEMESTRAL"; motivo: string }> = {
+  [CODIGO_RQ_RECEBIMENTO]: { frequencia: "QUANDO_OCORRE", motivo: "O RQ 1.2 acontece a cada carga recebida: a frequência é sempre 'quando ocorre'." },
+  [CODIGO_RQ_TREINAMENTO]: { frequencia: "SEMESTRAL", motivo: "O RQ 3.3 Registro de Treinamento é sempre semestral." },
+};
 export const CODIGO_RQ_ARMAZENAMENTO = "RQ 1.4";
 
 /**

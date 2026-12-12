@@ -1,3 +1,4 @@
+import { FREQUENCIA_FIXA, codigoAtual } from "@/lib/rq/codigos";
 import Link from "next/link";
 import { codigosEquivalentes } from "@/lib/rq/codigos";
 import { notFound, redirect } from "next/navigation";
@@ -55,6 +56,7 @@ export default async function PersonalizarModelo({ params, searchParams }: { par
       <EditorModelo
         id={modelo.id}
         recebimento={modelo.codigoRq === CODIGO_RQ_RECEBIMENTO}
+        frequenciaFixa={FREQUENCIA_FIXA[codigoAtual(modelo.codigoRq)]?.motivo}
         salvo={salvo}
         inicial={{
           titulo: modelo.titulo,

@@ -15,6 +15,7 @@ import { lancamentosAlteraveis, liberarParaCorrecao } from "@/lib/servicos/corre
 import { salvarColaborador } from "@/lib/servicos/epi";
 import { anexarListaPresenca, exigeListaPresenca, listaPresencaAtual, participantesDe, pessoasParaParticipantes } from "@/lib/servicos/treinamento";
 import { pdfListaPresenca } from "@/lib/pdf/lista-presenca";
+import { salvarModelo } from "@/lib/servicos/modelos";
 
 const uid = randomUUID().slice(0, 8);
 let rt: Ctx;
@@ -44,6 +45,10 @@ describe("RQ 3.3 — Registro de Treinamento", () => {
     expect(campos.map((c) => c.id)).toEqual(["tema", "carga_horaria", "instrutor", "participantes", "lista_presenca", "avaliacao_eficacia"]);
     expect(exigeListaPresenca(campos)).toBe(true);
     expect(rqTemGuardaDoisAnos("RQ 3.3")).toBe(false);
+    // a frequência não pode ser mudada no customizador
+    await expect(salvarModelo(rt, m.id, { titulo: m.titulo, frequencia: "QUANDO_OCORRE", ativo: true, campos })).rejects.toThrow(/sempre semestral/);
+    const salvo = await salvarModelo(rt, m.id, { titulo: m.titulo, frequencia: "SEMESTRAL", ativo: true, campos, orientacoes: "Treinamento semestral da equipe" });
+    expect(salvo.frequencia).toBe("SEMESTRAL");
   });
 
   it("junta participantes sem repetir e oferece colaboradores e monitores", async () => {

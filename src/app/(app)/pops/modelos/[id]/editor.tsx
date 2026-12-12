@@ -40,7 +40,7 @@ const nova = (c: Partial<CampoRq> = {}): Item => ({ ...c, chave: `k${++seq}` });
 const rev = (n: number) => String(n).padStart(2, "0");
 const hoje = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
-export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; inicial: Inicial; recebimento: boolean; salvo?: string }) {
+export function EditorModelo({ id, inicial, recebimento, frequenciaFixa, salvo }: { id: string; inicial: Inicial; recebimento: boolean; frequenciaFixa?: string; salvo?: string }) {
   const router = useRouter();
   const [titulo, setTitulo] = useState(inicial.titulo);
   const [frequencia, setFrequencia] = useState<Frequencia>(inicial.frequencia);
@@ -111,8 +111,8 @@ export function EditorModelo({ id, inicial, recebimento, salvo }: { id: string; 
         <Campo rotulo="Título do registro">
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} className="campo" />
         </Campo>
-        <Campo rotulo="Frequência" ajuda={recebimento ? "O recebimento acontece a cada carga." : "Define a agenda de tarefas e os alertas de atraso."}>
-          <select value={frequencia} onChange={(e) => setFrequencia(e.target.value as Frequencia)} className="campo" disabled={recebimento}>
+        <Campo rotulo="Frequência" ajuda={frequenciaFixa ?? "Define a agenda de tarefas e os alertas de atraso."}>
+          <select value={frequencia} onChange={(e) => setFrequencia(e.target.value as Frequencia)} className="campo" disabled={!!frequenciaFixa}>
             {FREQ.map(([v, r]) => (
               <option key={v} value={v}>
                 {r}
