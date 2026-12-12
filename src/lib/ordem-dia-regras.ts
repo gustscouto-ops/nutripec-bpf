@@ -16,6 +16,9 @@ export type ItemPlanejado = {
   limpezaPrevia: boolean;
   fubaKg: number;
   grupoFlushing: number | null;
+  /** Nº na ordem de produção do dia: o flushing ocupa o seu próprio número (ex.: 1 ração, 2 flushing, 3 ração). */
+  numeroOrdem: number;
+  numeroFlushing: number | null;
 };
 
 /** Limpeza obrigatória quando a ração anterior é de grupo maior (menos sensível) que a próxima. */
@@ -33,14 +36,17 @@ export function ordenarPelaMatriz<T extends { grupo: number | null }>(itens: T[]
 
 /** Calcula sacos, limpezas e fubá de cada item na sequência informada. */
 export function planejar(
-  itens: { produtoId: string; quantidadeKg: number; limpezaPrevia?: boolean; grupo: number | null; pesoSacariaKg: number }[],
+  itens: { produtoId: string; quantidadeKg: number; limpezaPrevia?: boolean; grupo: number | null; pesoSacariaKg: number; fubaKg?: number | null }[],
   grupoAnterior: number | null,
   fubaPorLimpezaKg: number,
 ): ItemPlanejado[] {
   let anterior = grupoAnterior;
+  let n = 0;
   return itens.map((it, i) => {
     const obrigatoria = exigeLimpeza(anterior, it.grupo);
     const limpeza = obrigatoria || !!it.limpezaPrevia;
+    const numeroFlushing = limpeza ? ++n : null;
+    const numeroOrdem = ++n;
     const r: ItemPlanejado = {
       sequencia: i + 1,
       produtoId: it.produtoId,
@@ -49,8 +55,10 @@ export function planejar(
       grupo: it.grupo,
       limpezaObrigatoria: obrigatoria,
       limpezaPrevia: limpeza,
-      fubaKg: limpeza ? fubaPorLimpezaKg : 0,
+      fubaKg: limpeza ? (it.fubaKg != null && it.fubaKg > 0 ? it.fubaKg : fubaPorLimpezaKg) : 0,
       grupoFlushing: limpeza ? anterior : null,
+      numeroOrdem,
+      numeroFlushing,
     };
     if (it.grupo != null) anterior = it.grupo;
     return r;
@@ -58,6 +66,6 @@ export function planejar(
 }
 
 
-/** Lote do flushing: código do tipo (ex.: FLBO) + nº da ordem (duas casas) + data de fabricação (DDMMAA). Ex.: FLBO-03-191126. */
+/** Lote do flushing: código do tipo (ex.: FLBO) + nº do flushing na ordem do dia (duas casas) + data de fabricação (DDMMAA). Ex.: FLBO-02-191126. */
 export const codigoLoteFlushing = (codigoTipo: string, sequencia: number, DD: string, MM: string, AA: string) =>
   `${codigoTipo}-${String(sequencia).padStart(2, "0")}-${DD}${MM}${AA}`;

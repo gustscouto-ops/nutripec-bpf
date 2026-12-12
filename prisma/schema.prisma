@@ -931,6 +931,11 @@ model OrdemDiaItem {
   sacariaKg          Decimal? @map("sacaria_kg") @db.Decimal(10, 3)
   tipoFlushingNome   String?  @map("tipo_flushing_nome")
   tipoFlushingCodigo String?  @map("tipo_flushing_codigo")
+  // nº na ordem de produção do dia contando os flushings (ex.: 1 ração, 2 flushing, 3 ração); o lote usa esses números
+  numeroOrdem        Int?     @map("numero_ordem")
+  numeroFlushing     Int?     @map("numero_flushing")
+  // quantidade de fubá realmente usada no flushing (costuma passar dos 300 kg pelo arraste); registrada depois da limpeza
+  fubaRealKg         Decimal? @map("fuba_real_kg") @db.Decimal(10, 3)
 
   ordemDia     OrdemDia        @relation(fields: [ordemDiaId], references: [id])
   produto      Produto         @relation(fields: [produtoId], references: [id])

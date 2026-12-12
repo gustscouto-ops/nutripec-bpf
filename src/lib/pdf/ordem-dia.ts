@@ -34,12 +34,12 @@ export async function pdfOrdemDia(tenantId: string, id: string): Promise<Buffer 
   for (const i of o.itens) {
     if (i.limpezaPrevia) {
       linhas.push([
-        { texto: `LIMPEZA: ${(i.tipoFlushingNome ?? "Flushing").toUpperCase()}`, negrito: true },
+        { texto: `${i.numeroFlushing ? `${i.numeroFlushing}º - ` : ""}LIMPEZA: ${(i.tipoFlushingNome ?? "Flushing").toUpperCase()}`, negrito: true },
         { texto: "-", alinhar: "center" },
         { texto: "-", alinhar: "center" },
         { texto: i.loteFlushing ?? "", alinhar: "center" },
         { texto: "-", alinhar: "center" },
-        { texto: n2(num(i.fubaKg)), alinhar: "right" },
+        { texto: n2(num(i.fubaRealKg ?? i.fubaKg)), alinhar: "right" },
       ]);
     }
     const qtd = num(i.quantidadeKg);
@@ -48,9 +48,9 @@ export async function pdfOrdemDia(tenantId: string, id: string): Promise<Buffer 
     const sacos = num(i.sacos);
     totalKg += qtd;
     totalSacos += sacos;
-    const lote = i.producao && !i.producao.excluidoEm ? i.producao.codigoLoteProduzido : codigoLoteProduto(i.sequencia, dataProd);
+    const lote = i.producao && !i.producao.excluidoEm ? i.producao.codigoLoteProduzido : codigoLoteProduto(i.numeroOrdem ?? i.sequencia, dataProd);
     linhas.push([
-      `${i.sequencia}º - ${i.produto.nome}`,
+      `${i.numeroOrdem ?? i.sequencia}º - ${i.produto.nome}`,
       { texto: n2(batidas), alinhar: "center", fundo: FUNDO },
       { texto: n2(batelada), alinhar: "center", fundo: FUNDO },
       { texto: lote, alinhar: "center", fundo: FUNDO },

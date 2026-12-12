@@ -16,7 +16,8 @@ export { FUBA_POR_LIMPEZA_PADRAO_KG, codigoLoteFlushing, exigeLimpeza, ordenarPe
 import { FUBA_POR_LIMPEZA_PADRAO_KG, codigoLoteFlushing, planejar } from "../ordem-dia-regras";
 
 /** Item da montagem: nº de batidas × batida (kg) da fórmula = quantidade; ou a quantidade direto (kg). */
-export type ItemOrdemInput = { produtoId: string; quantidadeKg?: number | null; batidas?: number | null; sacariaKg?: number | null; limpezaPrevia?: boolean };
+/** fubaKg = quantidade prevista do flushing feito antes desta ração (padrão: fubaPorLimpezaKg). */
+export type ItemOrdemInput = { produtoId: string; quantidadeKg?: number | null; batidas?: number | null; sacariaKg?: number | null; limpezaPrevia?: boolean; fubaKg?: number | null };
 
 export type OrdemDiaInput = {
   data: string; // AAAA-MM-DD
@@ -61,7 +62,7 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
   const plano = planejar(
     itensEntrada.map((i) => {
       const p = porId.get(i.produtoId)!;
-      return { produtoId: i.produtoId, quantidadeKg: i.quantidadeKg, limpezaPrevia: i.limpezaPrevia, grupo: p.grupoSensibilidade, pesoSacariaKg: i.sacariaKg };
+      return { produtoId: i.produtoId, quantidadeKg: i.quantidadeKg, limpezaPrevia: i.limpezaPrevia, grupo: p.grupoSensibilidade, pesoSacariaKg: i.sacariaKg, fubaKg: i.fubaKg };
     }),
     anterior?.grupoSensibilidade ?? null,
     fuba,
@@ -84,7 +85,7 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
         sacariaKg: e.sacariaKg,
         tipoFlushingNome: p.limpezaPrevia ? (tipo?.nome ?? "Flushing") : null,
         tipoFlushingCodigo: p.limpezaPrevia ? (tipo?.codigo ?? "FL") : null,
-        loteFlushing: p.limpezaPrevia ? codigoLoteFlushing(tipo?.codigo ?? "FL", p.sequencia, DD, MM, AA) : null,
+        loteFlushing: p.limpezaPrevia ? codigoLoteFlushing(tipo?.codigo ?? "FL", p.numeroFlushing!, DD, MM, AA) : null,
       };
     });
     const assinante = opcoes.monitor ?? { userId: ctx.userId, nome: ctx.nome, perfil: ctx.perfil };
@@ -114,7 +115,7 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
         createdAt: agora,
         itens: {
           create: itens.map((i) => ({
-            sequencia: i.sequencia,
+            sequencia: i.numeroOrdem ?? i.sequencia,
             produtoId: i.produtoId,
             quantidadeKg: i.quantidadeKg,
             sacos: i.sacos,
@@ -128,6 +129,8 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
             sacariaKg: i.sacariaKg,
             tipoFlushingNome: i.tipoFlushingNome,
             tipoFlushingCodigo: i.tipoFlushingCodigo,
+            numeroOrdem: i.numeroOrdem,
+            numeroFlushing: i.numeroFlushing,
           })),
         },
       },
@@ -155,7 +158,7 @@ export async function itensParaProduzir(tenantId: string, hoje = new Date()) {
     ordemDiaId: i.ordemDia.id,
     ordemNumero: i.ordemDia.numero,
     data: i.ordemDia.data,
-    sequencia: i.sequencia,
+    sequencia: i.numeroOrdem ?? i.sequencia,
     produtoId: i.produto.id,
     produto: `${i.produto.codigo} · ${i.produto.nome}`,
     quantidadeKg: num(i.quantidadeKg),
@@ -166,7 +169,7 @@ export async function itensParaProduzir(tenantId: string, hoje = new Date()) {
 /** Lotes de flushing (fubá das limpezas) com saldo para reaproveitar. */
 export async function flushingDisponivel(db: Tx, tenantId: string) {
   const itens = await db.ordemDiaItem.findMany({
-    where: { limpezaPrevia: true, fubaKg: { gt: 0 }, ordemDia: { tenantId, excluidoEm: null } },
+    where: { limpezaPrevia: true, OR: [{ fubaKg: { gt: 0 } }, { fubaRealKg: { gt: 0 } }], ordemDia: { tenantId, excluidoEm: null } },
     include: {
       reaproveitos: { where: { excluidoEm: null }, select: { flushingKg: true } },
       ordemDia: { select: { data: true } },
@@ -181,10 +184,31 @@ export async function flushingDisponivel(db: Tx, tenantId: string) {
       data: i.ordemDia.data,
       grupo: i.grupoFlushing,
       origem: `Limpeza antes de ${i.produto.nome}`,
-      geradoKg: num(i.fubaKg),
-      saldoKg: Math.round((num(i.fubaKg) - i.reaproveitos.reduce((s, r) => s + num(r.flushingKg), 0)) * 1000) / 1000,
+      geradoKg: num(i.fubaRealKg ?? i.fubaKg),
+      saldoKg: Math.round((num(i.fubaRealKg ?? i.fubaKg) - i.reaproveitos.reduce((s, r) => s + num(r.flushingKg), 0)) * 1000) / 1000,
     }))
     .filter((f) => f.saldoKg > 0);
+}
+
+/**
+ * Quantidade de fubá realmente usada no flushing (passa da prevista pelo arraste de produto na limpeza).
+ * Registrada por quem lança, até o RT conferir a ordem.
+ */
+export async function registrarFlushingReal(ctx: Ctx, itemId: string, kg: number) {
+  if (!(kg > 0) || kg > 100000) throw new ErroNegocio("Informe a quantidade de flushing utilizada (kg).");
+  const item = await prisma.ordemDiaItem.findFirst({ where: { id: itemId, limpezaPrevia: true, ordemDia: { tenantId: ctx.tenantId } }, include: { ordemDia: true } });
+  if (!item) throw new ErroNegocio("Flushing não encontrado.");
+  if (item.ordemDia.excluidoEm) throw new ErroNegocio("Ordem do Dia excluída.");
+  const conferida = await prisma.controleVerificacao.findFirst({ where: { tenantId: ctx.tenantId, tipo: "ORDEM_DIA", registroId: item.ordemDiaId } });
+  if (conferida) throw new ErroNegocio("A ordem já foi verificada pelo RT: a quantidade do flushing não muda mais.");
+  const usado = await prisma.producaoOrdem.aggregate({ where: { flushingItemId: item.id, excluidoEm: null }, _sum: { flushingKg: true } });
+  if (kg + 0.0005 < num(usado._sum.flushingKg ?? 0)) throw new ErroNegocio(`Já foram reaproveitados ${num(usado._sum.flushingKg ?? 0)} kg deste flushing.`);
+  const kgR = Math.round(kg * 1000) / 1000;
+  return prisma.$transaction(async (tx) => {
+    const depois = await tx.ordemDiaItem.update({ where: { id: item.id }, data: { fubaRealKg: kgR } });
+    await registrarAuditoria(tx, ctx, { tabela: "ordemDiaItem", registroId: item.id, acao: "ALTERACAO", antes: { fubaRealKg: item.fubaRealKg }, depois: { fubaRealKg: kgR, loteFlushing: item.loteFlushing } });
+    return depois;
+  });
 }
 
 /** Guarda do RQ 5.1: 2 anos a partir da data de produção; depois, exclusão automática (soft delete com registro). */

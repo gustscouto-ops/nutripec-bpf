@@ -13,6 +13,7 @@ import { dataHora, kg, numero } from "@/lib/formato";
 import { codigoLoteProduto } from "@/lib/lote";
 
 import { ordemDiaArquivadaAte } from "@/lib/servicos/ordem-dia";
+import { FlushingReal } from "./flushing-real";
 
 export const metadata = { title: "Ordem de Produção do Dia (RQ 5.1)" };
 
@@ -69,7 +70,7 @@ export default async function OrdemDiaDetalhe({ params, searchParams }: { params
           <div><div className="rotulo">Rações</div><b>{o.itens.length}</b></div>
           <div><div className="rotulo">Volume</div><b>{kg(total)}</b></div>
           <div><div className="rotulo">Sacos</div><b>{numero(sacos, 0)}</b></div>
-          <div><div className="rotulo">Flushing</div><b>{limpezas.length} · {kg(limpezas.reduce((s, i) => s + num(i.fubaKg), 0))}</b></div>
+          <div><div className="rotulo">Flushing</div><b>{limpezas.length} · {kg(limpezas.reduce((s, i) => s + num(i.fubaRealKg ?? i.fubaKg), 0))}</b></div>
         </div>
         <p className="mt-2 text-xs text-slate-500">
           Última ração do dia anterior: {o.ultimaRacaoAnterior ?? "não informada"}{o.grupoAnterior != null ? ` (grupo ${o.grupoAnterior})` : ""} · Quantidade de cada flushing: {kg(num(o.fubaPorLimpezaKg))}
@@ -92,19 +93,31 @@ export default async function OrdemDiaDetalhe({ params, searchParams }: { params
             <tbody>
               {o.itens.map((i) => (
                 <tr key={i.id}>
-                  <td className="font-semibold">{i.sequencia}º</td>
+                  <td className="font-semibold">{i.numeroOrdem ?? i.sequencia}º</td>
                   <td>{i.produto.codigo} · {i.produto.nome}</td>
                   <td className="text-right tabular-nums">{i.batidas != null ? numero(num(i.batidas), 2) : "—"}{i.bateladaKg != null && <div className="text-xs text-slate-500">× {kg(num(i.bateladaKg))}</div>}</td>
                   <td className="text-right tabular-nums">{kg(num(i.quantidadeKg))}</td>
                   <td className="text-right tabular-nums">{numero(num(i.sacos), 0)}{i.sacariaKg != null && <div className="text-xs text-slate-500">de {kg(num(i.sacariaKg))}</div>}</td>
                   <td>{i.grupo ?? "—"}</td>
-                  <td>{i.limpezaPrevia ? <Selo cor="amarelo">{(i.tipoFlushingNome ?? "Flushing").toUpperCase()} · {i.loteFlushing} · {kg(num(i.fubaKg))}</Selo> : "Não"}</td>
+                  <td>
+                    {i.limpezaPrevia ? (
+                      <div>
+                        <Selo cor="amarelo">{i.numeroFlushing ? `${i.numeroFlushing}º · ` : ""}{(i.tipoFlushingNome ?? "Flushing").toUpperCase()} · {i.loteFlushing}</Selo>
+                        <div className="mt-1 text-xs text-slate-600">
+                          Previsto {kg(num(i.fubaKg))}{i.fubaRealKg != null ? <> · <b>utilizado {kg(num(i.fubaRealKg))}</b></> : " · utilizado: não informado"}
+                        </div>
+                        {!o.excluidoEm && !verificacao && pode(ctx, "operacao:registrar") && <FlushingReal itemId={i.id} previsto={num(i.fubaKg)} real={i.fubaRealKg != null ? num(i.fubaRealKg) : null} />}
+                      </div>
+                    ) : (
+                      "Não"
+                    )}
+                  </td>
                   <td>
                     {i.producao && !i.producao.excluidoEm ? (
                       verTudo ? <Link href={`/producao/${i.producao.id}`} className="link font-mono">{i.producao.codigoLoteProduzido}</Link> : <span className="font-mono">{i.producao.codigoLoteProduzido}</span>
                     ) : (
                       <div className="space-y-1">
-                        <div className="font-mono text-slate-500" title="Lote previsto: nº da ordem + data da produção">{codigoLoteProduto(i.sequencia, new Date(`${o.data}T12:00:00-03:00`))}</div>
+                        <div className="font-mono text-slate-500" title="Lote previsto: nº da ordem + data da produção">{codigoLoteProduto(i.numeroOrdem ?? i.sequencia, new Date(`${o.data}T12:00:00-03:00`))}</div>
                         {!o.excluidoEm && pode(ctx, "operacao:registrar") && (
                           <Link href={`/producao/nova?item=${i.id}`} className="btn-secundario nao-imprimir">Lançar produção</Link>
                         )}

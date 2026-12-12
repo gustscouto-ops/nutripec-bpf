@@ -9,8 +9,8 @@ import type { Ctx } from "@/lib/auth";
 import { sincronizarCatalogo } from "@/lib/rq/sincronizar";
 import { aprovarFormula, definirGrupoSensibilidade, salvarProduto } from "@/lib/servicos/formula";
 import { celulaVermelha, matrizDaEmpresa, salvarMatriz, salvarTipoFlushing, tiposFlushing } from "@/lib/servicos/matriz";
-import { criarOrdemDia, excluirOrdensDiaVencidas, ordemDiaArquivadaAte } from "@/lib/servicos/ordem-dia";
-import { codigoLoteFlushing } from "@/lib/ordem-dia-regras";
+import { criarOrdemDia, excluirOrdensDiaVencidas, ordemDiaArquivadaAte, registrarFlushingReal } from "@/lib/servicos/ordem-dia";
+import { conferirControle } from "@/lib/servicos/controles";
 import { pdfMatriz } from "@/lib/pdf/matriz";
 import { pdfOrdemDia } from "@/lib/pdf/ordem-dia";
 
@@ -90,7 +90,7 @@ describe("RQ 5.1 · Montagem da Ordem de Produção do Dia", () => {
         data: "2026-11-19",
         ultimaRacaoAnteriorId: prod.BEZ2,
         itens: [
-          { produtoId: prod.FRA1, batidas: 2 },
+          { produtoId: prod.FRA1, batidas: 2, fubaKg: 320 },
           { produtoId: prod.BOV3, batidas: 1.5, sacariaKg: 50 },
           { produtoId: prod.BEZ2, batidas: 4 },
         ],
@@ -102,17 +102,29 @@ describe("RQ 5.1 · Montagem da Ordem de Produção do Dia", () => {
     const [fra, bov, bez] = o.itens.sort((a, b) => a.sequencia - b.sequencia);
     expect(Number(fra.quantidadeKg)).toBe(2000);
     expect(Number(fra.sacos)).toBe(80);
+    // nº da ordem conta o flushing: 1 flushing, 2 FRA1, 3 BOV3, 4 flushing, 5 BEZ2
+    expect([fra.numeroFlushing, fra.numeroOrdem, bov.numeroFlushing, bov.numeroOrdem, bez.numeroFlushing, bez.numeroOrdem]).toEqual([1, 2, null, 3, 4, 5]);
     expect(fra.loteFlushing).toBe("FLBZ-01-191126");
+    expect(Number(fra.fubaKg)).toBe(320);
+    expect(Number(bez.fubaKg)).toBe(300);
     expect(fra.tipoFlushingNome).toBe("Flushing Bezerros");
     expect(Number(bov.quantidadeKg)).toBe(3000);
     expect(Number(bov.sacos)).toBe(60);
     expect(bov.limpezaPrevia).toBe(false);
     expect(bez.limpezaPrevia).toBe(true);
-    expect(bez.loteFlushing).toBe(codigoLoteFlushing("FLBO", 3, "19", "11", "26"));
+    expect(bez.loteFlushing).toBe("FLBO-04-191126");
     expect(bez.tipoFlushingCodigo).toBe("FLBO");
 
     const pdf = await pdfOrdemDia(rt.tenantId, o.id);
     expect(pdf!.subarray(0, 4).toString()).toBe("%PDF");
+
+    // kg realmente usado no flushing: registrado depois, só até o RT verificar; o resto do item não muda
+    await expect(registrarFlushingReal(monitor, bov.id, 350)).rejects.toThrow(/não encontrado/);
+    await registrarFlushingReal(monitor, bez.id, 342.5);
+    expect(Number((await prisma.ordemDiaItem.findUniqueOrThrow({ where: { id: bez.id } })).fubaRealKg)).toBe(342.5);
+    await expect(prisma.ordemDiaItem.update({ where: { id: bez.id }, data: { fubaKg: 1 } })).rejects.toThrow();
+    await conferirControle(rt, "ORDEM_DIA", o.id);
+    await expect(registrarFlushingReal(monitor, bez.id, 360)).rejects.toThrow(/verificada/);
   });
 
   it("exige o nº de batidas", async () => {

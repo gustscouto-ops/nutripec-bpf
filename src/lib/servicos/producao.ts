@@ -71,7 +71,7 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
           if (!item) throw new ErroNegocio("Item da Ordem do Dia não encontrado.");
           if (item.producao) throw new ErroNegocio("Este item da Ordem do Dia já foi produzido.");
           if (item.produtoId !== produto.id) throw new ErroNegocio("O produto não confere com o item da Ordem do Dia.");
-          itemOrdem = { id: item.id, sequencia: item.sequencia, quantidadeKg: num(item.quantidadeKg), dataOrdem: item.ordemDia.data };
+          itemOrdem = { id: item.id, sequencia: item.numeroOrdem ?? item.sequencia, quantidadeKg: num(item.quantidadeKg), dataOrdem: item.ordemDia.data };
         }
         const bateladaKg = num(produto.tamanhoBateladaKg);
         const totalKg = r3(input.quantidadeKg ?? (input.numeroBateladas ? bateladaKg * input.numeroBateladas : (itemOrdem?.quantidadeKg ?? 0)));
@@ -88,7 +88,7 @@ export async function registrarOrdem(ctx: Ctx, input: OrdemInput) {
             include: { reaproveitos: { where: { excluidoEm: null }, select: { flushingKg: true } } },
           });
           if (!disponivel) throw new ErroNegocio("Lote de flushing não encontrado.");
-          const saldoFl = num(disponivel.fubaKg) - disponivel.reaproveitos.reduce((s2, x) => s2 + num(x.flushingKg), 0);
+          const saldoFl = num(disponivel.fubaRealKg ?? disponivel.fubaKg) - disponivel.reaproveitos.reduce((s2, x) => s2 + num(x.flushingKg), 0);
           if (input.flushing.kg > saldoFl + 0.0005) throw new ErroNegocio(`Saldo insuficiente no flushing ${disponivel.loteFlushing} (saldo ${saldoFl.toFixed(3)} kg).`);
           if (disponivel.grupoFlushing != null && produto.grupoSensibilidade != null && disponivel.grupoFlushing !== produto.grupoSensibilidade) {
             throw new ErroNegocio(`O flushing ${disponivel.loteFlushing} é do grupo ${disponivel.grupoFlushing} e só volta para rações desse grupo (${produto.nome} é do grupo ${produto.grupoSensibilidade}).`);

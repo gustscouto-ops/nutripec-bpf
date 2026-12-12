@@ -15,7 +15,7 @@ export type ProdutoOrdem = {
   flushingNome: string | null;
   flushingCodigo: string | null;
 };
-type Linha = { chave: number; produtoId: string; batidas: number; sacariaKg: number };
+type Linha = { chave: number; produtoId: string; batidas: number; sacariaKg: number; fubaKg: string };
 
 const SACARIAS = [25, 30, 40, 50];
 let seq = 1;
@@ -59,7 +59,7 @@ export function FormOrdemDia({
       planejar(
         linhas.map((l) => {
           const p = porId.get(l.produtoId)!;
-          return { produtoId: l.produtoId, quantidadeKg: l.batidas * p.bateladaKg, grupo: p.grupo, pesoSacariaKg: l.sacariaKg };
+          return { produtoId: l.produtoId, quantidadeKg: l.batidas * p.bateladaKg, grupo: p.grupo, pesoSacariaKg: l.sacariaKg, fubaKg: numero(l.fubaKg) || null };
         }),
         porId.get(anterior)?.grupo ?? null,
         numero(fuba) || fubaPadrao,
@@ -81,7 +81,7 @@ export function FormOrdemDia({
     if (!p) return setErro("Escolha o produto / fórmula.");
     if (!(n > 0)) return setErro("Informe o nº de batidas.");
     const s = numero(sacaria) || p.pesoSacariaKg || 1;
-    setLinhas([...linhas, { chave: seq++, produtoId: p.id, batidas: n, sacariaKg: s }]);
+    setLinhas([...linhas, { chave: seq++, produtoId: p.id, batidas: n, sacariaKg: s, fubaKg: "" }]);
     setProdutoId("");
     setBatidas("1");
     setSacaria("");
@@ -105,7 +105,7 @@ export function FormOrdemDia({
           fubaPorLimpezaKg: numero(fuba) || null,
           ultimaRacaoAnteriorId: anterior || null,
           observacoes,
-          itens: linhas.map((l) => ({ produtoId: l.produtoId, batidas: l.batidas, sacariaKg: l.sacariaKg })),
+          itens: linhas.map((l, i) => ({ produtoId: l.produtoId, batidas: l.batidas, sacariaKg: l.sacariaKg, fubaKg: plano[i]?.limpezaPrevia ? numero(l.fubaKg) || null : null })),
         },
         monitorId,
         senha,
@@ -178,12 +178,12 @@ export function FormOrdemDia({
               const fl = flushingDe(i);
               return (
                 <tr key={l.chave}>
-                  <td className="font-semibold">{i + 1}º</td>
+                  <td className="font-semibold">{p?.numeroOrdem ?? i + 1}º</td>
                   <td>
                     {prod.rotulo}
                     <div className="text-xs text-slate-500">{prod.grupo != null ? `Grupo ${prod.grupo}` : "Sem grupo no PL 01"}</div>
                   </td>
-                  <td className="font-mono whitespace-nowrap">🔒 {String(i + 1).padStart(2, "0")}-{DD}{MM}{AA}</td>
+                  <td className="font-mono whitespace-nowrap">🔒 {String(p?.numeroOrdem ?? i + 1).padStart(2, "0")}-{DD}{MM}{AA}</td>
                   <td className="text-right tabular-nums">{kgFmt(l.batidas)}</td>
                   <td className="text-right tabular-nums">{kgFmt(p?.quantidadeKg ?? 0)}</td>
                   <td className="text-right tabular-nums">
@@ -193,8 +193,19 @@ export function FormOrdemDia({
                   <td>
                     {p?.limpezaPrevia ? (
                       <span className="font-semibold text-red-700">
-                        SIM ({fl.nome.toUpperCase()} • {codigoLoteFlushing(fl.codigo, i + 1, DD, MM, AA)})
-                        <div className="text-xs font-normal text-slate-600">{kgFmt(p.fubaKg)} kg, antes desta ração</div>
+                        SIM ({fl.nome.toUpperCase()} • {codigoLoteFlushing(fl.codigo, p.numeroFlushing ?? i + 1, DD, MM, AA)})
+                        <div className="mt-1 flex items-center gap-1 text-xs font-normal text-slate-600">
+                          {p.numeroFlushing}º da ordem, antes desta ração ·
+                          <input
+                            value={l.fubaKg}
+                            onChange={(e) => setLinhas(linhas.map((x) => (x.chave === l.chave ? { ...x, fubaKg: e.target.value } : x)))}
+                            placeholder={fuba}
+                            inputMode="decimal"
+                            className="campo h-7 w-20 px-2 text-right text-xs"
+                            aria-label="Quantidade de flushing (kg)"
+                          />
+                          kg
+                        </div>
                       </span>
                     ) : (
                       <span className="text-emerald-700">NÃO</span>
@@ -234,7 +245,7 @@ export function FormOrdemDia({
               {produtos.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
             </select>
           </Campo>
-          <Campo rotulo="Quantidade de cada flushing (kg)">
+          <Campo rotulo="Quantidade padrão de cada flushing (kg)" ajuda="Pode mudar em cada flushing na tabela. O kg realmente usado é registrado depois, na ordem salva.">
             <input value={fuba} onChange={(e) => setFuba(e.target.value)} inputMode="decimal" className="campo" />
           </Campo>
           <div className="sm:col-span-2">

@@ -139,7 +139,7 @@ describe("Ordem do Dia → Produção → Venda Direta → rastreabilidade", () 
     expect(o.dataValidade).not.toBeNull();
     // lote do produto = nº da ordem com 2 casas + data da produção (DDMMAA)
     const [a, m, d] = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).split("-");
-    expect(o.codigoLoteProduzido).toBe(`01-${d}${m}${a.slice(2)}`);
+    expect(o.codigoLoteProduzido).toBe(`02-${d}${m}${a.slice(2)}`);
     await expect(
       registrarOrdem(monitor, { produtoId: prod.EQ1, turno: "MANHA", ordemDiaItemId: itemEq, consumos: [{ loteMateriaPrimaId: lote.MIL, quantidadeKg: 1400 }, { loteMateriaPrimaId: lote.SOJ, quantidadeKg: 600 }] }),
     ).rejects.toThrow(/já foi produzid/);
