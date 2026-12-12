@@ -8,6 +8,8 @@ import type { Frequencia } from "@prisma/client";
  */
 
 const C = (id: string, rotulo: string, extra: Partial<CampoRq> = {}): CampoRq => ({ id, rotulo, tipo: "conformidade", ...extra });
+/** Item SIM / NÃO (sem N.A), como nas fichas da fábrica que só têm essas duas colunas. */
+const S = (id: string, rotulo: string): CampoRq => ({ id, rotulo, tipo: "conformidade", semNa: true });
 const T = (id: string, rotulo: string, extra: Partial<CampoRq> = {}): CampoRq => ({ id, rotulo, tipo: "texto", ...extra });
 
 /** Registro 02 — Controle de Entrada de Matéria-Prima: os 11 itens da ficha da fábrica (SIM / NÃO / N.A) e a umidade. */
@@ -88,18 +90,23 @@ export const CATALOGO_POPS: PopCatalogo[] = [
       },
       {
         codigoRq: "RQ 04",
-        titulo: "Armazenamento de Matérias-Primas, Embalagens e Produto Acabado",
-        frequencia: "SEMANAL",
+        titulo: "Armazenamento de Matérias-Primas e Embalagens",
+        frequencia: "QUINZENAL",
         orientacoes:
-          "Matérias-primas e produtos acabados identificados e armazenados em separado, com PEPS e respeito à validade. Embalagens em área específica e, na área de envase, apenas as de uso imediato (IN 04/2007, 4.3.3, 4.3.4, 6.2.5, 6.5 e 6.8).",
+          "Verificar a cada 15 dias os silos, os depósitos de matéria-prima ensacada e de embalagens. Qualquer anotação fora dos padrões: preencher o relatório de não conformidade (IN 04/2007, 4.3.3, 4.4.1, 6.2.5, 6.5 e 6.8).",
         campos: [
-          C("identificacao_separada", "MPs e produtos acabados identificados e armazenados em separado (6.2.5)"),
-          C("paletes", "Sobre paletes/estrados, afastados das paredes, em bom estado (4.4.1)"),
-          C("peps", "PEPS respeitado e nenhum produto vencido no estoque (6.8.2)"),
-          C("sacaria_vazia", "Embalagens vazias em área específica e protegidas; só as de uso imediato no envase (6.5)"),
-          C("nao_aprovados", "Local de não aprovados, devolvidos e recolhidos identificado e separado (4.3.4 e 4.3.24)"),
-          C("medicamentos", "Medicamentos em área exclusiva, identificada e de acesso restrito, quando houver (4.3.3)"),
-          { id: "temperatura_deposito", rotulo: "Temperatura do depósito de medicamentos", tipo: "numerico", unidade: "°C", max: 30, obrigatorio: false, ajuda: "Deixe em branco se a fábrica não usa medicamentos." },
+          T("local", "Local"),
+          S("silos_higiene", "Os silos de estocagem da matéria-prima a granel estão em boas condições de higiene e conservação?"),
+          S("silos_identificados", "Os silos de estocagem da matéria-prima a granel estão devidamente identificados, sendo exclusiva a estocagem por variedade?"),
+          S("ensacada_arejado", "A matéria-prima ensacada está acondicionada em local arejado e protegido contra contaminações?"),
+          S("ensacada_separada", "A matéria-prima ensacada está acondicionada separadamente quanto à sua variedade e seu local identificado?"),
+          S("ensacada_organizada", "A matéria-prima ensacada está acondicionada de maneira organizada, afastada do piso e paredes?"),
+          S("deposito_mp_higiene", "O depósito de matéria-prima ensacada apresenta condições higiênico-sanitárias satisfatórias?"),
+          S("deposito_exclusivo", "Os depósitos de matéria-prima estão sendo utilizados exclusivamente para seu fim, não havendo estocagem de outros produtos ou materiais?"),
+          S("pvps", "Os produtos armazenados têm sua liberação preferencial quanto ao PVPS (Primeiro que Vence, Primeiro que Sai)?"),
+          S("embalagens_local", "As embalagens estão acondicionadas em local identificado, arejado e protegido contra contaminações?"),
+          S("embalagens_organizadas", "As embalagens estão acondicionadas de maneira organizada, afastadas do piso e paredes?"),
+          S("deposito_embalagens_higiene", "O depósito de embalagens apresenta condições higiênico-sanitárias satisfatórias?"),
         ],
       },
     ],

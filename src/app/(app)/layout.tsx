@@ -43,6 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const todos: ItemMenu[] = [
     { href: "/", rotulo: "Painel", icone: "painel" },
     { href: "/tarefas", rotulo: "Tarefas do dia", icone: "tarefas", contador: atrasadas || undefined },
+    ...(pode(ctx, "operacao:registrar") ? [{ href: "/lancamentos", rotulo: "Alterar lançamentos", icone: "tarefas" } as ItemMenu] : []),
     { secao: "Auto controles" },
     ...autoControles,
     { secao: "Cadastros" },

@@ -9,19 +9,23 @@ import { data, dataHora } from "@/lib/formato";
 import { codigoFicha } from "@/lib/servicos/fornecedor";
 import { arquivadaAte, CRITERIOS, LIMITE_FALTAS, ROTULO_NOTA, ROTULO_REGISTRO_MAPA, type IdCriterio, type ItemAvaliacao, type Nota, type RegistroMapa } from "@/lib/servicos/avaliacao-fornecedor";
 import { exclusaoDe } from "@/lib/servicos/controles";
+import { historicoCorrecoes } from "@/lib/servicos/correcao";
+import { Alerta } from "@/components/ui";
 import { TabelaFaltas, TabelaPenalidades } from "../tabela-faltas";
 
 export const metadata = { title: "Avaliação de Fornecedor (RQ 03)" };
 
-export default async function AvaliacaoDetalhe({ params }: { params: Promise<{ id: string }> }) {
+export default async function AvaliacaoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ alterado?: string }> }) {
   const { id } = await params;
+  const { alterado } = await searchParams;
   const ctx = await exigirCtx();
   if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Avaliação de Fornecedor (RQ 03)" lancar={{ href: "/avaliacao-fornecedores", rotulo: "Voltar à avaliação dos fornecedores" }} />;
   const a = await prisma.avaliacaoFornecedor.findFirst({ where: { id, tenantId: ctx.tenantId }, include: { fornecedor: true } });
   if (!a) notFound();
-  const [verificacao, exclusao] = await Promise.all([
+  const [verificacao, exclusao, historico] = await Promise.all([
     prisma.controleVerificacao.findUnique({ where: { tipo_registroId: { tipo: "AVALIACAO_FORNECEDOR", registroId: a.id } } }),
     exclusaoDe("AVALIACAO_FORNECEDOR", a.id),
+    historicoCorrecoes("AVALIACAO_FORNECEDOR", a.id),
   ]);
   const itens = a.itens as unknown as ItemAvaliacao[];
   const reprovado = a.resultado === "REPROVADO";
@@ -35,6 +39,7 @@ export default async function AvaliacaoDetalhe({ params }: { params: Promise<{ i
         acoes={<a href={`/api/avaliacao-fornecedores/${a.id}/pdf`} target="_blank" className="btn-primario">PDF da avaliação</a>}
       />
       <AvisoExcluido exclusao={exclusao} />
+      {alterado && <Alerta tipo="sucesso">Avaliação alterada e assinada de novo pelo Monitorado por. Aguarda a conferência do RT.</Alerta>}
       <section className="cartao">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="text-xl font-bold">{a.fornecedor.razaoSocial}</div>
@@ -75,12 +80,12 @@ export default async function AvaliacaoDetalhe({ params }: { params: Promise<{ i
           itens={[
             ["Assinado por", a.nome],
             ["Perfil", ROTULO_PERFIL[a.perfil]],
-            ["Data/hora", dataHora(a.dataHora)],
+            ["Data/hora", dataHora(a.alteradoEm ?? a.dataHora)],
             ["Hash SHA-256 do conteúdo", <span key="h" className="font-mono text-xs break-all">{a.hash}</span>],
           ]}
         />
       </section>
-      <BlocoControle ctx={ctx} tipo="AVALIACAO_FORNECEDOR" id={a.id} autorId={a.userId} verificacao={verificacao} excluido={!!a.excluidoEm} voltarPara="/avaliacao-fornecedores" />
+      <BlocoControle ctx={ctx} tipo="AVALIACAO_FORNECEDOR" id={a.id} autorId={a.userId} verificacao={verificacao} excluido={!!a.excluidoEm} voltarPara="/avaliacao-fornecedores" alterarHref={`/avaliacao-fornecedores/${a.id}/alterar`} historico={historico} />
     </div>
   );
 }

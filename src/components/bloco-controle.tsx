@@ -4,7 +4,8 @@ import { pode, ROTULO_PERFIL } from "@/lib/permissions";
 import { podeExcluir, type TipoControle } from "@/lib/servicos/controles";
 import { dataHora } from "@/lib/formato";
 import { Alerta, Dl, Selo } from "./ui";
-import { ConferirControle, ExcluirControle } from "./controle-acoes";
+import { ConferirControle, ExcluirControle, LiberarCorrecao } from "./controle-acoes";
+import { podeAlterar, podeLiberar, type HistoricoCorrecoes } from "@/lib/servicos/correcao";
 import { VerificarRq } from "./verificacao-rq";
 
 type Verificacao = Pick<ControleVerificacao | RqVerificacao, "nome" | "perfil" | "registroProfissional" | "dataHora" | "parecer" | "hash">;
@@ -34,6 +35,8 @@ export function BlocoControle({
   naoConforme,
   bloqueioExclusao,
   voltarPara,
+  alterarHref,
+  historico,
 }: {
   ctx: Ctx;
   tipo: TipoControle;
@@ -45,10 +48,19 @@ export function BlocoControle({
   naoConforme?: boolean;
   bloqueioExclusao?: string;
   voltarPara?: string;
+  /** Tela de alteração do registro (RQs): aparece enquanto o verificador não assinou ou depois que ele libera. */
+  alterarHref?: string;
+  historico?: HistoricoCorrecoes;
 }) {
   const v = verificacao;
   const excluir = podeExcluir(ctx, { autorId, verificado: !!v, excluido });
   const ehRq = tipo === "RQ" || tipo === "ENTRADA_MP";
+  const tipoCorrecao = ehRq ? "RQ" : tipo === "AVALIACAO_FORNECEDOR" ? "AVALIACAO_FORNECEDOR" : null;
+  const situacao = { verificado: !!v, excluido };
+  const eventos = [
+    ...(historico?.correcoes ?? []).map((c) => ({ quando: c.dataHora, texto: `${c.versao}ª alteração por ${c.nome}: ${c.motivo}` })),
+    ...(historico?.liberacoes ?? []).map((l) => ({ quando: l.dataHora, texto: `Liberado para correção por ${l.nome}: ${l.motivo}` })),
+  ].sort((a, b) => a.quando.getTime() - b.quando.getTime());
   return (
     <section className="cartao nao-imprimir scroll-mt-20 space-y-4" id="conferencia">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -71,13 +83,32 @@ export function BlocoControle({
       ) : (
         <ConferirControle tipo={tipo} id={id} />
       )}
+      {tipoCorrecao && alterarHref && podeAlterar(ctx, situacao) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <a href={alterarHref} className="btn-secundario">Alterar registro</a>
+          <span className="text-xs text-slate-500">O monitor pode alterar até o verificador assinar.</span>
+        </div>
+      )}
+      {tipoCorrecao && podeLiberar(ctx, situacao) && <LiberarCorrecao tipo={tipoCorrecao} id={id} />}
+      {eventos.length > 0 && (
+        <div>
+          <div className="mb-1 text-sm font-semibold">Histórico de alterações</div>
+          <ul className="space-y-1 text-sm text-slate-600">
+            {eventos.map((e, i) => (
+              <li key={i}>
+                {dataHora(e.quando)} · {e.texto}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {excluir &&
         (bloqueioExclusao ? (
           <p className="text-sm text-slate-500">{bloqueioExclusao}</p>
         ) : (
           <ExcluirControle tipo={tipo === "ENTRADA_MP" ? "RQ" : tipo} id={id} assinado={!!v} voltarPara={voltarPara} />
         ))}
-      {!excluir && !excluido && v && <p className="text-xs text-slate-500">Controle assinado pelo verificador: somente o RT pode excluir.</p>}
+      {!excluir && !excluido && v && <p className="text-xs text-slate-500">Controle assinado pelo verificador: somente o RT pode excluir{tipoCorrecao ? " ou liberar para correção" : ""}.</p>}
     </section>
   );
 }

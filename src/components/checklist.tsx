@@ -48,21 +48,23 @@ export function Checklist({
             </div>
 
             {c.tipo === "conformidade" && (
-              <div className={compacto ? "flex shrink-0 gap-1.5 self-end sm:self-auto" : "grid grid-cols-3 gap-2"}>
+              <div className={compacto ? "flex shrink-0 gap-1.5 self-end sm:self-auto" : `grid ${c.semNa ? "grid-cols-2" : "grid-cols-3"} gap-2`}>
                 {(
                   [
                     ["C", rotulos[0], "bg-emerald-600 text-white border-emerald-600"],
                     ["NC", rotulos[1], "bg-red-600 text-white border-red-600"],
                     ["NA", rotulos[2], "bg-slate-600 text-white border-slate-600"],
                   ] as const
-                ).map(([v, rot, ativo]) => (
+                )
+                  .filter(([v]) => !(c.semNa && v === "NA"))
+                  .map(([v, rot, ativo]) => (
                   <button
                     key={v}
                     type="button"
                     onClick={() => set(c.id, { valor: v })}
                     className={`${compacto ? "h-8 w-14 text-xs" : "min-h-12 px-2 text-sm"} rounded-lg border-2 font-semibold transition ${r.valor === v ? ativo : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`}
                   >
-                    {rot}
+                    {c.semNa ? { C: "SIM", NC: "NÃO", NA: rot }[v] : rot}
                   </button>
                 ))}
               </div>

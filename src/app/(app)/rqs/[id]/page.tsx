@@ -6,20 +6,21 @@ import { notFound, redirect } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ROTULO_PERFIL } from "@/lib/permissions";
-import { CODIGO_RQ_RECEBIMENTO } from "@/lib/servicos/rq";
+import { CODIGO_RQ_RECEBIMENTO, RQS_GUARDA_DOIS_ANOS, rqArquivadoAte } from "@/lib/servicos/rq";
 import { COR_STATUS_NC, ROTULO_STATUS_NC } from "@/lib/servicos/nc";
 import type { CampoRq, Respostas } from "@/lib/rq/campos";
 import { Alerta, Cabecalho, Dl, Selo } from "@/components/ui";
-import { dataHora } from "@/lib/formato";
+import { data, dataHora } from "@/lib/formato";
 import { AvisoExcluido, BlocoControle } from "@/components/bloco-controle";
 import { exclusaoDe } from "@/lib/servicos/controles";
+import { historicoCorrecoes } from "@/lib/servicos/correcao";
 
 export const metadata = { title: "Registro da qualidade" };
 const ROT: Record<string, string> = { C: "Conforme", NC: "Não conforme", NA: "N/A" };
 
-export default async function RqDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
+export default async function RqDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string; alterado?: string }> }) {
   const { id } = await params;
-  const { novo } = await searchParams;
+  const { novo, alterado } = await searchParams;
   const ctx = await exigirCtx();
   if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Registro da qualidade" novo={!!novo} />;
   const rq = await prisma.rqExecucao.findFirst({
@@ -31,7 +32,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
   const campos = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[];
   const respostas = rq.respostas as unknown as Respostas;
   const periodo = (rq.cabecalho as { periodo?: string }).periodo;
-  const exclusao = await exclusaoDe("RQ", rq.id);
+  const [exclusao, historico] = await Promise.all([exclusaoDe("RQ", rq.id), historicoCorrecoes("RQ", rq.id)]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -41,6 +42,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
         acoes={<a href={`/api/rq/${rq.id}/pdf`} target="_blank" className="btn-primario">Baixar PDF assinado</a>}
       />
       <AvisoExcluido exclusao={exclusao} />
+      {alterado && <Alerta tipo="sucesso">Registro alterado e assinado de novo pelo Monitorado por. Aguarda a conferência do RT.</Alerta>}
       {novo && (
         <Alerta tipo={rq.status === "CONFORME" ? "sucesso" : "aviso"}>
           Registro assinado.{rq.naoConformidades.length > 0 && ` ${rq.naoConformidades.length} não conformidade(s) aberta(s) para tratamento do RT.`}
@@ -52,7 +54,15 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
           {rq.atrasado && <Selo cor="amarelo">Preenchido fora do prazo</Selo>}
           <Selo>formulário rev. {String(rq.versaoModelo).padStart(2, "0")}</Selo>
         </div>
-        <Dl itens={[["Referência", periodo ?? "—"], ["Monitorado por", `${rq.nomeAssinatura} (${ROTULO_PERFIL[rq.perfilAssinatura]})`], ["Data/hora", dataHora(rq.dataHoraExecucao)]]} />
+        <Dl
+          itens={[
+            ["Referência", periodo ?? "—"],
+            ["Monitorado por", `${rq.nomeAssinatura} (${ROTULO_PERFIL[rq.perfilAssinatura]})`],
+            ["Data/hora", dataHora(rq.dataHoraExecucao)],
+            ...(RQS_GUARDA_DOIS_ANOS.includes(codigoAtual(rq.codigoRq)) ? [["Arquivado até", `${data(rqArquivadoAte(rq.dataHoraExecucao))} (exclusão automática depois de 2 anos)`] as [string, string]] : []),
+            ...(rq.alteradoEm ? [["Última alteração", `${dataHora(rq.alteradoEm)} (${rq.correcoes}ª)`] as [string, string]] : []),
+          ]}
+        />
       </section>
 
       <section className="cartao">
@@ -66,7 +76,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
                 <div className="flex items-start justify-between gap-3">
                   <span>{c.rotulo}</span>
                   <Selo cor={nc ? "vermelho" : r?.valor === "NA" ? "cinza" : "verde"}>
-                    {c.tipo === "conformidade" ? (ROT[String(r?.valor)] ?? "—") : `${r?.valor ?? "—"} ${c.unidade ?? ""}`}
+                    {c.tipo === "conformidade" ? ((c.semNa ? { C: "SIM", NC: "NÃO" }[String(r?.valor)] : ROT[String(r?.valor)]) ?? "—") : `${r?.valor ?? "—"} ${c.unidade ?? ""}`}
                   </Selo>
                 </div>
                 {nc && (
@@ -83,17 +93,36 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
       </section>
 
       {rq.naoConformidades.length > 0 && (
-        <section className="cartao">
-          <h2 className="mb-3 font-semibold">Não conformidades abertas por este registro</h2>
-          <ul className="space-y-2">
-            {rq.naoConformidades.map((n) => (
-              <li key={n.id} className="flex items-center justify-between gap-2">
-                <Link href={`/nao-conformidades/${n.id}`} className="link">NC {String(n.numero).padStart(4, "0")} — {n.titulo}</Link>
-                <Selo cor={COR_STATUS_NC[n.status]}>{ROTULO_STATUS_NC[n.status]}</Selo>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <details className="cartao" open>
+          <summary className="cursor-pointer font-semibold">Quadro das não conformidades encontradas ({rq.naoConformidades.length})</summary>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-slate-500 uppercase">
+                <tr>
+                  <th className="py-2 pr-3">NC</th>
+                  <th className="py-2 pr-3">Não conformidade</th>
+                  <th className="py-2 pr-3">Ação imediata</th>
+                  <th className="py-2">Situação</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rq.naoConformidades.map((n) => (
+                  <tr key={n.id}>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      <Link href={`/nao-conformidades/${n.id}`} className="link">{String(n.numero).padStart(4, "0")}</Link>
+                    </td>
+                    <td className="py-2 pr-3">
+                      <div className="font-medium">{n.titulo}</div>
+                      <div className="text-slate-600">{n.descricao}</div>
+                    </td>
+                    <td className="py-2 pr-3">{n.acaoImediata}</td>
+                    <td className="py-2"><Selo cor={COR_STATUS_NC[n.status]}>{ROTULO_STATUS_NC[n.status]}</Selo></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
 
       {rq.fotos.length > 0 && (
@@ -124,6 +153,8 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
         excluido={!!rq.excluidoEm}
         naoConforme={rq.status === "NAO_CONFORME"}
         voltarPara="/rqs"
+        alterarHref={`/rqs/${rq.id}/alterar`}
+        historico={historico}
       />
     </div>
   );

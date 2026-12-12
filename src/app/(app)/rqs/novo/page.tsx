@@ -10,6 +10,7 @@ import type { CampoRq } from "@/lib/rq/campos";
 import { ROTULO_FREQUENCIA } from "@/lib/rq/catalogo";
 import { Alerta } from "@/components/ui";
 import { FormRq } from "./form";
+import { assinantesDaEmpresa } from "@/lib/servicos/fornecedor";
 
 export const metadata = { title: "Registrar RQ" };
 
@@ -31,7 +32,7 @@ export default async function NovoRq({ searchParams }: { searchParams: Promise<{
   } catch (e) {
     return <Alerta>{(e as Error).message}</Alerta>;
   }
-  const its = await itsEfetivas(ctx.tenantId, modelo.popId);
+  const [its, pessoas] = await Promise.all([itsEfetivas(ctx.tenantId, modelo.popId), assinantesDaEmpresa(ctx.tenantId)]);
 
   return (
     <FormRq
@@ -42,6 +43,8 @@ export default async function NovoRq({ searchParams }: { searchParams: Promise<{
       usuario={ctx.nome}
       lancamento={!ehAdminRt(ctx)}
       chaveRascunho={`rascunho-${modelo.codigoRq}-${referencia.chave}-${ctx.tenantId}-${ctx.userId}`}
+      monitores={pessoas.monitores}
+      usuarioId={ctx.userId}
       its={its.filter((i) => i.ativo).map((i) => ({ id: i.id, codigo: i.codigo, titulo: i.titulo }))}
     />
   );

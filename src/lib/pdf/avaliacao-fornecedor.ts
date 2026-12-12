@@ -98,7 +98,7 @@ export async function pdfAvaliacaoFornecedor(tenantId: string, id: string): Prom
 
   assinaturas(
     doc,
-    { nome: a.nome, perfil: ROTULO_PERFIL[a.perfil], registro: a.registroProfissional, dataHora: a.dataHora, hash: a.hash, ip: a.ip },
+    { nome: a.nome, perfil: ROTULO_PERFIL[a.perfil], registro: a.registroProfissional, dataHora: a.alteradoEm ?? a.dataHora, hash: a.hash, ip: a.ip },
     v ? { nome: v.nome, perfil: ROTULO_PERFIL[v.perfil], registro: v.registroProfissional, dataHora: v.dataHora, hash: v.hash, ip: v.ip, parecer: v.parecer } : null,
   );
 

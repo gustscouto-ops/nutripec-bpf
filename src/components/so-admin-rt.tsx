@@ -16,6 +16,7 @@ export function SoAdminRt({ titulo, novo, lancar }: { titulo: string; novo?: boo
       <div className="flex flex-wrap gap-2">
         {lancar && <BotaoLink href={lancar.href}>{lancar.rotulo}</BotaoLink>}
         <BotaoLink href="/tarefas" variante="secundario">Tarefas do dia</BotaoLink>
+        <BotaoLink href="/lancamentos" variante="secundario">Alterar lançamentos</BotaoLink>
       </div>
     </div>
   );

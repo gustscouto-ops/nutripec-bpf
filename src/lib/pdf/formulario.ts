@@ -357,7 +357,7 @@ export function marcaDagua(doc: Doc, paginas: number[]) {
 }
 
 /** Avaliação no modelo da ficha da fábrica (RQ 02): Item | AVALIAÇÃO | SIM | NÃO | N.A, com X na coluna marcada. */
-export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas) {
+export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas, opcoes: { semNa?: boolean } = {}) {
   const marca = (r: string | number | null | undefined, v: string): Celula =>
     r === v ? { texto: "X", negrito: true, cor: v === "NC" ? VERMELHO : PRETO, alinhar: "center" } : "";
   grade(
@@ -367,11 +367,13 @@ export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas) 
       { titulo: "AVALIAÇÃO", peso: 6.2 },
       { titulo: "SIM", peso: 0.75, alinhar: "center" },
       { titulo: "NÃO", peso: 0.75, alinhar: "center" },
-      { titulo: "N.A", peso: 0.75, alinhar: "center" },
+      ...(opcoes.semNa ? [] : [{ titulo: "N.A", peso: 0.75, alinhar: "center" as const }]),
     ],
     campos.map((c, i) => {
       const v = respostas[c.id]?.valor;
-      return [{ texto: String(i + 1).padStart(2, "0"), negrito: true, alinhar: "center" }, c.rotulo, marca(v, "C"), marca(v, "NC"), marca(v, "NA")];
+      const linha: Celula[] = [{ texto: String(i + 1).padStart(2, "0"), negrito: true, alinhar: "center" }, c.rotulo, marca(v, "C"), marca(v, "NC")];
+      if (!opcoes.semNa) linha.push(marca(v, "NA"));
+      return linha;
     }),
     { alturaMin: 16 },
   );

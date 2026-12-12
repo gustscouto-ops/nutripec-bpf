@@ -391,6 +391,9 @@ model RqExecucao {
   hashAssinatura   String    @map("hash_assinatura") // SHA-256 do conteúdo assinado
   ipOrigem         String?   @map("ip_origem")
   pdfUrl           String?   @map("pdf_url")
+  // Correção pelo monitor (antes da assinatura do verificador, ou depois que ele libera): versão anterior em controle_correcoes
+  alteradoEm       DateTime? @map("alterado_em")
+  correcoes        Int       @default(0)
   // Exclusão (motivo e responsável em controle_exclusoes, imutável). O registro excluído sai das listas e dos saldos.
   excluidoEm       DateTime? @map("excluido_em")
 
@@ -965,6 +968,8 @@ model AvaliacaoFornecedor {
   hash                 String
   ip                   String?
   sessaoUserId         String    @map("sessao_user_id")
+  alteradoEm           DateTime? @map("alterado_em")
+  correcoes            Int       @default(0)
   excluidoEm           DateTime? @map("excluido_em")
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id])
@@ -1060,4 +1065,45 @@ model ManualBpfAnexoAssinatura {
 
   @@unique([anexoId, papel])
   @@map("manual_bpf_anexo_assinaturas")
+}
+
+/// Correção de um registro pelo monitor (imutável): guarda o conteúdo e a assinatura anteriores à alteração.
+model ControleCorrecao {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  tipo       String // RQ | AVALIACAO_FORNECEDOR
+  registroId String   @map("registro_id")
+  versao     Int // 1ª, 2ª... correção do registro
+  anterior   Json // conteúdo e assinatura antes da correção
+  motivo     String
+  userId     String   @map("user_id")
+  nome       String
+  perfil     Perfil
+  dataHora   DateTime @default(now()) @map("data_hora")
+  hash       String
+  ip         String?
+
+  @@unique([tipo, registroId, versao])
+  @@index([tenantId])
+  @@map("controle_correcoes")
+}
+
+/// Liberação para correção dada pelo verificador (imutável): guarda a assinatura do verificador que deixou de valer.
+model ControleLiberacao {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  tipo        String // RQ | AVALIACAO_FORNECEDOR
+  registroId  String   @map("registro_id")
+  verificacao Json // assinatura do verificador retirada
+  motivo      String
+  userId      String   @map("user_id")
+  nome        String
+  perfil      Perfil
+  dataHora    DateTime @default(now()) @map("data_hora")
+  hash        String
+  ip          String?
+
+  @@index([tipo, registroId])
+  @@index([tenantId])
+  @@map("controle_liberacoes")
 }

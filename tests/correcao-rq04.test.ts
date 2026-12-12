@@ -1,0 +1,135 @@
+/**
+ * RQ 04 — Armazenamento de Matérias-Primas e Embalagens (SIM / NÃO) e a regra de correção de todas as RQs:
+ * o monitor altera até o verificador assinar; depois, só com a liberação para correção dada pelo RT.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { prisma } from "@/lib/db";
+import type { Ctx } from "@/lib/auth";
+import { sincronizarCatalogo } from "@/lib/rq/sincronizar";
+import { avaliarRespostas, type CampoRq } from "@/lib/rq/campos";
+import { excluirRqsVencidos, modeloEfetivo, registrarExecucaoRq } from "@/lib/servicos/rq";
+import { verificarRq } from "@/lib/servicos/verificacao";
+import { corrigirAvaliacao, corrigirRq, lancamentosAlteraveis, liberarParaCorrecao } from "@/lib/servicos/correcao";
+import { registrarAvaliacao } from "@/lib/servicos/avaliacao-fornecedor";
+import { conferirControle } from "@/lib/servicos/controles";
+import { pdfRq } from "@/lib/pdf/rq";
+
+const uid = randomUUID().slice(0, 8);
+let rt: Ctx;
+let monitorCtx: Ctx;
+let monitor: { userId: string; nome: string; perfil: Ctx["perfil"] };
+let modeloId: string;
+let campos: CampoRq[];
+
+const itensSim = () => Object.fromEntries(campos.filter((c) => c.tipo === "conformidade").map((c) => [c.id, { valor: "C" }]));
+const respostas = (extra: Record<string, unknown> = {}) => ({ local: { valor: "Galpão 1 e silos" }, ...itensSim(), ...extra }) as never;
+let semana = 0;
+const registrar = (r = respostas()) => {
+  const d = new Date();
+  d.setDate(d.getDate() - 15 * ++semana);
+  return registrarExecucaoRq(monitorCtx, { modeloId, referencia: d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }), respostas: r, observacoes: null, fotos: [] }, { monitor });
+};
+
+beforeAll(async () => {
+  await sincronizarCatalogo(prisma);
+  const tenant = await prisma.tenant.create({ data: { razaoSocial: `RQ04 ${uid}`, cnpj: `rq04-${uid}`, createdAt: new Date("2020-01-01") } });
+  const u1 = await prisma.user.create({ data: { nome: "RT Armazém", email: `rt04-${uid}@teste`, senhaHash: "x" } });
+  const u2 = await prisma.user.create({ data: { nome: "Monitor Armazém", email: `mo04-${uid}@teste`, senhaHash: "x" } });
+  await prisma.membership.create({ data: { userId: u1.id, tenantId: tenant.id, perfil: "RT" } });
+  await prisma.membership.create({ data: { userId: u2.id, tenantId: tenant.id, perfil: "MONITOR" } });
+  rt = { userId: u1.id, nome: "RT Armazém", tenantId: tenant.id, tenantNome: "RQ04", perfil: "RT", ip: null };
+  monitorCtx = { userId: u2.id, nome: "Monitor Armazém", tenantId: tenant.id, tenantNome: "RQ04", perfil: "MONITOR", ip: null };
+  monitor = { userId: u2.id, nome: "Monitor Armazém", perfil: "MONITOR" };
+  const m = (await modeloEfetivo(tenant.id, "RQ 04"))!;
+  modeloId = m.id;
+  campos = m.campos as unknown as CampoRq[];
+});
+
+afterAll(() => prisma.$disconnect());
+
+describe("RQ 04 — Armazenamento de Matérias-Primas e Embalagens", () => {
+  it("segue a ficha: quinzenal, Local e 11 itens só com SIM / NÃO", async () => {
+    const m = (await modeloEfetivo(rt.tenantId, "RQ 04"))!;
+    expect(m.titulo).toBe("Armazenamento de Matérias-Primas e Embalagens");
+    expect(m.frequencia).toBe("QUINZENAL");
+    expect(campos[0].id).toBe("local");
+    expect(campos.filter((c) => c.tipo === "conformidade" && c.semNa)).toHaveLength(11);
+    expect(avaliarRespostas(campos, respostas({ pvps: { valor: "NA" } })).erros.pvps).toMatch(/SIM ou NÃO/);
+  });
+
+  it("NÃO abre NC e o PDF sai com a marca d'água até o RT assinar", async () => {
+    const { execucao, ncs } = await registrar(respostas({ pvps: { valor: "NC", descricaoNc: "Lote novo na frente do antigo", acaoCorretiva: "Reorganizado o estoque" } }));
+    expect(execucao.status).toBe("NAO_CONFORME");
+    expect(execucao.nomeAssinatura).toBe("Monitor Armazém");
+    expect(ncs).toHaveLength(1);
+    const pdf = await pdfRq(rt.tenantId, execucao.id);
+    expect(pdf!.subarray(0, 4).toString()).toBe("%PDF");
+  });
+});
+
+describe("Correção dos registros (todas as RQs)", () => {
+  it("monitor altera antes da assinatura do RT; a versão anterior fica guardada", async () => {
+    const { execucao } = await registrar();
+    const { execucao: alterado, ncs } = await corrigirRq(
+      monitorCtx,
+      execucao.id,
+      { respostas: respostas({ ensacada_organizada: { valor: "NC", descricaoNc: "Sacaria encostada na parede", acaoCorretiva: "Afastada da parede" } }), motivo: "Item 05 marcado errado" },
+      monitor,
+    );
+    expect(alterado.status).toBe("NAO_CONFORME");
+    expect(alterado.correcoes).toBe(1);
+    expect(alterado.hashAssinatura).not.toBe(execucao.hashAssinatura);
+    expect(ncs).toHaveLength(1);
+    const c = await prisma.controleCorrecao.findFirstOrThrow({ where: { registroId: execucao.id } });
+    expect((c.anterior as { status: string }).status).toBe("CONFORME");
+    // a versão guardada não muda, e o RQ não muda fora da correção
+    await expect(prisma.controleCorrecao.update({ where: { id: c.id }, data: { motivo: "x" } })).rejects.toThrow(/imutável/);
+    await expect(prisma.rqExecucao.update({ where: { id: execucao.id }, data: { observacoes: "mexido" } })).rejects.toThrow(/não pode ser alterado/);
+  });
+
+  it("depois da assinatura do RT ninguém altera; o RT libera e o monitor corrige", async () => {
+    const { execucao } = await registrar();
+    await verificarRq(rt, execucao.id, "Conferido");
+    await expect(corrigirRq(monitorCtx, execucao.id, { respostas: respostas(), motivo: "Ajuste no local" }, monitor)).rejects.toThrow(/libere para correção/);
+    await expect(liberarParaCorrecao(monitorCtx, "RQ", execucao.id, "Corrigir o local")).rejects.toThrow(/Somente o verificador/);
+    await expect(prisma.rqVerificacao.deleteMany({ where: { rqExecucaoId: execucao.id } })).rejects.toThrow(/imutável/);
+
+    await liberarParaCorrecao(rt, "RQ", execucao.id, "Corrigir o local verificado");
+    expect(await prisma.rqVerificacao.findUnique({ where: { rqExecucaoId: execucao.id } })).toBeNull();
+    const lib = await prisma.controleLiberacao.findFirstOrThrow({ where: { registroId: execucao.id } });
+    expect((lib.verificacao as { nome: string }).nome).toBe("RT Armazém");
+    const lista = await lancamentosAlteraveis(monitorCtx);
+    expect(lista.find((l) => l.id === execucao.id)?.liberacao?.motivo).toBe("Corrigir o local verificado");
+
+    await corrigirRq(monitorCtx, execucao.id, { respostas: respostas({ local: { valor: "Galpão 2" } }), motivo: "Local corrigido" }, monitor);
+    expect((await lancamentosAlteraveis(monitorCtx)).find((l) => l.id === execucao.id)?.liberacao).toBeNull();
+    await verificarRq(rt, execucao.id, "Conferido de novo");
+    await expect(corrigirRq(monitorCtx, execucao.id, { respostas: respostas(), motivo: "Mais uma" }, monitor)).rejects.toThrow(/libere para correção/);
+    expect((await lancamentosAlteraveis(monitorCtx)).some((l) => l.id === execucao.id)).toBe(false);
+  });
+
+  it("vale também para a avaliação anual do fornecedor (RQ 03)", async () => {
+    const f = await prisma.fornecedor.create({ data: { tenantId: rt.tenantId, razaoSocial: "Forn Correção", statusQualificacao: "APROVADO" } });
+    const notas = { laudo: "OTIMO", qualidade: "OTIMO", conservacao: "OTIMO", pontualidade: "OTIMO", veiculo: "OTIMO", umidade: "OTIMO" } as const;
+    const a = await registrarAvaliacao(monitorCtx, { fornecedorId: f.id, ano: new Date().getFullYear(), registroMapa: "SIM", criterios: notas }, monitor);
+    const b = await corrigirAvaliacao(monitorCtx, a.id, { registroMapa: "SIM", criterios: { ...notas, pontualidade: "REGULAR" }, motivo: "Duas entregas atrasadas" }, monitor);
+    expect((b.criterios as Record<string, string>).pontualidade).toBe("REGULAR");
+    await conferirControle(rt, "AVALIACAO_FORNECEDOR", a.id, "ok");
+    await expect(corrigirAvaliacao(monitorCtx, a.id, { registroMapa: "NA", criterios: notas, motivo: "Outra" }, monitor)).rejects.toThrow(/libere para correção/);
+    await liberarParaCorrecao(rt, "AVALIACAO_FORNECEDOR", a.id, "Registro no MAPA é N/A");
+    const c = await corrigirAvaliacao(monitorCtx, a.id, { registroMapa: "NA", criterios: notas, motivo: "MAPA corrigido" }, monitor);
+    expect(c.correcoes).toBe(2);
+  });
+
+  it("RQ 04 fica guardado 2 anos e depois é excluído automaticamente", async () => {
+    const { execucao } = await registrar();
+    const daqui = new Date(execucao.dataHoraExecucao);
+    daqui.setFullYear(daqui.getFullYear() + 2);
+    daqui.setDate(daqui.getDate() + 1);
+    const excluidos = await excluirRqsVencidos(daqui, rt.tenantId);
+    expect(excluidos.map((e) => e.id)).toContain(execucao.id);
+    expect((await prisma.rqExecucao.findUniqueOrThrow({ where: { id: execucao.id } })).excluidoEm).not.toBeNull();
+    expect(await prisma.controleExclusao.findFirst({ where: { registroId: execucao.id, nome: "Sistema (prazo de guarda)" } })).not.toBeNull();
+  });
+});

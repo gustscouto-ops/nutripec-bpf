@@ -12,14 +12,15 @@ import { COR_STATUS_NC, ROTULO_STATUS_NC } from "@/lib/servicos/nc";
 import { DecisaoRt } from "./decisao";
 import { AvisoExcluido, BlocoControle } from "@/components/bloco-controle";
 import { exclusaoDe, situacaoControle } from "@/lib/servicos/controles";
+import { historicoCorrecoes } from "@/lib/servicos/correcao";
 
 export const metadata = { title: "Recebimento" };
 
 const ROT_RESP: Record<string, string> = { C: "SIM", NC: "NÃO", NA: "N.A" };
 
-export default async function RecebimentoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
+export default async function RecebimentoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string; alterado?: string }> }) {
   const { id } = await params;
-  const { novo } = await searchParams;
+  const { novo, alterado } = await searchParams;
   const ctx = await exigirCtx();
   if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Recebimento de carga" novo={!!novo} lancar={{ href: "/recebimento", rotulo: "+ Registrar outra entrada" }} />;
   const rq = await prisma.rqExecucao.findFirst({
@@ -31,13 +32,15 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
   const respostas = rq.respostas as unknown as Respostas;
   const campos = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[]; // campos da revisão em que foi assinado
   const lote = rq.loteMp;
-  const [exclusao, situacao] = await Promise.all([
+  const [exclusao, situacao, historico] = await Promise.all([
     lote ? exclusaoDe("ENTRADA_MP", lote.id) : exclusaoDe("RQ", rq.id),
     situacaoControle(prisma, ctx.tenantId, "RQ", rq.id),
+    historicoCorrecoes("RQ", rq.id),
   ]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
+      {alterado && <Alerta tipo="sucesso">Registro alterado e assinado de novo pelo Monitorado por. Aguarda a conferência do RT.</Alerta>}
       <Cabecalho
         titulo={`${rq.modelo.codigoRq} nº ${String(rq.numero).padStart(4, "0")}`}
         subtitulo={`POP 0${rq.modelo.pop.numeroPop} · Controle de Entrada de Matéria-Prima (Registro 02)`}
@@ -159,6 +162,8 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
         naoConforme={rq.status === "NAO_CONFORME"}
         bloqueioExclusao={situacao.bloqueio}
         voltarPara="/recebimento"
+        alterarHref={`/rqs/${rq.id}/alterar`}
+        historico={historico}
       />
 
       {lote && lote.status !== "QUARENTENA" && lote.decisaoRtEm && (

@@ -21,6 +21,8 @@ export type CampoRq = {
   limiteDinamico?: "umidadeMaxPct" | "temperaturaMaxC";
   /** Numérico que pode ser respondido com N.A (ex.: umidade de produto que não precisa ser analisado). */
   aceitaNa?: boolean;
+  /** Conformidade respondida só com SIM / NÃO (a ficha da fábrica não tem a coluna N.A). */
+  semNa?: boolean;
 };
 
 export type Resposta = {
@@ -95,6 +97,10 @@ export function avaliarRespostas(campos: CampoRq[], entrada: Respostas, limites:
     }
     if (campo.tipo === "conformidade" && !["C", "NC", "NA"].includes(String(r.valor))) {
       erros[campo.id] = "Resposta inválida";
+      continue;
+    }
+    if (campo.tipo === "conformidade" && campo.semNa && r.valor === "NA") {
+      erros[campo.id] = "Responda SIM ou NÃO";
       continue;
     }
     if (campo.tipo === "numerico" && campo.aceitaNa && String(r.valor).trim().toUpperCase().replace(/[./]/g, "") === "NA") {

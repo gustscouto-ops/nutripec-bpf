@@ -122,6 +122,12 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     grade(doc, [{ titulo: "", peso: 1.1 }, { titulo: "", peso: 1.7 }, { titulo: "", peso: 1.1 }, { titulo: "", peso: 1.7 }], linhas, { semCabecalho: true, alturaMin: 16 });
   }
 
+  // ficha só com SIM / NÃO (ex.: RQ 04): os campos de texto (Local) saem como cabeçalho da ficha
+  const fichaSimNao = !recebimento && camposRq.some((x) => x.semNa);
+  if (fichaSimNao) {
+    const textos = camposRq.filter((x) => x.tipo !== "conformidade");
+    if (textos.length) grade(doc, [{ titulo: "", peso: 1.2 }, { titulo: "", peso: 5 }], textos.map((x) => [{ texto: `${x.rotulo}:`, negrito: true }, String(respostas[x.id]?.valor ?? "—")]), { semCabecalho: true, alturaMin: 16 });
+  }
   subtitulo(doc, recebimento ? "Avaliação do recebimento" : "Itens verificados");
   // na entrada de MP a umidade já sai nos dados da carga
   const fichaNova = recebimento && camposRq.some((x) => x.id === "veiculo_higiene");
@@ -131,6 +137,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
       camposRq.filter((x) => x.tipo === "conformidade"),
       respostas,
     );
+  else if (fichaSimNao) tabelaSimNao(doc, camposRq.filter((x) => x.tipo === "conformidade"), respostas, { semNa: true });
   else tabelaRespostas(doc, camposRq, respostas);
   if (rq.observacoes) {
     espaco(doc, 30);
@@ -177,6 +184,14 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     );
     doc.fillColor(CINZA).font("Helvetica").fontSize(7).text("Causa, ação preventiva e verificação da eficácia são tratadas e assinadas no módulo de não conformidades.", M, doc.y + 3, { width: W });
   }
+  if (fichaSimNao) {
+    espaco(doc, 20);
+    doc.fillColor(PRETO).font("Helvetica-Bold").fontSize(7.5).text("QUALQUER ANOTAÇÃO FORA DOS PADRÕES, PREENCHER RELATÓRIO DE NÃO CONFORMIDADE", M, doc.y + 6, { width: W, align: "center" });
+  }
+  if (rq.correcoes > 0 && rq.alteradoEm) {
+    espaco(doc, 20);
+    doc.fillColor(CINZA).font("Helvetica").fontSize(7.5).text(t(`Registro alterado pelo monitor (${rq.correcoes}ª correção) em ${fmtDataHora(rq.alteradoEm)}. As versões anteriores ficam guardadas no sistema.`), M, doc.y + 6, { width: W });
+  }
 
   if (rq.loteMp?.decisaoRtEm) {
     subtitulo(doc, "Decisão do Responsável Técnico");
@@ -190,7 +205,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
   const v = rq.verificacao;
   assinaturas(
     doc,
-    { nome: rq.nomeAssinatura, perfil: ROTULO_PERFIL[rq.perfilAssinatura], registro: assinante?.registroProfissional, dataHora: rq.dataHoraExecucao, hash: rq.hashAssinatura, ip: rq.ipOrigem },
+    { nome: rq.nomeAssinatura, perfil: ROTULO_PERFIL[rq.perfilAssinatura], registro: assinante?.registroProfissional, dataHora: rq.alteradoEm ?? rq.dataHoraExecucao, hash: rq.hashAssinatura, ip: rq.ipOrigem },
     v ? { nome: v.nome, perfil: ROTULO_PERFIL[v.perfil], registro: v.registroProfissional, dataHora: v.dataHora, hash: v.hash, ip: v.ip, parecer: v.parecer } : null,
   );
 
@@ -202,8 +217,8 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     rodape: `NutriPEC Gestão BPF · ${rq.codigoRq} nº ${numero} · documento gerado em ${fmtDataHora(new Date())}`,
   };
   emoldurar(doc, ident, [{ inicio: 0, info }]);
-  // entrada de MP sem o Verificado por (RT): sai com a marca d'água
-  if (recebimento && !v) {
+  // sem o Verificado por (RT): sai com a marca d'água, em todos os RQs
+  if (!v) {
     const n = doc.bufferedPageRange().count;
     marcaDagua(doc, Array.from({ length: n }, (_, i) => i));
   }

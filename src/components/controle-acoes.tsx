@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { acaoConferirControle, acaoExcluirControle } from "@/app/(app)/controles/actions";
+import { acaoLiberarCorrecao } from "@/app/(app)/rqs/actions";
 import type { TipoControle } from "@/lib/servicos/controles";
 import { Assinatura } from "./assinatura";
 import { Alerta } from "./ui";
@@ -83,6 +84,50 @@ export function ExcluirControle({ tipo, id, assinado, voltarPara }: { tipo: Tipo
       <button type="button" onClick={() => setAberto(false)} className="text-sm text-slate-600 underline">
         Cancelar
       </button>
+    </div>
+  );
+}
+
+/** O verificador (RT) libera o registro já assinado para o monitor corrigir. A assinatura dele deixa de valer e fica guardada. */
+export function LiberarCorrecao({ tipo, id }: { tipo: "RQ" | "AVALIACAO_FORNECEDOR"; id: string }) {
+  const router = useRouter();
+  const [aberto, setAberto] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [pendente, iniciar] = useTransition();
+  if (!aberto) {
+    return (
+      <button type="button" onClick={() => setAberto(true)} className="btn-secundario">
+        Liberar para correção
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+      <div className="font-semibold text-amber-900">Liberar para correção</div>
+      <p className="text-sm text-slate-700">
+        Sua assinatura de verificação sai do registro (fica guardada no histórico) e o monitor pode alterar. Depois da alteração, você confere e assina de novo.
+      </p>
+      <label className="block text-sm font-medium">
+        O que precisa ser corrigido *
+        <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} className="campo mt-1" placeholder="Ex.: o item 05 foi marcado como SIM, mas o depósito estava com sacaria encostada na parede." />
+      </label>
+      {erro && <Alerta>{erro}</Alerta>}
+      <Assinatura
+        titulo="Confirme com sua senha"
+        declaracao="Libero este registro para correção pelo monitor, pelo motivo informado."
+        rotuloBotao="Liberar"
+        pendente={pendente}
+        onAssinar={(senha) =>
+          iniciar(async () => {
+            setErro(null);
+            const r = await acaoLiberarCorrecao(tipo, id, motivo, senha);
+            if (!r.ok) return setErro(r.erro);
+            setAberto(false);
+            router.refresh();
+          })
+        }
+      />
     </div>
   );
 }

@@ -1,0 +1,78 @@
+import { exigirCtx } from "@/lib/auth";
+import { pode } from "@/lib/permissions";
+import { dataHora } from "@/lib/formato";
+import { lancamentosAlteraveis } from "@/lib/servicos/correcao";
+import { Alerta, Cabecalho, Selo } from "@/components/ui";
+
+export const metadata = { title: "Alterar lançamentos" };
+
+/**
+ * Registros que ainda podem ser alterados pelo monitor: os que o verificador (RT) ainda não assinou
+ * e os que ele liberou para correção. Depois da assinatura do RT, o registro some desta lista.
+ */
+export default async function Lancamentos() {
+  const ctx = await exigirCtx();
+  if (!pode(ctx, "operacao:registrar")) return <Alerta>Seu perfil não altera registros.</Alerta>;
+  const lista = await lancamentosAlteraveis(ctx);
+  const liberados = lista.filter((l) => l.liberacao);
+  const demais = lista.filter((l) => !l.liberacao);
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      <Cabecalho
+        titulo="Alterar lançamentos"
+        subtitulo={pode(ctx, "rq:verificar") ? "Registros sem a assinatura do verificador (RT)" : "Registros assinados por você como Monitorado por e ainda não conferidos pelo RT"}
+      />
+      <Alerta tipo="info">
+        O monitor pode alterar o registro até o RT assinar o Verificado por. Depois disso, só com a liberação para correção dada pelo RT. Cada alteração pede a senha de
+        quem assina e a versão anterior fica guardada.
+      </Alerta>
+      {liberados.length > 0 && <Tabela titulo="Liberados pelo RT para correção" itens={liberados} destaque />}
+      <Tabela titulo="Aguardando a conferência do RT" itens={demais} />
+    </div>
+  );
+}
+
+function Tabela({ titulo, itens, destaque }: { titulo: string; itens: Awaited<ReturnType<typeof lancamentosAlteraveis>>; destaque?: boolean }) {
+  return (
+    <section className={`cartao overflow-x-auto p-0 sm:p-0 ${destaque ? "border-amber-300" : ""}`}>
+      <h2 className="p-4 font-semibold sm:p-5">
+        {titulo} ({itens.length})
+      </h2>
+      {itens.length === 0 ? (
+        <p className="px-4 pb-4 text-sm text-slate-500 sm:px-5">Nenhum registro.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
+            <tr>
+              <th className="px-4 py-2">Registro</th>
+              <th className="px-4 py-2">Monitorado por</th>
+              <th className="px-4 py-2">Data</th>
+              <th className="px-4 py-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {itens.map((l) => (
+              <tr key={`${l.tipo}-${l.id}`}>
+                <td className="px-4 py-2">
+                  <div className="font-medium">{l.titulo}</div>
+                  {l.liberacao && (
+                    <div className="mt-1 text-xs text-amber-800">
+                      <Selo cor="amarelo">Corrigir</Selo> {l.liberacao.nome}: {l.liberacao.motivo}
+                    </div>
+                  )}
+                </td>
+                <td className="px-4 py-2">{l.monitor}</td>
+                <td className="px-4 py-2 whitespace-nowrap">{dataHora(l.dataHora)}</td>
+                <td className="px-4 py-2 text-right">
+                  <a href={l.alterarHref} className="btn-secundario whitespace-nowrap">
+                    Alterar
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}

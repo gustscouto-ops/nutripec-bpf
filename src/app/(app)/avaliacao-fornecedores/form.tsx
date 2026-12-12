@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alerta, Campo } from "@/components/ui";
 import { acaoRegistrarAvaliacao } from "./actions";
+import { acaoCorrigirAvaliacao } from "../rqs/actions";
 import { CRITERIOS, ROTULO_NOTA, ROTULO_REGISTRO_MAPA, type IdCriterio, type Nota, type RegistroMapa } from "@/lib/servicos/avaliacao-fornecedor-regras";
 
 type Pessoa = { id: string; nome: string; perfil: string };
@@ -17,6 +18,7 @@ export function FormAvaliacao({
   sugestao,
   registroSugerido,
   children,
+  edicao,
 }: {
   fornecedorId: string;
   ano: number;
@@ -26,21 +28,29 @@ export function FormAvaliacao({
   sugestao: Record<IdCriterio, Nota>;
   registroSugerido: RegistroMapa;
   children?: React.ReactNode;
+  /** Alteração da avaliação já registrada (antes da assinatura do RT ou depois da liberação para correção). */
+  edicao?: { id: string; observacoes: string; reprovar: boolean; voltar: string; liberacao?: { nome: string; motivo: string } | null };
 }) {
   const [criterios, setCriterios] = useState(sugestao);
   const [registroMapa, setRegistroMapa] = useState<RegistroMapa>(registroSugerido);
-  const [reprovar, setReprovar] = useState(false);
+  const [reprovar, setReprovar] = useState(edicao?.reprovar ?? false);
+  const [motivo, setMotivo] = useState("");
   const router = useRouter();
   const [monitorId, setMonitorId] = useState(monitores.find((m) => m.id === usuarioId)?.id ?? monitores[0]?.id ?? "");
   const [senha, setSenha] = useState("");
-  const [observacoes, setObservacoes] = useState("");
+  const [observacoes, setObservacoes] = useState(edicao?.observacoes ?? "");
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
 
   function registrar(gerarPdf: boolean) {
     setErro(null);
     if (!senha) return setErro("Digite a senha de quem assina o Monitorado por.");
+    if (edicao && motivo.trim().length < 5) return setErro("Escreva o motivo da alteração.");
     const fd = new FormData();
+    if (edicao) {
+      fd.set("id", edicao.id);
+      fd.set("motivo", motivo);
+    }
     fd.set("fornecedorId", fornecedorId);
     fd.set("ano", String(ano));
     fd.set("observacoes", observacoes);
@@ -51,7 +61,7 @@ export function FormAvaliacao({
     fd.set("senha", senha);
     const aba = gerarPdf ? window.open("", "_blank") : null;
     iniciar(async () => {
-      const r = await acaoRegistrarAvaliacao(fd);
+      const r = edicao ? await acaoCorrigirAvaliacao(fd) : await acaoRegistrarAvaliacao(fd);
       if (!r.ok) {
         aba?.close();
         setErro(r.erro);
@@ -59,13 +69,18 @@ export function FormAvaliacao({
         return;
       }
       if (aba) aba.location.href = `/api/avaliacao-fornecedores/${r.dados!.id}/pdf`;
-      router.push(`/avaliacao-fornecedores?ano=${ano}&salvo=${r.dados!.id}`);
+      router.push(edicao ? `${edicao.voltar}?alterado=1` : `/avaliacao-fornecedores?ano=${ano}&salvo=${r.dados!.id}`);
       router.refresh();
     });
   }
 
   return (
     <div className="space-y-4">
+      {edicao?.liberacao && (
+        <Alerta tipo="aviso">
+          Liberado para correção por <b>{edicao.liberacao.nome}</b>: {edicao.liberacao.motivo}
+        </Alerta>
+      )}
       <div className="overflow-hidden rounded-xl border border-slate-300">
         <div className="grid grid-cols-1 border-b border-slate-300 sm:grid-cols-[1fr_1.2fr]">
           <div className="bg-slate-100 px-3 py-2 text-sm font-semibold italic">Possui Registro no MAPA?</div>
@@ -94,6 +109,11 @@ export function FormAvaliacao({
       <Campo rotulo="Observações (opcional)">
         <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} className="campo" placeholder="Anotação para constar no PDF da avaliação" />
       </Campo>
+      {edicao && (
+        <Campo rotulo="Motivo da alteração *">
+          <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} className="campo" placeholder="O que foi corrigido e por quê" />
+        </Campo>
+      )}
       {reprovado && <Alerta>Pelo critério do RQ 03, o resultado desta avaliação é <b>REPROVADO</b>. Ao assinar, o cadastro do fornecedor também fica reprovado.</Alerta>}
       <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -116,9 +136,9 @@ export function FormAvaliacao({
       </div>
       {erro && <Alerta>{erro}</Alerta>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => registrar(false)} className="btn-primario" disabled={pendente}>{pendente ? "Registrando…" : "Registrar Avaliação"}</button>
-        <button type="button" onClick={() => registrar(true)} className="btn-secundario" disabled={pendente}>Registrar e Gerar PDF</button>
-        <a href={`/avaliacao-fornecedores?ano=${ano}`} className="btn-secundario">Cancelar</a>
+        <button type="button" onClick={() => registrar(false)} className="btn-primario" disabled={pendente}>{pendente ? "Salvando…" : edicao ? "Salvar alteração" : "Registrar Avaliação"}</button>
+        <button type="button" onClick={() => registrar(true)} className="btn-secundario" disabled={pendente}>{edicao ? "Salvar e Gerar PDF" : "Registrar e Gerar PDF"}</button>
+        <a href={edicao?.voltar ?? `/avaliacao-fornecedores?ano=${ano}`} className="btn-secundario">Cancelar</a>
       </div>
     </div>
   );
