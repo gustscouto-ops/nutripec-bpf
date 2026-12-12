@@ -272,9 +272,9 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         titulo: "Monitoramento Semanal da Água (Cloro e pH)",
         frequencia: "SEMANAL",
         orientacoes:
-          "Padrão de potabilidade da Portaria GM/MS nº 888/2021: cloro residual livre de 0,2 a 2,0 mg/L e pH de 6,0 a 9,0. Fora do padrão: suspender o uso da água no processo e corrigir a cloração (IN 04/2007, 6.3.1 e 7.8).",
+          "Padrão de potabilidade da Portaria GM/MS nº 888/2021: cloro residual livre de 0,2 a 5,0 mg/L (valor máximo permitido; recomendado até 2,0 mg/L) e pH de 6,0 a 9,0. Fora do padrão: suspender o uso da água no processo e corrigir a cloração (IN 04/2007, 6.3.1 e 7.8).",
         campos: [
-          { id: "cloro", rotulo: "Cloro residual livre", tipo: "numerico", unidade: "mg/L", min: 0.2, max: 2 },
+          { id: "cloro", rotulo: "Cloro residual livre", tipo: "numerico", unidade: "mg/L", min: 0.2, max: 5 },
           { id: "ph", rotulo: "pH", tipo: "numerico", min: 6, max: 9 },
           O("aspecto", "Água sem cor, odor ou turbidez aparente"),
           T("ponto_coleta", "Ponto de coleta"),

@@ -129,3 +129,15 @@ describe("POP 04 — RQ 4.1 semanal, RQ 4.2 anual com laudo e RQ 4.3 com comprov
     });
   }
 });
+
+describe("RQ 4.1 — cloro residual livre", () => {
+  it("aceita de 0,2 a 5,0 mg/L (Portaria GM/MS 888/2021)", async () => {
+    const { avaliarRespostas } = await import("@/lib/rq/campos");
+    const m = (await modeloEfetivo(rt.tenantId, "RQ 4.1"))!;
+    const campos = m.campos as unknown as CampoRq[];
+    const r = (cloro: number) => avaliarRespostas(campos, { cloro: { valor: cloro }, ph: { valor: 7 }, aspecto: { valor: "C" }, ponto_coleta: { valor: "Torneira" } } as never);
+    expect(r(4.5)).toMatchObject({ status: "CONFORME", erros: {} });
+    const fora = r(5.5);
+    expect(fora.status === "NAO_CONFORME" || !!fora.erros.cloro).toBe(true);
+  });
+});
