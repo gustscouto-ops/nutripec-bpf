@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Checklist } from "@/components/checklist";
+import { Fotos, anexarFotos, type Foto } from "@/components/fotos";
 import { Alerta, Campo } from "@/components/ui";
 import { respostaNaoConforme, type CampoRq, type Respostas } from "@/lib/rq/campos";
 import { acaoRegistrarRecebimento } from "./actions";
@@ -66,6 +67,7 @@ export function FormEntrada({
   const [carga, setCarga] = useState<Carga>(vazia);
   const [respostas, setRespostas] = useState<Respostas>({});
   const [observacoes, setObservacoes] = useState("");
+  const [fotos, setFotos] = useState<Foto[]>([]);
   const [monitorId, setMonitorId] = useState(monitores.find((m) => m.id === usuarioId)?.id ?? monitores[0]?.id ?? "");
   const [senha, setSenha] = useState("");
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -143,6 +145,7 @@ export function FormEntrada({
         observacoes,
       }),
     );
+    anexarFotos(fd, fotos);
     // abre a aba já no clique (o navegador bloqueia janelas abertas depois de uma espera)
     const aba = gerarPdf ? window.open("", "_blank") : null;
     iniciar(async () => {
@@ -161,6 +164,7 @@ export function FormEntrada({
       setCarga(vazia());
       setRespostas({});
       setObservacoes("");
+      setFotos([]);
       setSenha("");
       setRascunho(false);
       router.push(`/recebimento?salvo=${r.dados!.id}${gerarPdf ? "&pdf=1" : ""}${r.dados!.fornecedorReprovado ? "&reprovado=1" : ""}`);
@@ -300,6 +304,10 @@ export function FormEntrada({
           placeholder="Descreva qualquer ocorrência, não conformidade ou anotação para constar no PDF"
         />
       </Campo>
+      <div>
+        <div className="rotulo">Fotos (opcional, até 5): carga, nota, lacre, embalagem ou não conformidade</div>
+        <Fotos fotos={fotos} onChange={setFotos} max={5} />
+      </div>
       {temNao && (
         <Alerta tipo="aviso">
           {comNao.some((c) => c.id === "umidade") ? "Umidade acima do limite" : `${comNao.length} item(ns) com NÃO`}: o lote entra em <b>quarentena</b> até a decisão do RT.

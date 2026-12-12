@@ -61,7 +61,7 @@ export function FormRq({
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [remover, setRemover] = useState<string[]>([]);
   const fotosAtuais = edicao?.fotos ?? [];
-  const mostrarFotos = !edicao || !receb || fotosAtuais.length > 0;
+  const mostrarFotos = maxFotos > 0;
   const vagasFotos = Math.max(0, maxFotos - (fotosAtuais.length - remover.length));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);

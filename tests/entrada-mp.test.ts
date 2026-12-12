@@ -49,6 +49,14 @@ describe("Entrada de MP (Registro 02)", () => {
     expect(arquivadoAte(lote.dataRecebimento).getUTCFullYear()).toBe(2028);
   });
 
+  it("guarda até 5 fotos da entrada", async () => {
+    const jpg = Buffer.from("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=", "base64");
+    const foto = (descricao: string) => ({ conteudo: jpg, mimeType: "image/jpeg", descricao });
+    const { execucao } = await registrarRecebimento(ctx, { ...base(), loteFornecedor: "LT-FOTO", fotos: [foto("Carga"), foto("Nota fiscal")] });
+    expect((await prisma.rqExecucaoFoto.findMany({ where: { rqExecucaoId: execucao.id } })).map((f) => f.descricao).sort()).toEqual(["Carga", "Nota fiscal"]);
+    await expect(registrarRecebimento(ctx, { ...base(), loteFornecedor: "LT-FOTO2", fotos: Array.from({ length: 6 }, (_, i) => foto(String(i))) })).rejects.toThrow(/no máximo 5 fotos/);
+  });
+
   it("recusa tipo fora da lista e data futura", async () => {
     await expect(registrarRecebimento(ctx, { ...base(), loteFornecedor: "LT-2", tipo: "CAIXA" as never })).rejects.toThrow(/Ensacado ou A granel/);
     await expect(registrarRecebimento(ctx, { ...base(), loteFornecedor: "LT-2", dataRecebimento: "2999-01-01" })).rejects.toThrow(/futura/);
