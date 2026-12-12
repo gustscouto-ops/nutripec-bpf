@@ -139,7 +139,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
           )}
           <div className="flex flex-wrap items-start gap-3">
             {anexoLista && <a href={`/api/rq/${rq.id}/anexo`} target="_blank" className="btn-secundario px-3 py-1.5 text-sm">Ver {documento.nome}</a>}
-            {!rq.verificacao && !rq.excluidoEm && <AnexarLista id={rq.id} trocar={!!anexoLista} nome={documento.nome} rotulo={`${documento.nome} (PDF ou foto)`} />}
+            {!rq.verificacao && !rq.excluidoEm && <AnexarLista id={rq.id} trocar={!!anexoLista} nome={documento.nome} artigo={documento.artigo} rotulo={`${documento.nome} (PDF ou foto)`} />}
           </div>
           {!anexoLista && !rq.verificacao && <p className="mt-3 text-xs text-slate-500">O RT só confere o registro depois que {documento.artigo} {documento.nome} for anexad{documento.artigo}.</p>}
         </section>

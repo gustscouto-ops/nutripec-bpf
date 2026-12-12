@@ -71,10 +71,10 @@ function Tabela({ titulo, itens, destaque }: { titulo: string; itens: Awaited<Re
                   <div className="font-medium">{l.titulo}</div>
                   {l.lista && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
-                      {l.lista.anexada ? <Selo cor="verde">{l.lista.imprimir ? "Lista assinada anexada" : `${l.lista.nome[0].toUpperCase()}${l.lista.nome.slice(1)} anexado`}</Selo> : <Selo cor="amarelo">Falta anexar {l.lista.artigo} {l.lista.rotulo}</Selo>}
+                      {l.lista.anexada ? <Selo cor="verde">{l.lista.imprimir ? "Lista assinada anexada" : `${l.lista.nome[0].toUpperCase()}${l.lista.nome.slice(1)} anexad${l.lista.artigo}`}</Selo> : <Selo cor="amarelo">Falta anexar {l.lista.artigo} {l.lista.rotulo}</Selo>}
                       {l.lista.imprimir && <a href={`/api/rq/${l.id}/lista-presenca`} target="_blank" className="font-medium text-marca-700">Imprimir lista</a>}
                       {l.lista.anexada && <a href={`/api/rq/${l.id}/anexo`} target="_blank" className="font-medium text-marca-700">{l.lista.imprimir ? "Ver lista assinada" : `Ver ${l.lista.nome}`}</a>}
-                      <AnexarLista id={l.id} trocar={l.lista.anexada} compacto {...(l.lista.imprimir ? {} : { nome: l.lista.nome, rotulo: l.lista.nome })} />
+                      <AnexarLista id={l.id} trocar={l.lista.anexada} compacto {...(l.lista.imprimir ? {} : { nome: l.lista.nome, rotulo: l.lista.nome, artigo: l.lista.artigo })} />
                     </div>
                   )}
                   {l.liberacao && (

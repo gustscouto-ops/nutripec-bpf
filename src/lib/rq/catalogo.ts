@@ -14,6 +14,26 @@ const S = (id: string, rotulo: string): CampoRq => ({ id, rotulo, tipo: "conform
 const O = (id: string, rotulo: string): CampoRq => ({ id, rotulo, tipo: "conformidade", semNa: true, observacao: true });
 const T = (id: string, rotulo: string, extra: Partial<CampoRq> = {}): CampoRq => ({ id, rotulo, tipo: "texto", ...extra });
 
+/**
+ * POP 04 de fábrica que usa só água já tratada (concessionária): o RQ 4.1 vira a avaliação mensal da água e das
+ * ocorrências no abastecimento, com a foto da conta de água anexada (modelo enviado pelo Gustavo em 12/12/2026).
+ */
+export const RQ41_AGUA_TRATADA = {
+  titulo: "Avaliação da Água e Ocorrências no Abastecimento",
+  frequencia: "MENSAL" as const,
+  orientacoes:
+    "Água já tratada fornecida pela concessionária. Uma vez por mês: avaliar o aspecto da água (cor, turbidez, cheiro e partículas), as tubulações e arquivar a conta de água (anexar a foto ou o PDF). Água com aspecto anormal ou falta de água: suspender o uso no processo, comunicar a concessionária (anotar data/hora e nº do protocolo) e registrar a ocorrência (IN 04/2007, 7.8).",
+  campos: [
+    O("aspecto", "Aspecto da água normal (cor, turbidez, cheiro, partículas)?"),
+    O("tubulacoes", "Tubulações sem vazamento?"),
+    { ...O("conta_arquivada", "Conta de água arquivada? (anexar a foto da conta)"), anexo: true },
+    T("ocorrencias", "Ocorrências no abastecimento (água com aspecto anormal ou falta de água): data/hora, ocorrência, comunicado à concessionária (data/hora e nº do protocolo), ação tomada e normalizado em", {
+      obrigatorio: false,
+      ajuda: "Deixe em branco se não houve ocorrência no mês.",
+    }),
+  ] as CampoRq[],
+};
+
 /** Registro 02 — Controle de Entrada de Matéria-Prima: os 11 itens da ficha da fábrica (SIM / NÃO / N.A) e a umidade. */
 export const CAMPOS_RQ_1_2: CampoRq[] = [
   C("veiculo_higiene", "Veículo transportador dentro dos padrões de higiene e conservação?"),

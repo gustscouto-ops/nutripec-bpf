@@ -40,6 +40,8 @@ model Tenant {
   regraLoteMp   String    @default("{PREFIXO}-{DDMMAAAA}") @map("regra_lote_mp")
   // Regra do lote de produto acabado. Tokens: {CODIGO} {DD} {MM} {AA} {AAAA} {DDMMAAAA} {SEQ}
   regraLoteProd String    @default("{CODIGO}-{DD}{MM}{AA}-{SEQ}") @map("regra_lote_prod")
+  // POP 04: PROPRIA (poço/captação própria), TRATADA (concessionária, sem reservatório), TRATADA_RESERVATORIO
+  abastecimentoAgua String @default("PROPRIA") @map("abastecimento_agua")
   createdAt     DateTime  @default(now()) @map("created_at")
 
   memberships          Membership[]

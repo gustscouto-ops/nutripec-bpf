@@ -10,21 +10,25 @@ import { itsEfetivas } from "@/lib/servicos/modelos";
 import { Cabecalho, Selo } from "@/components/ui";
 import { data } from "@/lib/formato";
 import { NovoItem } from "./novo-item";
+import { Abastecimento } from "./abastecimento";
+import { TIPOS_ABASTECIMENTO, abastecimentoDaEmpresa } from "@/lib/servicos/agua";
 
 export const metadata = { title: "POPs, RQs e ITs" };
 
 const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const UM_ANO = 365 * 24 * 3600_000;
 
-export default async function Pops() {
+export default async function Pops({ searchParams }: { searchParams: Promise<{ pop?: string }> }) {
+  const { pop: abrir } = await searchParams;
   const ctx = await exigirCtx();
   const customiza = pode(ctx, "formulario:customizar");
   const registra = pode(ctx, "operacao:registrar");
-  const [pops, modelos, its, execucoes] = await Promise.all([
+  const [pops, modelos, its, execucoes, abastecimento] = await Promise.all([
     prisma.pop.findMany({ orderBy: { numeroPop: "asc" } }),
     modelosEfetivos(ctx.tenantId, { incluirInativos: true }),
     itsEfetivas(ctx.tenantId),
     prisma.rqExecucao.groupBy({ by: ["codigoRq"], where: { tenantId: ctx.tenantId, excluidoEm: null }, _count: true, _max: { dataHoraExecucao: true } }),
+    abastecimentoDaEmpresa(ctx.tenantId),
   ]);
   const porCodigo = new Map<string, { _count: number; _max: { dataHoraExecucao: Date | null } }>();
   for (const e of execucoes) {
@@ -45,7 +49,7 @@ export default async function Pops() {
           const rqs = modelos.filter((m) => m.popId === p.id);
           const itsPop = its.filter((i) => i.popId === p.id);
           return (
-            <details key={p.id} className="cartao group" open={p.numeroPop === 1}>
+            <details key={p.id} className="cartao group" open={abrir ? Number(abrir) === p.numeroPop : p.numeroPop === 1}>
               <summary className="flex cursor-pointer list-none items-center gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-marca-100 font-bold text-marca-900">{String(p.numeroPop).padStart(2, "0")}</span>
                 <div className="flex-1">
@@ -57,6 +61,13 @@ export default async function Pops() {
                 <span className="text-slate-400 transition group-open:rotate-90">›</span>
               </summary>
 
+              {p.numeroPop === 4 && (
+                <Abastecimento
+                  atual={abastecimento}
+                  podeMudar={customiza}
+                  opcoes={Object.entries(TIPOS_ABASTECIMENTO).map(([tipo, o]) => ({ tipo, rotulo: o.rotulo, descricao: o.descricao }))}
+                />
+              )}
               <div className="mt-4 mb-2 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Registros da qualidade</h3>
               </div>

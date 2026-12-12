@@ -21,7 +21,7 @@ const MAX_ANEXO = 15 * 1024 * 1024;
 export const exigeListaPresenca = (campos: CampoRq[]) => campos.some((c) => c.participantes);
 
 export type DocumentoRq = {
-  tipo: "LISTA_PRESENCA" | "LAUDO" | "COMPROVANTE";
+  tipo: "LISTA_PRESENCA" | "LAUDO" | "COMPROVANTE" | "CONTA_AGUA";
   /** nome curto, para botões: "lista", "laudo", "comprovante" */
   nome: string;
   /** como aparece no texto: "lista de presença assinada", "laudo da análise" … */
@@ -50,6 +50,7 @@ const DOCUMENTOS: Record<string, DocumentoRq> = {
  */
 export function documentoDoRq(codigoRq: string, campos: CampoRq[]): DocumentoRq | null {
   if (exigeListaPresenca(campos)) return { tipo: "LISTA_PRESENCA", nome: "lista", rotulo: "lista de presença assinada", titulo: "Participantes e lista de presença", artigo: "a", imprimir: true };
+  if (campos.some((c) => c.anexo)) return { tipo: "CONTA_AGUA", nome: "conta", rotulo: "foto da conta de água", titulo: "Conta de água", artigo: "a", imprimir: false };
   return DOCUMENTOS[codigoAtual(codigoRq)] ?? null;
 }
 
