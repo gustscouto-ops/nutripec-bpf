@@ -212,18 +212,20 @@ export const CATALOGO_POPS: PopCatalogo[] = [
     rqs: [
       {
         codigoRq: "RQ 3.1",
-        titulo: "Checklist Diário de Asseio e Uniforme",
+        titulo: "Registro das Condições de Higiene dos Colaboradores",
         frequencia: "DIARIA",
         orientacoes:
-          "Verificar todos os colaboradores e visitantes antes do início das atividades. Colaborador com lesão ou sintoma de infecção é afastado da área de produção (IN 04/2007, 5.2 a 5.6 e 7.7).",
+          "Controle das Condições de Higiene e Conduta Pessoal. Verificar os colaboradores no início das atividades e marcar SIM (conforme) ou NÃO (não conforme). Em cada NÃO, informar o funcionário fora do padrão, o item não atendido e a medida corretiva (IN 04/2007, 5.2 a 5.6 e 7.7).",
         campos: [
-          O("uniforme", "Uniformes limpos, completos e de uso exclusivo no serviço (5.2)"),
-          O("epi", "EPIs em uso e em perfeitas condições de higiene (5.5)"),
-          O("adornos", "Ausência de adornos"),
-          O("maos", "Mãos limpas, unhas curtas e lavagem antes de iniciar (5.5 e 7.7)"),
-          O("saude", "Nenhum colaborador com lesão visível ou sintoma de infecção na área (5.4)"),
-          O("habitos", "Sem comer, fumar ou guardar objetos pessoais na área de produção (5.3 e 4.5.9)"),
-          O("visitantes", "Visitantes uniformizados e orientados (5.6)"),
+          O("h01", "Boas condições de higiene pessoal?"),
+          O("h02", "Unhas aparadas e limpas e barba aparada?"),
+          O("h03", "Está sendo feita a entrega dos EPIs com assinatura dos funcionários?"),
+          O("h04", "Anualmente são feitos os exames periódicos e os mesmos se encontram arquivados na empresa?"),
+          O("h05", "Ausência de adornos?"),
+          O("h06", "Não se alimentam, mascam chicletes, palitos etc. ou fumam nas áreas internas do galpão?"),
+          O("h07", "Cumprem as recomendações de lavar e sanificar as mãos e antebraços ao realizarem o uso dos sanitários?"),
+          O("h08", "Os uniformes são trocados diariamente e se encontram limpos, completos e em bom estado de conservação?"),
+          O("h09", "Está sendo realizado o exame médico anual das condições de saúde dos colaboradores?"),
         ],
       },
       {
