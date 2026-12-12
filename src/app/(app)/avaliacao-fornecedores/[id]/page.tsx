@@ -13,13 +13,13 @@ import { historicoCorrecoes } from "@/lib/servicos/correcao";
 import { Alerta } from "@/components/ui";
 import { TabelaFaltas, TabelaPenalidades } from "../tabela-faltas";
 
-export const metadata = { title: "Avaliação de Fornecedor (RQ 03)" };
+export const metadata = { title: "Avaliação de Fornecedor (RQ 1.3)" };
 
 export default async function AvaliacaoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ alterado?: string }> }) {
   const { id } = await params;
   const { alterado } = await searchParams;
   const ctx = await exigirCtx();
-  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Avaliação de Fornecedor (RQ 03)" lancar={{ href: "/avaliacao-fornecedores", rotulo: "Voltar à avaliação dos fornecedores" }} />;
+  if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Avaliação de Fornecedor (RQ 1.3)" lancar={{ href: "/avaliacao-fornecedores", rotulo: "Voltar à avaliação dos fornecedores" }} />;
   const a = await prisma.avaliacaoFornecedor.findFirst({ where: { id, tenantId: ctx.tenantId }, include: { fornecedor: true } });
   if (!a) notFound();
   const [verificacao, exclusao, historico] = await Promise.all([
@@ -34,7 +34,7 @@ export default async function AvaliacaoDetalhe({ params, searchParams }: { param
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <Cabecalho
-        titulo={`RQ 03 nº ${String(a.numero).padStart(4, "0")} — Avaliação ${a.ano}`}
+        titulo={`RQ 1.3 nº ${String(a.numero).padStart(4, "0")} — Avaliação ${a.ano}`}
         subtitulo="POP 01 · Qualificação e Avaliação dos Fornecedores"
         acoes={<a href={`/api/avaliacao-fornecedores/${a.id}/pdf`} target="_blank" className="btn-primario">PDF da avaliação</a>}
       />

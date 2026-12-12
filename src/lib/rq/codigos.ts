@@ -1,15 +1,18 @@
 /** Códigos de RQ com tela própria (sem dependências de servidor, para uso também no menu). */
-export const CODIGO_RQ_RECEBIMENTO = "RQ 02";
+export const CODIGO_RQ_RECEBIMENTO = "RQ 1.2";
 /** Cadastro de Fornecedores (ficha própria, fora dos modelos de RQ). */
-export const CODIGO_RQ_FORNECEDORES = "RQ 01";
+export const CODIGO_RQ_FORNECEDORES = "RQ 1.1";
 /** Qualificação e Avaliação dos Fornecedores (avaliação anual pelas faltas da Entrada de MP). */
-export const CODIGO_RQ_AVALIACAO_FORNECEDOR = "RQ 03";
+export const CODIGO_RQ_AVALIACAO_FORNECEDOR = "RQ 1.3";
+/** Armazenamento de Matérias-Primas e Embalagens. */
+export const CODIGO_RQ_ARMAZENAMENTO = "RQ 1.4";
 
 /**
- * Códigos antigos do POP 01 (renumerados em 30/11/2026 a pedido da fábrica). Registros assinados guardam o código
- * com que foram assinados; as consultas e a numeração tratam o código antigo como o mesmo RQ.
+ * POP 01 numerado como RQ 1.1 a 1.4 (pedido da fábrica em 11/12/2026). A numeração provisória RQ 01 a RQ 04 só existiu
+ * antes da publicação; a migration 20261212020000 passou os registros e o histórico para o código do modelo.
+ * O mapa abaixo só cobre algum código provisório que ainda apareça.
  */
-export const CODIGOS_ANTIGOS: Record<string, string> = { "RQ 1.1": "RQ 03", "RQ 1.2": "RQ 02", "RQ 1.3": "RQ 04" };
+export const CODIGOS_ANTIGOS: Record<string, string> = { "RQ 01": "RQ 1.1", "RQ 02": "RQ 1.2", "RQ 03": "RQ 1.3", "RQ 04": "RQ 1.4" };
 
 /** O código atual de um RQ (troca o antigo pelo novo). */
 export const codigoAtual = (codigo: string) => CODIGOS_ANTIGOS[codigo] ?? codigo;
@@ -20,16 +23,11 @@ export function codigosEquivalentes(codigo: string): string[] {
   return [atual, ...Object.keys(CODIGOS_ANTIGOS).filter((k) => CODIGOS_ANTIGOS[k] === atual)];
 }
 
-/** POP 01 numera os RQs em sequência própria (RQ 01, RQ 02…); os demais POPs usam "RQ <pop>.<n>". */
-export const RQ_SEQUENCIAL_POP01 = /^RQ \d{2}$/;
-
-/** Número do POP a que pertence um código de RQ. */
+/** Número do POP a que pertence um código de RQ ("RQ <pop>.<n>"). */
 export function popDoCodigo(codigo: string): number | null {
-  const c = codigoAtual(codigo);
-  if (RQ_SEQUENCIAL_POP01.test(c)) return 1;
-  const m = /^RQ (\d+)\./.exec(c);
+  const m = /^RQ (\d+)\./.exec(codigoAtual(codigo));
   return m ? Number(m[1]) : null;
 }
 
 /** Prefixo sugerido para um RQ novo do POP. */
-export const prefixoRqDoPop = (numeroPop: number) => (numeroPop === 1 ? "RQ 0" : `RQ ${numeroPop}.`);
+export const prefixoRqDoPop = (numeroPop: number) => `RQ ${numeroPop}.`;

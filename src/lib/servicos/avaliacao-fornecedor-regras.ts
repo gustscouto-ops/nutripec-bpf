@@ -1,12 +1,12 @@
 /**
- * Regras puras do RQ 03 (sem banco), usadas no servidor e na tela.
+ * Regras puras do RQ 1.3 (sem banco), usadas no servidor e na tela.
  */
 
 export type Ocorrencia = { lote: string; data: string; produto: string; rq: string };
 export type ItemAvaliacao = { id: string; rotulo: string; faltas: number; ocorrencias: Ocorrencia[] };
 export const LIMITE_FALTAS = 3;
 
-/** Critérios do modelo da fábrica ("Avaliação de Fornecedores Anualmente") e os itens do RQ 02 que alimentam cada um. */
+/** Critérios do modelo da fábrica ("Avaliação de Fornecedores Anualmente") e os itens do RQ 1.2 que alimentam cada um. */
 export const CRITERIOS = [
   { id: "laudo", rotulo: "Envio do Laudo de Análise", itens: ["laudo"] },
   { id: "qualidade", rotulo: "Qualidade da matéria prima", itens: ["cor", "uniformidade", "sem_sujidades", "sem_pragas", "validade"] },

@@ -189,7 +189,7 @@ export function FormEntrada({
           <button type="button" onClick={descartar} className="font-semibold underline">Começar do zero</button>
         </Alerta>
       )}
-      {!opcoes.length && <Alerta tipo="aviso">Nenhum fornecedor homologado com produto cadastrado. Cadastre em Cadastro de Fornecedores (RQ 01).</Alerta>}
+      {!opcoes.length && <Alerta tipo="aviso">Nenhum fornecedor homologado com produto cadastrado. Cadastre em Cadastro de Fornecedores (RQ 1.1).</Alerta>}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Campo rotulo="Produto *" erro={erros.materiaPrimaId}>
@@ -308,7 +308,7 @@ export function FormEntrada({
 
       <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-amber-900">Assinaturas Eletrônicas Obrigatórias — RQ 02</h3>
+          <h3 className="font-semibold text-amber-900">Assinaturas Eletrônicas Obrigatórias — RQ 1.2</h3>
           <span className="rounded-md bg-amber-200/70 px-2 py-1 text-xs font-semibold text-amber-900">Sem as 2 assinaturas: salvo com marca d&apos;água &quot;AGUARDANDO ASSINATURA&quot;</span>
         </div>
         <div className="rounded-lg border border-amber-200 bg-white p-3">

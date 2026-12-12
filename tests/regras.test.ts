@@ -40,7 +40,7 @@ describe("checklist RQ", () => {
     expect(r.erros.umidade).toBeDefined();
   });
 
-  it("exige os 11 itens do RQ 02 (a umidade é opcional)", () => {
+  it("exige os 11 itens do RQ 1.2 (a umidade é opcional)", () => {
     const r = avaliarRespostas(CAMPOS_RQ_1_2, {});
     expect(Object.keys(r.erros)).toHaveLength(11);
     expect(r.erros.umidade).toBeUndefined();
@@ -104,8 +104,8 @@ describe("catálogo dos 9 POPs", () => {
     });
     for (const it of CATALOGO_ITS) expect(it.codigo.startsWith(`IT 0${it.popNumero}.`)).toBe(true);
     expect(CATALOGO_POPS[8].rqs[0].codigoRq).toBe("RQ 9.1"); // simulado de recall
-    expect(CATALOGO_POPS[0].rqs.map((r) => r.codigoRq).sort()).toEqual(["RQ 02", "RQ 03", "RQ 04"]); // POP 01 em sequência própria
-    expect(codigosEquivalentes("RQ 02")).toEqual(["RQ 02", "RQ 1.2"]); // registros antigos continuam no histórico do RQ
+    expect(CATALOGO_POPS[0].rqs.map((r) => r.codigoRq).sort()).toEqual(["RQ 1.2", "RQ 1.3", "RQ 1.4"]); // POP 01 numerado 1.1 a 1.4 (1.1 é a ficha de fornecedor)
+    expect(codigosEquivalentes("RQ 1.2")).toEqual(["RQ 1.2", "RQ 02"]); // código provisório continua no histórico do RQ
     expect(popDoCodigo("RQ 1.3")).toBe(1);
   });
 });

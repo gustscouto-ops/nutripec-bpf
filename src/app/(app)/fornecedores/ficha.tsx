@@ -82,7 +82,7 @@ export function FichaFornecedor({
   return (
     <form action={acao} className="cartao space-y-5" id="ficha">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">
-        <h2 className="text-lg font-semibold">{inicial ? `Editar Ficha ${inicial.codigo} — ${inicial.razaoSocial}` : "Nova Ficha de Cadastro de Fornecedor (RQ 01)"}</h2>
+        <h2 className="text-lg font-semibold">{inicial ? `Editar Ficha ${inicial.codigo} — ${inicial.razaoSocial}` : "Nova Ficha de Cadastro de Fornecedor (RQ 1.1)"}</h2>
         <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{registro}</span>
       </div>
 
@@ -154,7 +154,7 @@ export function FichaFornecedor({
 
       <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 sm:p-4" id="assinaturas">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-amber-900">Assinaturas Eletrônicas Obrigatórias — RQ 01 (Monitorado por &amp; Verificado por RT)</h3>
+          <h3 className="font-semibold text-amber-900">Assinaturas Eletrônicas Obrigatórias — RQ 1.1 (Monitorado por &amp; Verificado por RT)</h3>
           <span className="rounded-md bg-amber-200/70 px-2 py-1 text-xs font-semibold text-amber-900">Sem as 2 assinaturas: salvo com marca d&apos;água &quot;AGUARDANDO ASSINATURA&quot;</span>
         </div>
         {quadroAssinatura("1", "Monitorado por (Supervisor / Qualidade)", "monitor", inicial?.monitorado ?? null, monitores, padraoMonitor, "Assinar Monitorado por")}
@@ -167,7 +167,7 @@ export function FichaFornecedor({
       {estado && !estado.ok && <Alerta>{estado.erro}</Alerta>}
       <div className="flex flex-wrap gap-2">
         <button name="intencao" value="salvar" className="btn-primario" disabled={pendente}>{pendente ? "Salvando…" : podeEditar ? "Salvar Fornecedor" : "Salvar assinatura"}</button>
-        <button name="intencao" value="pdf" className="btn-secundario" disabled={pendente}>{podeEditar ? "Salvar e Gerar PDF (RQ 01)" : "Assinar e Gerar PDF"}</button>
+        <button name="intencao" value="pdf" className="btn-secundario" disabled={pendente}>{podeEditar ? "Salvar e Gerar PDF (RQ 1.1)" : "Assinar e Gerar PDF"}</button>
         {inicial && <a href="/fornecedores" className="btn-secundario">Cancelar edição</a>}
       </div>
     </form>

@@ -27,7 +27,7 @@ import {
 
 export const TITULO_RQ03 = "Qualificação e Avaliação dos Fornecedores";
 
-/** PDF da avaliação anual do fornecedor (RQ 03), com o cabeçalho e o rodapé dos demais controles. */
+/** PDF da avaliação anual do fornecedor (RQ 1.3), com o cabeçalho e o rodapé dos demais controles. */
 export async function pdfAvaliacaoFornecedor(tenantId: string, id: string): Promise<Buffer | null> {
   const a = await prisma.avaliacaoFornecedor.findFirst({
     where: { id, tenantId },
@@ -89,7 +89,7 @@ export async function pdfAvaliacaoFornecedor(tenantId: string, id: string): Prom
     .fillColor(PRETO)
     .font("Helvetica")
     .fontSize(8)
-    .text(t(`Obs.: Na terceira mesma penalidade o fornecedor será automaticamente reprovado. Entradas no ano (RQ 02): ${a.entradas}, com falta: ${a.entradasComFalta}.`), M, doc.y + 3, { width: W });
+    .text(t(`Obs.: Na terceira mesma penalidade o fornecedor será automaticamente reprovado. Entradas no ano (RQ 1.2): ${a.entradas}, com falta: ${a.entradasComFalta}.`), M, doc.y + 3, { width: W });
   if (reprovado) {
     const motivos = itens.filter((i) => i.faltas >= LIMITE_FALTAS).map((i) => i.rotulo.replace(/\?$/, ""));
     doc.moveDown(0.3).fillColor(VERMELHO).font("Helvetica-Bold").text(t(motivos.length ? `Reprovado por ${LIMITE_FALTAS} penalidades iguais: ${motivos.join("; ")}.` : "Reprovado pelo Monitor nesta avaliação."), M, doc.y, { width: W });

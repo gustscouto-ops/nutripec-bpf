@@ -1,5 +1,5 @@
 /**
- * RQ 03 — Qualificação e Avaliação dos Fornecedores: faltas da Entrada de MP (RQ 02), reprovação automática
+ * RQ 1.3 — Qualificação e Avaliação dos Fornecedores: faltas da Entrada de MP (RQ 1.2), reprovação automática
  * com 3 faltas da mesma característica no ano, avaliação anual assinada, conferência do RT e guarda de 2 anos.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -45,7 +45,7 @@ beforeAll(async () => {
 
 afterAll(() => prisma.$disconnect());
 
-describe("RQ 03 — avaliação anual dos fornecedores", () => {
+describe("RQ 1.3 — avaliação anual dos fornecedores", () => {
   it("falta de ano anterior não conta no ano atual", async () => {
     await entrada({ ...sim(), sem_pragas: { valor: "NC" } }, `${ano - 1}-06-10`);
     const r = await resumoDoAno(prisma, ctx.tenantId, fornecedorId, ano);

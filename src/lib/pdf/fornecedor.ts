@@ -35,7 +35,7 @@ function quadros(doc: Doc, monitorado: Assinatura | null, verificado: Assinatura
 }
 
 
-/** Fichas RQ 01 (uma por página). ids: null = todas; [] = ficha em branco. Sem as duas assinaturas da revisão atual, sai com a marca d'água. */
+/** Fichas RQ 1.1 (uma por página). ids: null = todas; [] = ficha em branco. Sem as duas assinaturas da revisão atual, sai com a marca d'água. */
 export async function pdfFichasFornecedor(tenantId: string, ids: string[] | null): Promise<Buffer | null> {
   const fornecedores = await prisma.fornecedor.findMany({
     where: { tenantId, excluidoEm: null, ...(ids ? { id: { in: ids } } : {}) },

@@ -11,7 +11,7 @@ import { CODIGO_RQ_AVALIACAO_FORNECEDOR } from "@/lib/rq/codigos";
 import { TabelaFaltas, TabelaPenalidades } from "./tabela-faltas";
 import { FormAvaliacao } from "./form";
 
-export const metadata = { title: "Qualificação e Avaliação dos Fornecedores (RQ 03)" };
+export const metadata = { title: "Qualificação e Avaliação dos Fornecedores (RQ 1.3)" };
 
 const SITUACAO: Record<string, { rotulo: string; cls: string }> = {
   APROVADO: { rotulo: "Homologado", cls: "bg-emerald-100 text-emerald-800" },
@@ -20,7 +20,7 @@ const SITUACAO: Record<string, { rotulo: string; cls: string }> = {
 };
 const pad = (n: number) => String(n).padStart(4, "0");
 
-/** Registro no MAPA sugerido: NÃO se houve falta no item do RQ 02; SIM se a ficha tem número de registro; senão N/A. */
+/** Registro no MAPA sugerido: NÃO se houve falta no item do RQ 1.2; SIM se a ficha tem número de registro; senão N/A. */
 function registroSugerido(f: { registroMapa: string | null; materiasPrimas: { registroMapa: string | null }[] }, r: { itens: { id: string; faltas: number }[] }): RegistroMapa {
   if ((r.itens.find((i) => i.id === "registro_mapa")?.faltas ?? 0) > 0) return "NAO";
   return f.registroMapa || f.materiasPrimas.some((m) => m.registroMapa) ? "SIM" : "NA";
@@ -57,8 +57,8 @@ export default async function AvaliacaoFornecedores({ searchParams }: { searchPa
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <Cabecalho
-        titulo="Qualificação e Avaliação dos Fornecedores (RQ 03)"
-        subtitulo={`Avaliação anual pelas faltas registradas na Entrada de MP (RQ 02): cada NÃO é uma falta. ${LIMITE_FALTAS} faltas da mesma característica no ano reprovam o fornecedor automaticamente.`}
+        titulo="Qualificação e Avaliação dos Fornecedores (RQ 1.3)"
+        subtitulo={`Avaliação anual pelas faltas registradas na Entrada de MP (RQ 1.2): cada NÃO é uma falta. ${LIMITE_FALTAS} faltas da mesma característica no ano reprovam o fornecedor automaticamente.`}
         acoes={
           <div className="flex flex-wrap gap-2">
             {[atual, atual - 1, atual - 2].map((a) => (
@@ -107,7 +107,7 @@ export default async function AvaliacaoFornecedores({ searchParams }: { searchPa
               >
                 <TabelaPenalidades itens={resumoAvaliar.itens} />
                 <details className="rounded-xl border border-slate-200">
-                  <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">Faltas por característica do RQ 02</summary>
+                  <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">Faltas por característica do RQ 1.2</summary>
                   <div className="overflow-x-auto">
                     <TabelaFaltas itens={resumoAvaliar.itens} />
                   </div>

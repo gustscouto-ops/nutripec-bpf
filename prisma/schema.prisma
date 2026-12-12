@@ -374,6 +374,7 @@ model RqExecucao {
   tenantId         String    @map("tenant_id")
   rqModeloId       String    @map("rq_modelo_id")
   codigoRq         String    @map("codigo_rq") // numeração sequencial por empresa + código do RQ
+  codigoAssinado   String?   @map("codigo_assinado") // código impresso na assinatura, quando o RQ foi renumerado depois
   versaoModelo     Int       @default(1) @map("versao_modelo")
   campos           Json      @default("[]") // cópia dos campos vigentes no momento da assinatura
   numero           Int // sequencial por tenant + código do RQ

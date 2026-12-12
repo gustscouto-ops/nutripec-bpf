@@ -121,7 +121,7 @@ async function main() {
     mp[m.prefixoLote] = criado.id;
   }
 
-  // Cadastro de Fornecedores no modelo da ficha RQ 01 (com o nº de registro no MAPA de cada produto)
+  // Cadastro de Fornecedores no modelo da ficha RQ 1.1 (com o nº de registro no MAPA de cada produto)
   const fornecedores = [
     { razaoSocial: "Cerealista Vale Verde Ltda", cnpj: "11.111.111/0001-11", endereco: "Rodovia Anhanguera, km 372", numero: "s/n", cidadeUf: "Orlândia - SP", cep: "14620-000", email: "vendas@valeverde.demo", telefone: "(16) 3820-1100", situacao: "APROVADO", mps: [["MIL", "SP-00011-9"]], assina: ["MONITORADO", "VERIFICADO"] },
     { razaoSocial: "Agro Soja Comércio S.A.", cnpj: "22.222.222/0001-22", endereco: "Av. Colombo", numero: "5790", cidadeUf: "Maringá - PR", cep: "87020-900", email: "comercial@agrosoja.demo", telefone: "(44) 3011-2200", situacao: "APROVADO", mps: [["FSO", "PR-00022-8"]], assina: ["MONITORADO", "VERIFICADO"] },

@@ -13,9 +13,9 @@ import { CRITERIOS, LIMITE_FALTAS, type IdCriterio, type ItemAvaliacao, type Not
 export * from "./avaliacao-fornecedor-regras";
 
 /**
- * RQ 03 — Qualificação e Avaliação dos Fornecedores.
+ * RQ 1.3 — Qualificação e Avaliação dos Fornecedores.
  *
- * Cada NÃO da avaliação de entrada (RQ 02) é uma falta do fornecedor naquela característica.
+ * Cada NÃO da avaliação de entrada (RQ 1.2) é uma falta do fornecedor naquela característica.
  * Três faltas da mesma característica no mesmo ano (janeiro a dezembro, data do recebimento)
  * reprovam o fornecedor automaticamente. A avaliação anual congela o resumo do ano, é assinada
  * pelo Monitorado por e conferida pelo Verificado por (RT), e fica no arquivo por 2 anos.
@@ -108,7 +108,7 @@ export async function reprovarSeAtingiuLimite(ctx: Ctx, fornecedorId: string, re
       registroId: f.id,
       acao: "REPROVACAO_AUTOMATICA",
       antes: { statusQualificacao: f.statusQualificacao },
-      depois: { statusQualificacao: "REPROVADO", ano, motivos: resumo.motivos, regra: `${LIMITE_FALTAS} faltas da mesma característica no ano (RQ 03)` },
+      depois: { statusQualificacao: "REPROVADO", ano, motivos: resumo.motivos, regra: `${LIMITE_FALTAS} faltas da mesma característica no ano (RQ 1.3)` },
     });
     return d;
   });
@@ -154,7 +154,7 @@ export async function registrarAvaliacao(
         const numero = (ultimo._max.numero ?? 0) + 1;
         const conteudo = {
           tenantId: ctx.tenantId,
-          rq: "RQ 03",
+          rq: "RQ 1.3",
           numero,
           fornecedor: { id: f.id, codigo: f.codigo, razaoSocial: f.razaoSocial, cnpj: f.cnpj },
           ano,

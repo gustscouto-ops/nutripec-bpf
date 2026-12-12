@@ -1,5 +1,5 @@
 /**
- * RQ 04 — Armazenamento de Matérias-Primas e Embalagens (SIM / NÃO) e a regra de correção de todas as RQs:
+ * RQ 1.4 — Armazenamento de Matérias-Primas e Embalagens (SIM / NÃO) e a regra de correção de todas as RQs:
  * o monitor altera até o verificador assinar; depois, só com a liberação para correção dada pelo RT.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -41,16 +41,16 @@ beforeAll(async () => {
   rt = { userId: u1.id, nome: "RT Armazém", tenantId: tenant.id, tenantNome: "RQ04", perfil: "RT", ip: null };
   monitorCtx = { userId: u2.id, nome: "Monitor Armazém", tenantId: tenant.id, tenantNome: "RQ04", perfil: "MONITOR", ip: null };
   monitor = { userId: u2.id, nome: "Monitor Armazém", perfil: "MONITOR" };
-  const m = (await modeloEfetivo(tenant.id, "RQ 04"))!;
+  const m = (await modeloEfetivo(tenant.id, "RQ 1.4"))!;
   modeloId = m.id;
   campos = m.campos as unknown as CampoRq[];
 });
 
 afterAll(() => prisma.$disconnect());
 
-describe("RQ 04 — Armazenamento de Matérias-Primas e Embalagens", () => {
+describe("RQ 1.4 — Armazenamento de Matérias-Primas e Embalagens", () => {
   it("segue a ficha: quinzenal, Local e 11 itens só com SIM / NÃO", async () => {
-    const m = (await modeloEfetivo(rt.tenantId, "RQ 04"))!;
+    const m = (await modeloEfetivo(rt.tenantId, "RQ 1.4"))!;
     expect(m.titulo).toBe("Armazenamento de Matérias-Primas e Embalagens");
     expect(m.frequencia).toBe("QUINZENAL");
     expect(campos[0].id).toBe("local");
@@ -109,7 +109,7 @@ describe("Correção dos registros (todas as RQs)", () => {
     expect((await lancamentosAlteraveis(monitorCtx)).some((l) => l.id === execucao.id)).toBe(false);
   });
 
-  it("vale também para a avaliação anual do fornecedor (RQ 03)", async () => {
+  it("vale também para a avaliação anual do fornecedor (RQ 1.3)", async () => {
     const f = await prisma.fornecedor.create({ data: { tenantId: rt.tenantId, razaoSocial: "Forn Correção", statusQualificacao: "APROVADO" } });
     const notas = { laudo: "OTIMO", qualidade: "OTIMO", conservacao: "OTIMO", pontualidade: "OTIMO", veiculo: "OTIMO", umidade: "OTIMO" } as const;
     const a = await registrarAvaliacao(monitorCtx, { fornecedorId: f.id, ano: new Date().getFullYear(), registroMapa: "SIM", criterios: notas }, monitor);
@@ -133,10 +133,10 @@ describe("Correção dos registros (todas as RQs)", () => {
     expect(await prisma.controleExclusao.findFirst({ where: { registroId: execucao.id, nome: "Sistema (prazo de guarda)" } })).not.toBeNull();
   });
 
-  it("a guarda de 2 anos vale para todos os RQs, menos o RQ 01 (e o RQ 02, que tem regra própria)", () => {
-    expect(["RQ 03", "RQ 04", "RQ 2.1", "RQ 6.3", "RQ 9.1"].every(rqTemGuardaDoisAnos)).toBe(true);
-    expect(rqTemGuardaDoisAnos("RQ 01")).toBe(false);
-    expect(rqTemGuardaDoisAnos("RQ 02")).toBe(false);
+  it("a guarda de 2 anos vale para todos os RQs, menos o RQ 1.1 (e o RQ 1.2, que tem regra própria)", () => {
+    expect(["RQ 1.3", "RQ 1.4", "RQ 2.1", "RQ 6.3", "RQ 9.1"].every(rqTemGuardaDoisAnos)).toBe(true);
+    expect(rqTemGuardaDoisAnos("RQ 1.1")).toBe(false);
+    expect(rqTemGuardaDoisAnos("RQ 1.2")).toBe(false);
     expect(rqTemGuardaDoisAnos("RQ 1.2")).toBe(false);
   });
 });

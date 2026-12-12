@@ -114,10 +114,10 @@ export function FormAvaliacao({
           <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} className="campo" placeholder="O que foi corrigido e por quê" />
         </Campo>
       )}
-      {reprovado && <Alerta>Pelo critério do RQ 03, o resultado desta avaliação é <b>REPROVADO</b>. Ao assinar, o cadastro do fornecedor também fica reprovado.</Alerta>}
+      {reprovado && <Alerta>Pelo critério do RQ 1.3, o resultado desta avaliação é <b>REPROVADO</b>. Ao assinar, o cadastro do fornecedor também fica reprovado.</Alerta>}
       <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-amber-900">Assinaturas Eletrônicas Obrigatórias — RQ 03</h3>
+          <h3 className="font-semibold text-amber-900">Assinaturas Eletrônicas Obrigatórias — RQ 1.3</h3>
           <span className="rounded-md bg-amber-200/70 px-2 py-1 text-xs font-semibold text-amber-900">Sem as 2 assinaturas: salvo com marca d&apos;água &quot;AGUARDANDO ASSINATURA&quot;</span>
         </div>
         <div className="rounded-lg border border-amber-200 bg-white p-3">

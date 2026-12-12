@@ -81,7 +81,7 @@ export async function acaoCorrigirRq(form: FormData) {
   return r;
 }
 
-/** Alteração da avaliação anual do fornecedor (RQ 03). */
+/** Alteração da avaliação anual do fornecedor (RQ 1.3). */
 export async function acaoCorrigirAvaliacao(form: FormData) {
   const r = await executar(async () => {
     const ctx = await exigirCtx("operacao:registrar");

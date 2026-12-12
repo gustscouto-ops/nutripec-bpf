@@ -1,5 +1,5 @@
 /**
- * RQ 02 — Controle de Entrada de Matéria-Prima (Registro 02): campos da ficha, NÃO descrito em Observações,
+ * RQ 1.2 — Controle de Entrada de Matéria-Prima (Registro 02): campos da ficha, NÃO descrito em Observações,
  * Monitorado por escolhido e exclusão automática após o prazo de guarda de 2 anos.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -37,7 +37,7 @@ export default async function AlterarAvaliacao({ params }: { params: Promise<{ i
   const pelaRegra = itens.some((i) => i.faltas >= LIMITE_FALTAS);
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <Cabecalho titulo={`Alterar RQ 03 nº ${String(a.numero).padStart(4, "0")} — Avaliação ${a.ano}`} subtitulo={`${codigoFicha(a.fornecedor.codigo)} ${a.fornecedor.razaoSocial}`} />
+      <Cabecalho titulo={`Alterar RQ 1.3 nº ${String(a.numero).padStart(4, "0")} — Avaliação ${a.ano}`} subtitulo={`${codigoFicha(a.fornecedor.codigo)} ${a.fornecedor.razaoSocial}`} />
       <section className="cartao">
         <FormAvaliacao
           fornecedorId={a.fornecedorId}

@@ -11,7 +11,7 @@ import { CODIGO_RQ_FORNECEDORES } from "../rq/codigos";
 /**
  * Conferência (assinatura do verificador, o RT) e exclusão dos controles lançados.
  *
- * - Os RQs (inclusive a Entrada de MP, RQ 02) usam a verificação própria (rq_verificacoes).
+ * - Os RQs (inclusive a Entrada de MP, RQ 1.2) usam a verificação própria (rq_verificacoes).
  * - Ordem do Dia, Produção, Venda Direta e Expedição usam controle_verificacoes.
  * - Excluir não apaga nada: o registro fica guardado com a marca de excluído e o motivo vai para
  *   controle_exclusoes (imutável). Sai das listas, dos saldos de estoque e da rastreabilidade.
@@ -30,10 +30,10 @@ export const ROTULO_TIPO_CONTROLE: Record<TipoControle, string> = {
   PRODUCAO: "Produção",
   VENDA_DIRETA: "Venda Direta de MP",
   EXPEDICAO: "Expedição",
-  AVALIACAO_FORNECEDOR: "Avaliação de Fornecedor (RQ 03)",
+  AVALIACAO_FORNECEDOR: "Avaliação de Fornecedor (RQ 1.3)",
 };
 
-/** Rótulo do tipo na tela de conferência (inclui a ficha de fornecedor, RQ 01). */
+/** Rótulo do tipo na tela de conferência (inclui a ficha de fornecedor, RQ 1.1). */
 export const rotuloPendente = (tipo: TipoControle | "FORNECEDOR") => (tipo === "FORNECEDOR" ? "Cadastro de Fornecedor" : ROTULO_TIPO_CONTROLE[tipo]);
 
 type Situacao = {
@@ -139,7 +139,7 @@ export async function excluirControle(ctx: Ctx, tipo: TipoControle, id: string, 
   if (texto.length < 10) throw new ErroNegocio("Escreva o motivo da exclusão (mínimo 10 caracteres).");
   return prisma.$transaction(async (tx) => {
     const s = await situacaoControle(tx, ctx.tenantId, tipo, id);
-    // RQ 02 é a Entrada de MP: exclui o lote junto
+    // RQ 1.2 é a Entrada de MP: exclui o lote junto
     if (tipo === "RQ") {
       const lote = await tx.loteMateriaPrima.findFirst({ where: { rqExecucaoId: id, tenantId: ctx.tenantId } });
       if (lote) return excluirNaTransacao(tx, ctx, "ENTRADA_MP", lote.id, texto, agora, s);
@@ -303,7 +303,7 @@ export async function pendentesDeConferencia(tenantId: string) {
     }),
     prisma.expedicaoEnvio.findMany({ where: { tenantId, excluidoEm: null }, select: { id: true, numeroNf: true, clienteNome: true, userNome: true, dataHora: true }, orderBy: { dataHora: "asc" } }),
     prisma.controleVerificacao.findMany({ where: { tenantId }, select: { tipo: true, registroId: true } }),
-    // fichas de fornecedor (RQ 01) já assinadas pelo Monitor e aguardando o Verificado por (RT)
+    // fichas de fornecedor (RQ 1.1) já assinadas pelo Monitor e aguardando o Verificado por (RT)
     prisma.fornecedor.findMany({
       where: { tenantId, excluidoEm: null, assinaturas: { some: { papel: "MONITORADO" } } },
       select: { id: true, codigo: true, razaoSocial: true, revisao: true, assinaturas: { select: { papel: true, revisao: true, nome: true, dataHora: true } } },
@@ -339,7 +339,7 @@ export async function pendentesDeConferencia(tenantId: string) {
       .map<Pendente>((a) => ({
         tipo: "AVALIACAO_FORNECEDOR",
         id: a.id,
-        titulo: `RQ 03 · Avaliação de fornecedor nº ${pad(a.numero)}`,
+        titulo: `RQ 1.3 · Avaliação de fornecedor nº ${pad(a.numero)}`,
         detalhe: `${a.fornecedor.razaoSocial} · ${a.ano}`,
         por: a.nome,
         quando: a.dataHora,

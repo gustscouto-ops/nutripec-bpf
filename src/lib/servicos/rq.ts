@@ -130,7 +130,7 @@ export function resolverReferencia(modelo: Pick<RqModelo, "frequencia" | "diaSem
   return { periodo, atrasado: periodo.vencimento.getTime() <= agora.getTime() };
 }
 
-/** Registro assinado de qualquer RQ (exceto o RQ 02, que tem fluxo próprio de recebimento). */
+/** Registro assinado de qualquer RQ (exceto o RQ 1.2, que tem fluxo próprio de recebimento). */
 /** Registra e assina um RQ. Com `opcoes.tx`, roda dentro da transação de quem chama (ex.: simulado de recall). */
 export async function registrarExecucaoRq(
   ctx: Ctx,
@@ -144,7 +144,7 @@ export async function registrarExecucaoRq(
     include: { pop: true },
   });
   if (!modelo || !modelo.ativo) throw new ErroNegocio("RQ não encontrado ou inativo.");
-  if (modelo.codigoRq === CODIGO_RQ_RECEBIMENTO) throw new ErroNegocio("O RQ 02 é registrado pela tela de Recebimento.");
+  if (modelo.codigoRq === CODIGO_RQ_RECEBIMENTO) throw new ErroNegocio("O RQ 1.2 é registrado pela tela de Recebimento.");
   const vigente = await modeloEfetivo(ctx.tenantId, modelo.codigoRq);
   if (vigente?.id !== modelo.id) throw new ErroNegocio("Este formulário foi atualizado. Recarregue a página para usar a versão vigente.");
 
@@ -272,7 +272,7 @@ export async function tarefas(tenantId: string, agora = new Date()) {
 
 /**
  * Todos os RQs ficam guardados por 2 anos e depois são excluídos automaticamente (a marca de exclusão e o motivo
- * ficam no banco). Ficam de fora o RQ 01 (cadastro de fornecedores, excluído só quando for necessário) e o RQ 02,
+ * ficam no banco). Ficam de fora o RQ 1.1 (cadastro de fornecedores, excluído só quando for necessário) e o RQ 1.2,
  * que tem regra própria (a entrada só sai depois de 2 anos e sem saldo no estoque).
  */
 export const RQS_FORA_DA_GUARDA = [CODIGO_RQ_FORNECEDORES, CODIGO_RQ_RECEBIMENTO];

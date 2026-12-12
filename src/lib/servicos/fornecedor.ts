@@ -9,7 +9,7 @@ import { CODIGO_RQ_FORNECEDORES } from "../rq/codigos";
 import type { Ctx } from "../auth";
 
 /**
- * POP 01 — Cadastro de Fornecedores no modelo da ficha RQ 01:
+ * POP 01 — Cadastro de Fornecedores no modelo da ficha RQ 1.1:
  * código, nome da empresa, CNPJ/CPF, endereço, nº, cidade, CEP, e-mail, telefones, produtos fornecidos com o
  * nº de registro no MAPA (até 11 linhas), situação cadastral e observações internas.
  *

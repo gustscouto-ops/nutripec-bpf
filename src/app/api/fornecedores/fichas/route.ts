@@ -3,7 +3,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { pdfFichasFornecedor } from "@/lib/pdf/fornecedor";
 
-/** Fichas de fornecedor (RQ 01): ?id=… uma ficha; sem nada, todas as fichas arquivadas. */
+/** Fichas de fornecedor (RQ 1.1): ?id=… uma ficha; sem nada, todas as fichas arquivadas. */
 export async function GET(req: Request) {
   const ctx = await exigirCtx();
   const url = new URL(req.url);

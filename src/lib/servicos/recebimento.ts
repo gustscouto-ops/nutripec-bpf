@@ -81,7 +81,7 @@ export async function paresHomologados(tenantId: string) {
 }
 
 /**
- * RQ 02 — Recebimento e Inspeção de Carga.
+ * RQ 1.2 — Recebimento e Inspeção de Carga.
  * Valida o checklist, gera o lote interno, grava fotos, assina (hash SHA-256) e cria o lote de MP.
  * Carga conforme → lote LIBERADO. Qualquer não conformidade → lote em QUARENTENA até decisão do RT.
  */
@@ -107,7 +107,7 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput, mo
       include: { fornecedor: true, materiaPrima: true },
     }),
   ]);
-  if (!modelo || !modelo.ativo) throw new ErroNegocio("RQ 02 indisponível.");
+  if (!modelo || !modelo.ativo) throw new ErroNegocio("RQ 1.2 indisponível.");
   if (!vinculo || vinculo.fornecedor.tenantId !== ctx.tenantId || vinculo.materiaPrima.tenantId !== ctx.tenantId) {
     throw new ErroNegocio("Esta matéria-prima não está vinculada a este fornecedor.");
   }
@@ -249,7 +249,7 @@ export async function registrarRecebimento(ctx: Ctx, input: RecebimentoInput, mo
         });
         return { execucao, lote, ncs };
       });
-      // RQ 03: 3 faltas da mesma característica no ano reprovam o fornecedor
+      // RQ 1.3: 3 faltas da mesma característica no ano reprovam o fornecedor
       const reprovacao = feito.execucao.status === "NAO_CONFORME" ? await reprovarSeAtingiuLimite(ctx, vinculo.fornecedor.id, feito.lote.dataRecebimento) : null;
       return { ...feito, reprovacao };
     } catch (e) {

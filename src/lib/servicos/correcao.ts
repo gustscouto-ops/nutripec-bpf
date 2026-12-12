@@ -71,7 +71,7 @@ export async function liberarParaCorrecao(ctx: Ctx, tipo: TipoCorrigivel, id: st
       const v = await tx.controleVerificacao.findUnique({ where: { tipo_registroId: { tipo, registroId: id } } });
       if (!v) throw new ErroNegocio("Esta avaliação ainda não foi assinada pelo verificador: o monitor já pode alterar.");
       verificacao = v;
-      descricao = `RQ 03 nº ${pad(a.numero)}`;
+      descricao = `RQ 1.3 nº ${pad(a.numero)}`;
     }
     const conteudo = { tipo, registroId: id, verificacao, motivo: texto, liberadoPor: { id: ctx.userId, nome: ctx.nome, perfil: ctx.perfil }, dataHora: agora.toISOString() };
     const lib = await tx.controleLiberacao.create({
@@ -97,7 +97,7 @@ export async function liberarParaCorrecao(ctx: Ctx, tipo: TipoCorrigivel, id: st
   });
 }
 
-// ───────────────────────── Correção de um RQ (inclusive a Entrada de MP, RQ 02) ─────────────────────────
+// ───────────────────────── Correção de um RQ (inclusive a Entrada de MP, RQ 1.2) ─────────────────────────
 
 export type CorrecaoRqInput = {
   respostas: Respostas;
@@ -226,7 +226,7 @@ export async function corrigirRq(ctx: Ctx, id: string, input: CorrecaoRqInput, m
   return feito;
 }
 
-// ───────────────────────── Correção da avaliação anual do fornecedor (RQ 03) ─────────────────────────
+// ───────────────────────── Correção da avaliação anual do fornecedor (RQ 1.3) ─────────────────────────
 
 export async function corrigirAvaliacao(
   ctx: Ctx,
@@ -263,7 +263,7 @@ export async function corrigirAvaliacao(
     };
     const hash = hashAssinatura({
       tenantId: ctx.tenantId,
-      rq: "RQ 03",
+      rq: "RQ 1.3",
       numero: a.numero,
       correcao: versao,
       hashAnterior: a.hash,
@@ -366,7 +366,7 @@ export async function lancamentosAlteraveis(ctx: Ctx) {
       .map((a) => ({
         tipo: "AVALIACAO_FORNECEDOR" as const,
         id: a.id,
-        titulo: `RQ 03 nº ${pad(a.numero)} · Avaliação ${a.ano} · ${a.fornecedor.razaoSocial}`,
+        titulo: `RQ 1.3 nº ${pad(a.numero)} · Avaliação ${a.ano} · ${a.fornecedor.razaoSocial}`,
         dataHora: a.alteradoEm ?? a.dataHora,
         monitor: a.nome,
         alterarHref: `/avaliacao-fornecedores/${a.id}/alterar`,

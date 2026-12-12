@@ -14,7 +14,7 @@ export type Edicao = {
   numero: string;
   respostas: Respostas;
   observacoes: string;
-  /** Entrada de MP (RQ 02): SIM / NÃO / N.A, NÃO descrito em Observações, e os dados do veículo. */
+  /** Entrada de MP (RQ 1.2): SIM / NÃO / N.A, NÃO descrito em Observações, e os dados do veículo. */
   recebimento?: { limites: Limites; numeroNf: string; placaVeiculo: string; motorista: string; resumo: string };
   liberacao?: { nome: string; motivo: string } | null;
   voltar: string;

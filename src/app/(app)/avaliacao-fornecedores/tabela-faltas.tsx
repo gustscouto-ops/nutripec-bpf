@@ -1,13 +1,13 @@
 import { LIMITE_FALTAS, penalidades, type ItemAvaliacao } from "@/lib/servicos/avaliacao-fornecedor-regras";
 
-/** Faltas do fornecedor em cada característica da avaliação de entrada (RQ 02) no ano. */
+/** Faltas do fornecedor em cada característica da avaliação de entrada (RQ 1.2) no ano. */
 export function TabelaFaltas({ itens }: { itens: ItemAvaliacao[] }) {
   return (
     <table className="tabela">
       <thead>
         <tr>
           <th>Item</th>
-          <th>Característica avaliada (RQ 02)</th>
+          <th>Característica avaliada (RQ 1.2)</th>
           <th className="text-center">Faltas</th>
           <th>Entradas com falta</th>
           <th>Situação</th>

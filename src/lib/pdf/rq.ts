@@ -122,7 +122,7 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     grade(doc, [{ titulo: "", peso: 1.1 }, { titulo: "", peso: 1.7 }, { titulo: "", peso: 1.1 }, { titulo: "", peso: 1.7 }], linhas, { semCabecalho: true, alturaMin: 16 });
   }
 
-  // ficha só com SIM / NÃO (ex.: RQ 04): os campos de texto (Local) saem como cabeçalho da ficha
+  // ficha só com SIM / NÃO (ex.: RQ 1.4): os campos de texto (Local) saem como cabeçalho da ficha
   const fichaSimNao = !recebimento && camposRq.some((x) => x.semNa);
   if (fichaSimNao) {
     const textos = camposRq.filter((x) => x.tipo !== "conformidade");
@@ -184,9 +184,9 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
     );
     doc.fillColor(CINZA).font("Helvetica").fontSize(7).text("Causa, ação preventiva e verificação da eficácia são tratadas e assinadas no módulo de não conformidades.", M, doc.y + 3, { width: W });
   }
-  if (fichaSimNao) {
+  if (rq.codigoAssinado) {
     espaco(doc, 20);
-    doc.fillColor(PRETO).font("Helvetica-Bold").fontSize(7.5).text("QUALQUER ANOTAÇÃO FORA DOS PADRÕES, PREENCHER RELATÓRIO DE NÃO CONFORMIDADE", M, doc.y + 6, { width: W, align: "center" });
+    doc.fillColor(CINZA).font("Helvetica").fontSize(7.5).text(t(`Assinado com o código ${rq.codigoAssinado}; o POP 01 foi renumerado depois (RQ 1.1 a 1.4).`), M, doc.y + 6, { width: W });
   }
   if (rq.correcoes > 0 && rq.alteradoEm) {
     espaco(doc, 20);

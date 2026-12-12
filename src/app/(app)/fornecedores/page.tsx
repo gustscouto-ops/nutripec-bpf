@@ -149,7 +149,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <Cabecalho
-        titulo="Cadastro de Fornecedores (RQ 01)"
+        titulo="Cadastro de Fornecedores (RQ 1.1)"
         subtitulo="Ficha cadastral oficial conforme modelo POP (Código, Endereço, Cidade/CEP, Contatos, Produtos e Nº Registro no MAPA), assinatura eletrônica dupla e arquivo permanente."
         acoes={
           <div className="flex flex-wrap gap-2">
@@ -163,7 +163,7 @@ export default async function Fornecedores({ searchParams }: { searchParams: Pro
         <Alerta tipo="sucesso">
           Ficha {codigoFicha(salvoF.codigo)} ({salvoF.razaoSocial}) salva.{" "}
           {pdf && (
-            <a href={`/api/fornecedores/fichas?id=${salvoF.id}`} target="_blank" className="font-semibold underline">Abrir o PDF do RQ 01</a>
+            <a href={`/api/fornecedores/fichas?id=${salvoF.id}`} target="_blank" className="font-semibold underline">Abrir o PDF do RQ 1.1</a>
           )}
         </Alerta>
       )}

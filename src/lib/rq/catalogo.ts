@@ -62,7 +62,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
       "Critérios de homologação de fornecedores, inspeção no recebimento, especificações de ingredientes e controle de materiais de embalagem primária e secundária.",
     rqs: [
       {
-        codigoRq: "RQ 03",
+        codigoRq: "RQ 1.3",
         titulo: "Qualificação e Avaliação dos Fornecedores",
         frequencia: "PERIODICA",
         orientacoes:
@@ -81,7 +81,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         ],
       },
       {
-        codigoRq: "RQ 02",
+        codigoRq: "RQ 1.2",
         titulo: "Controle de Entrada de Matéria-Prima",
         frequencia: "QUANDO_OCORRE",
         orientacoes:
@@ -89,11 +89,11 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         campos: CAMPOS_RQ_1_2,
       },
       {
-        codigoRq: "RQ 04",
+        codigoRq: "RQ 1.4",
         titulo: "Armazenamento de Matérias-Primas e Embalagens",
         frequencia: "QUINZENAL",
         orientacoes:
-          "Verificar a cada 15 dias os silos, os depósitos de matéria-prima ensacada e de embalagens. Qualquer anotação fora dos padrões: preencher o relatório de não conformidade (IN 04/2007, 4.3.3, 4.4.1, 6.2.5, 6.5 e 6.8).",
+          "Verificar a cada 15 dias os silos, os depósitos de matéria-prima ensacada e de embalagens (IN 04/2007, 4.3.3, 4.4.1, 6.2.5, 6.5 e 6.8).",
         campos: [
           T("local", "Local"),
           S("silos_higiene", "Os silos de estocagem da matéria-prima a granel estão em boas condições de higiene e conservação?"),

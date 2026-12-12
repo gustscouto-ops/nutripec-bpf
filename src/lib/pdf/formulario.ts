@@ -356,7 +356,7 @@ export function marcaDagua(doc: Doc, paginas: number[]) {
   }
 }
 
-/** Avaliação no modelo da ficha da fábrica (RQ 02): Item | AVALIAÇÃO | SIM | NÃO | N.A, com X na coluna marcada. */
+/** Avaliação no modelo da ficha da fábrica (RQ 1.2): Item | AVALIAÇÃO | SIM | NÃO | N.A, com X na coluna marcada. */
 export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas, opcoes: { semNa?: boolean } = {}) {
   const marca = (r: string | number | null | undefined, v: string): Celula =>
     r === v ? { texto: "X", negrito: true, cor: v === "NC" ? VERMELHO : PRETO, alinhar: "center" } : "";

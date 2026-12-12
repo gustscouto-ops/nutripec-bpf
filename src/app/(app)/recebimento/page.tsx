@@ -71,26 +71,26 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-7xl space-y-6">
       <Cabecalho
         titulo="Controle de Entrada de Matéria-Prima (Registro 02)"
-        subtitulo="POP 01 · RQ 02 — cada carga entra no estoque pelo Número de Lote informado."
+        subtitulo="POP 01 · RQ 1.2 — cada carga entra no estoque pelo Número de Lote informado."
       />
 
       {salvoRq && (
         <Alerta tipo={salvoRq.status === "CONFORME" ? "sucesso" : "aviso"}>
           Entrada registrada e assinada (Monitorado por). Número de Lote <b className="font-mono">{salvoRq.loteMp?.codigoLoteInterno}</b>{" "}
           {salvoRq.status === "CONFORME" ? "liberado para produção." : "em quarentena aguardando a decisão do RT."} Falta a assinatura do Verificado por (RT).{" "}
-          <a href={`/api/rq/${salvoRq.id}/pdf`} target="_blank" className="font-semibold underline">{pdf ? "Abrir o PDF do RQ 02" : "PDF"}</a>
+          <a href={`/api/rq/${salvoRq.id}/pdf`} target="_blank" className="font-semibold underline">{pdf ? "Abrir o PDF do RQ 1.2" : "PDF"}</a>
         </Alerta>
       )}
 
       {salvoRq && reprovado && (
         <Alerta>
-          <b>Fornecedor reprovado automaticamente</b>: chegou a 3 faltas da mesma característica neste ano (RQ 03). A Entrada de MP não aceita mais cargas dele até o RT
+          <b>Fornecedor reprovado automaticamente</b>: chegou a 3 faltas da mesma característica neste ano (RQ 1.3). A Entrada de MP não aceita mais cargas dele até o RT
           homologar de novo. <Link href="/avaliacao-fornecedores" className="font-semibold underline">Ver a avaliação dos fornecedores</Link>
         </Alerta>
       )}
 
       {!modelo?.ativo ? (
-        <Alerta>O RQ 02 está desativado para esta empresa.</Alerta>
+        <Alerta>O RQ 1.2 está desativado para esta empresa.</Alerta>
       ) : podeLancar ? (
         <FormEntrada
           opcoes={opcoes}

@@ -1,4 +1,4 @@
-/** POP 01 — Cadastro de Fornecedores no modelo da ficha RQ 01. */
+/** POP 01 — Cadastro de Fornecedores no modelo da ficha RQ 1.1. */
 import { beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -47,7 +47,7 @@ beforeAll(async () => {
   soja = (await prisma.materiaPrima.create({ data: { tenantId, nomeComercial: "Soja", prefixoLote: "SOJ", categoria: "MACROINGREDIENTE" } })).id;
 });
 
-describe("Ficha RQ 01", () => {
+describe("Ficha RQ 1.1", () => {
   it("o Monitor preenche e assina a ficha; o Auditor não", async () => {
     const auditor = await usuario("Auditor", "AUDITOR");
     await expect(salvarFicha(auditor, null, ficha({ cnpj: "x0" }))).rejects.toThrow(/não preenche/);

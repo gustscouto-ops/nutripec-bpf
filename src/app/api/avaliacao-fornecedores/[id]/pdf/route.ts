@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { pode } from "@/lib/permissions";
 import { pdfAvaliacaoFornecedor } from "@/lib/pdf/avaliacao-fornecedor";
 
-/** PDF da avaliação anual do fornecedor (RQ 03). Admin/RT, ou quem lançou ou assinou o Monitorado por. */
+/** PDF da avaliação anual do fornecedor (RQ 1.3). Admin/RT, ou quem lançou ou assinou o Monitorado por. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await exigirCtx();
