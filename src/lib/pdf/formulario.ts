@@ -357,14 +357,14 @@ export function marcaDagua(doc: Doc, paginas: number[]) {
 }
 
 /** Avaliação no modelo da ficha da fábrica (RQ 1.2): Item | AVALIAÇÃO | SIM | NÃO | N.A, com X na coluna marcada. */
-export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas, opcoes: { semNa?: boolean; observacao?: boolean } = {}) {
+export function tabelaSimNao(doc: Doc, campos: CampoRq[], respostas: Respostas, opcoes: { semNa?: boolean; observacao?: boolean; titulos?: [string, string] } = {}) {
   const marca = (r: string | number | null | undefined, v: string): Celula =>
     r === v ? { texto: "X", negrito: true, cor: v === "NC" ? VERMELHO : PRETO, alinhar: "center" } : "";
   grade(
     doc,
     [
-      { titulo: opcoes.observacao ? "EQ./EST" : "Item", peso: 0.55, alinhar: "center" },
-      { titulo: opcoes.observacao ? "EQUIPAMENTO / INSTALAÇÕES" : "AVALIAÇÃO", peso: opcoes.observacao ? 4.2 : 6.2 },
+      { titulo: opcoes.titulos?.[0] ?? "Item", peso: 0.55, alinhar: "center" },
+      { titulo: opcoes.titulos?.[1] ?? "AVALIAÇÃO", peso: opcoes.observacao ? 4.2 : 6.2 },
       { titulo: "SIM", peso: 0.75, alinhar: "center" },
       { titulo: "NÃO", peso: 0.75, alinhar: "center" },
       ...(opcoes.semNa ? [] : [{ titulo: "N.A", peso: 0.75, alinhar: "center" as const }]),

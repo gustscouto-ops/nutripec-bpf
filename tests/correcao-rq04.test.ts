@@ -227,3 +227,22 @@ describe("RQ 2.1 — Avaliação da Higienização dos Equipamentos, Instalaçõ
     expect((await pdfRq(rt.tenantId, execucao.id))!.subarray(0, 4).toString()).toBe("%PDF");
   });
 });
+
+describe("POP 03 e POP 04 no padrão das fichas SIM / NÃO", () => {
+  it("todos os itens de verificação são SIM / NÃO com observação, e o PDF sai com número e padrão", async () => {
+    for (const codigo of ["RQ 3.1", "RQ 3.2", "RQ 3.3", "RQ 4.1", "RQ 4.2", "RQ 4.3"]) {
+      const m = (await modeloEfetivo(rt.tenantId, codigo))!;
+      const itens = (m.campos as unknown as CampoRq[]).filter((x) => x.tipo === "conformidade");
+      expect(itens.length, codigo).toBeGreaterThan(0);
+      expect(itens.every((x) => x.semNa && x.observacao), codigo).toBe(true);
+    }
+    const m = (await modeloEfetivo(rt.tenantId, "RQ 4.1"))!;
+    expect(avaliarRespostas(m.campos as unknown as CampoRq[], { cloro: { valor: 1 }, ph: { valor: 7 }, aspecto: { valor: "NA" }, ponto_coleta: { valor: "Torneira" } } as never).erros.aspecto).toMatch(/SIM ou NÃO/);
+    const { execucao } = await registrarExecucaoRq(
+      monitorCtx,
+      { modeloId: m.id, respostas: { cloro: { valor: 1.2 }, ph: { valor: 7 }, aspecto: { valor: "C", observacao: "Água clara" }, ponto_coleta: { valor: "Torneira da produção" } } as never, fotos: [] },
+      { monitor },
+    );
+    expect((await pdfRq(rt.tenantId, execucao.id))!.subarray(0, 4).toString()).toBe("%PDF");
+  });
+});

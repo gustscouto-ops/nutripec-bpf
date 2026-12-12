@@ -217,13 +217,13 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         orientacoes:
           "Verificar todos os colaboradores e visitantes antes do início das atividades. Colaborador com lesão ou sintoma de infecção é afastado da área de produção (IN 04/2007, 5.2 a 5.6 e 7.7).",
         campos: [
-          C("uniforme", "Uniformes limpos, completos e de uso exclusivo no serviço (5.2)"),
-          C("epi", "EPIs em uso e em perfeitas condições de higiene (5.5)"),
-          C("adornos", "Ausência de adornos"),
-          C("maos", "Mãos limpas, unhas curtas e lavagem antes de iniciar (5.5 e 7.7)"),
-          C("saude", "Nenhum colaborador com lesão visível ou sintoma de infecção na área (5.4)", { padrao: "Ausência" }),
-          C("habitos", "Sem comer, fumar ou guardar objetos pessoais na área de produção (5.3 e 4.5.9)"),
-          C("visitantes", "Visitantes uniformizados e orientados (5.6)"),
+          O("uniforme", "Uniformes limpos, completos e de uso exclusivo no serviço (5.2)"),
+          O("epi", "EPIs em uso e em perfeitas condições de higiene (5.5)"),
+          O("adornos", "Ausência de adornos"),
+          O("maos", "Mãos limpas, unhas curtas e lavagem antes de iniciar (5.5 e 7.7)"),
+          O("saude", "Nenhum colaborador com lesão visível ou sintoma de infecção na área (5.4)"),
+          O("habitos", "Sem comer, fumar ou guardar objetos pessoais na área de produção (5.3 e 4.5.9)"),
+          O("visitantes", "Visitantes uniformizados e orientados (5.6)"),
         ],
       },
       {
@@ -233,10 +233,10 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         orientacoes:
           "Exames médicos e laboratoriais antes do início da atividade e repetidos no mínimo anualmente. Atestados e afastamentos arquivados (IN 04/2007, 5.4 e 7.7).",
         campos: [
-          C("aso_vigente", "ASO vigente para todos os colaboradores (5.4)"),
+          O("aso_vigente", "ASO vigente para todos os colaboradores (5.4)"),
           { id: "aso_vencido", rotulo: "Colaboradores com ASO vencido", tipo: "numerico", unidade: "pessoas", min: 0, max: 0 },
-          C("admissional", "Novos colaboradores examinados antes do início das atividades (5.4)"),
-          C("afastamentos", "Afastamentos por doença registrados com atestado (7.7)"),
+          O("admissional", "Novos colaboradores examinados antes do início das atividades (5.4)"),
+          O("afastamentos", "Afastamentos por doença registrados com atestado (7.7)"),
         ],
       },
       {
@@ -250,8 +250,8 @@ export const CATALOGO_POPS: PopCatalogo[] = [
           { id: "carga_horaria", rotulo: "Carga horária", tipo: "numerico", unidade: "h", min: 0.5 },
           T("instrutor", "Instrutor e qualificação"),
           T("participantes", "Participantes"),
-          C("lista_presenca", "Lista de presença assinada e arquivada"),
-          C("avaliacao_eficacia", "Avaliação de eficácia realizada (prova ou observação prática) (6.4.1)"),
+          O("lista_presenca", "Lista de presença assinada e arquivada"),
+          O("avaliacao_eficacia", "Avaliação de eficácia realizada (prova ou observação prática) (6.4.1)"),
         ],
       },
     ],
@@ -271,7 +271,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         campos: [
           { id: "cloro", rotulo: "Cloro residual livre", tipo: "numerico", unidade: "mg/L", min: 0.2, max: 2 },
           { id: "ph", rotulo: "pH", tipo: "numerico", min: 6, max: 9 },
-          C("aspecto", "Água sem cor, odor ou turbidez aparente"),
+          O("aspecto", "Água sem cor, odor ou turbidez aparente"),
           T("ponto_coleta", "Ponto de coleta"),
         ],
       },
@@ -282,10 +282,10 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         orientacoes:
           "Coletar nos pontos definidos no POP 04 e enviar a laboratório. Padrão microbiológico: coliformes totais e Escherichia coli ausentes em 100 mL (Portaria GM/MS nº 888/2021; IN 04/2007, 7.8).",
         campos: [
-          C("coliformes", "Coliformes totais", { padrao: "Ausência em 100 mL" }),
-          C("ecoli", "Escherichia coli", { padrao: "Ausência em 100 mL" }),
-          C("fisico_quimico", "Físico-químico dentro do padrão (cor, turbidez, pH)"),
-          C("laudo_potavel", "Laudo conclui que a água é potável"),
+          O("coliformes", "Coliformes totais (ausência em 100 mL)"),
+          O("ecoli", "Escherichia coli (ausência em 100 mL)"),
+          O("fisico_quimico", "Físico-químico dentro do padrão (cor, turbidez, pH)"),
+          O("laudo_potavel", "Laudo conclui que a água é potável"),
           T("laboratorio", "Laboratório e número do laudo"),
         ],
       },
@@ -296,10 +296,10 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         orientacoes:
           "Limpar e desinfetar caixas d'água e cisternas no mínimo a cada 6 meses e após qualquer suspeita de contaminação; coletar amostra para análise depois da higienização (IN 04/2007, 7.8).",
         campos: [
-          C("esvaziado", "Reservatório esvaziado e paredes escovadas sem produtos abrasivos"),
-          C("desinfeccao", "Desinfecção com solução clorada na concentração e no tempo da IT"),
+          O("esvaziado", "Reservatório esvaziado e paredes escovadas sem produtos abrasivos"),
+          O("desinfeccao", "Desinfecção com solução clorada na concentração e no tempo da IT"),
           T("produto", "Produto, concentração e tempo de contato"),
-          C("tampa", "Reservatório tampado, vedado e sem rachaduras"),
+          O("tampa", "Reservatório tampado, vedado e sem rachaduras"),
           T("executado_por", "Executado por (colaborador ou empresa)"),
         ],
       },

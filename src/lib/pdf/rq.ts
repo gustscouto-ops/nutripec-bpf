@@ -28,6 +28,7 @@ import {
   subtitulo,
   t,
   tabelaRespostas,
+  type Celula,
   tabelaSimNao,
   type InfoCabecalho,
 } from "./formulario";
@@ -126,7 +127,18 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
   const fichaSimNao = !recebimento && camposRq.some((x) => x.semNa);
   if (fichaSimNao) {
     const textos = camposRq.filter((x) => x.tipo !== "conformidade");
-    if (textos.length) grade(doc, [{ titulo: "", peso: 1.2 }, { titulo: "", peso: 5 }], textos.map((x) => [{ texto: `${x.rotulo}:`, negrito: true }, String(respostas[x.id]?.valor ?? "—")]), { semCabecalho: true, alturaMin: 16 });
+    // número sai com unidade e padrão; fora do padrão em vermelho
+    const valorTexto = (x: CampoRq): Celula => {
+      const v = respostas[x.id]?.valor;
+      if (v === undefined || v === null || v === "") return "—";
+      if (x.tipo !== "numerico") return String(v);
+      const n = Number(v);
+      const fora = (x.min !== undefined && n < x.min) || (x.max !== undefined && n > x.max);
+      const padrao = x.min !== undefined && x.max !== undefined ? (x.min === x.max ? `${x.min}` : `${x.min} a ${x.max}`) : x.min !== undefined ? `mín. ${x.min}` : x.max !== undefined ? `máx. ${x.max}` : "";
+      const un = x.unidade ? ` ${x.unidade}` : "";
+      return { texto: `${String(n).replace(".", ",")}${un}${padrao ? `   (padrão: ${padrao.replace(/\./g, ",")}${un})` : ""}${fora ? "   FORA DO PADRÃO" : ""}`, negrito: fora, cor: fora ? VERMELHO : PRETO };
+    };
+    if (textos.length) grade(doc, [{ titulo: "", peso: 1.2 }, { titulo: "", peso: 5 }], textos.map((x) => [{ texto: `${x.rotulo}:`, negrito: true }, valorTexto(x)]), { semCabecalho: true, alturaMin: 16 });
   }
   subtitulo(doc, recebimento ? "Avaliação do recebimento" : "Itens verificados");
   // na entrada de MP a umidade já sai nos dados da carga
@@ -137,7 +149,13 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
       camposRq.filter((x) => x.tipo === "conformidade"),
       respostas,
     );
-  else if (fichaSimNao) tabelaSimNao(doc, camposRq.filter((x) => x.tipo === "conformidade"), respostas, { semNa: true, observacao: camposRq.some((x) => x.observacao) });
+  else if (fichaSimNao)
+    tabelaSimNao(doc, camposRq.filter((x) => x.tipo === "conformidade"), respostas, {
+      semNa: true,
+      observacao: camposRq.some((x) => x.observacao),
+      // a ficha de higienização do POP 02 usa os títulos do papel
+      titulos: codigoAtual(rq.codigoRq) === "RQ 2.1" ? ["EQ./EST", "EQUIPAMENTO / INSTALAÇÕES"] : undefined,
+    });
   else tabelaRespostas(doc, camposRq, respostas);
   if (rq.observacoes) {
     espaco(doc, 30);
