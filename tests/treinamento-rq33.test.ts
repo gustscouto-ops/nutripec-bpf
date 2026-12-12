@@ -82,12 +82,12 @@ describe("RQ 3.3 — Registro de Treinamento", () => {
     );
     const pdf = (await pdfListaPresenca(rt.tenantId, execucao.id))!;
     expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
-    expect((await lancamentosAlteraveis(mon)).find((l) => l.id === execucao.id)?.lista).toEqual({ anexada: false });
+    expect((await lancamentosAlteraveis(mon)).find((l) => l.id === execucao.id)?.lista).toMatchObject({ anexada: false });
 
     await expect(verificarRq(rt, execucao.id, "Conferido")).rejects.toThrow(/lista de presença/);
     await expect(anexarListaPresenca(mon, execucao.id, { conteudo: Buffer.from("x"), mimeType: "text/plain" })).rejects.toThrow(/PDF, JPG ou PNG/);
     await anexarListaPresenca(mon, execucao.id, { conteudo: pdfMinimo, mimeType: "application/pdf", nome: "lista.pdf" });
-    expect((await lancamentosAlteraveis(mon)).find((l) => l.id === execucao.id)?.lista).toEqual({ anexada: true });
+    expect((await lancamentosAlteraveis(mon)).find((l) => l.id === execucao.id)?.lista).toMatchObject({ anexada: true });
 
     await verificarRq(rt, execucao.id, "Conferido");
     await expect(anexarListaPresenca(mon, execucao.id, { conteudo: pdfMinimo, mimeType: "application/pdf" })).rejects.toThrow(/libere para correção/);
@@ -100,4 +100,32 @@ describe("RQ 3.3 — Registro de Treinamento", () => {
     expect((await listaPresencaAtual(execucao.id))!.id).not.toBe(a.id);
     expect(await prisma.rqAnexo.count({ where: { rqExecucaoId: execucao.id } })).toBe(2);
   });
+});
+
+describe("POP 04 — RQ 4.1 semanal, RQ 4.2 anual com laudo e RQ 4.3 com comprovante", () => {
+  const respostasDe = (campos: CampoRq[]) =>
+    Object.fromEntries(campos.map((c) => [c.id, { valor: c.tipo === "conformidade" ? "C" : c.tipo === "numerico" ? (c.min ?? 1) : "Laboratório Água Pura, laudo 123/2026" }]));
+
+  it("frequências e guarda de 2 anos", async () => {
+    const [r41, r42, r43] = await Promise.all(["RQ 4.1", "RQ 4.2", "RQ 4.3"].map((c) => modeloEfetivo(rt.tenantId, c)));
+    expect(r41!.frequencia).toBe("SEMANAL");
+    expect(r41!.titulo).toBe("Monitoramento Semanal da Água (Cloro e pH)");
+    expect(r42!.frequencia).toBe("ANUAL");
+    expect(r43!.frequencia).toBe("SEMESTRAL");
+    for (const c of ["RQ 4.1", "RQ 4.2", "RQ 4.3"]) expect(rqTemGuardaDoisAnos(c)).toBe(true);
+  });
+
+  for (const [codigo, padrao] of [["RQ 4.2", /laudo da análise/], ["RQ 4.3", /comprovante da higienização/]] as const) {
+    it(`${codigo}: anexo (PDF ou foto) antes da conferência do RT`, async () => {
+      const m = (await modeloEfetivo(rt.tenantId, codigo))!;
+      const campos = m.campos as unknown as CampoRq[];
+      const { execucao } = await registrarExecucaoRq(mon, { modeloId: m.id, referencia: null, respostas: respostasDe(campos), observacoes: null, fotos: [] }, { monitor });
+      expect((await lancamentosAlteraveis(mon)).find((l) => l.id === execucao.id)?.lista).toMatchObject({ anexada: false, imprimir: false });
+      await expect(verificarRq(rt, execucao.id, "Conferido")).rejects.toThrow(padrao);
+      await anexarListaPresenca(mon, execucao.id, { conteudo: pdfMinimo, mimeType: "application/pdf", nome: "laudo.pdf" });
+      expect((await listaPresencaAtual(execucao.id))!.tipo).toBe(codigo === "RQ 4.2" ? "LAUDO" : "COMPROVANTE");
+      await verificarRq(rt, execucao.id, "Conferido");
+      await expect(anexarListaPresenca(mon, execucao.id, { conteudo: pdfMinimo, mimeType: "application/pdf" })).rejects.toThrow(/libere para correção/);
+    });
+  }
 });

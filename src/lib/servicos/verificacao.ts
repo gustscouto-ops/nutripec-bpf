@@ -6,7 +6,7 @@ import { hashAssinatura } from "../hash";
 import type { Ctx } from "../auth";
 import { pode } from "../permissions";
 import type { CampoRq } from "../rq/campos";
-import { exigeListaPresenca } from "./treinamento";
+import { documentoDoRq } from "./treinamento";
 
 /**
  * Verificação dos registros (IN 04/2007, 7.2, 7.3 e 7.15): depois que o monitor assina o RQ,
@@ -21,7 +21,8 @@ export async function verificarRq(ctx: Ctx, rqExecucaoId: string, parecer?: stri
   if (rq.verificacao) throw new ErroNegocio(`Este registro já foi verificado por ${rq.verificacao.nome}.`);
   // registro de treinamento: o RT confere depois de anexada a lista de presença assinada
   const campos = ((rq.campos as unknown as CampoRq[]).length ? rq.campos : rq.modelo.campos) as unknown as CampoRq[];
-  if (exigeListaPresenca(campos) && !rq.anexos.length) throw new ErroNegocio("Anexe a lista de presença assinada antes da conferência do RT.");
+  const documento = documentoDoRq(rq.codigoRq, campos);
+  if (documento && !rq.anexos.length) throw new ErroNegocio(`Anexe ${documento.artigo} ${documento.rotulo} antes da conferência do RT.`);
   // O RT é o verificador: confere e assina todos os controles, inclusive os que ele mesmo lançou (fábricas com uma só pessoa no CQ).
   const texto = parecer?.trim() || null;
   if (rq.status === "NAO_CONFORME" && (!texto || texto.length < 5)) {

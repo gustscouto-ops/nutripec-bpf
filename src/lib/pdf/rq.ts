@@ -1,3 +1,4 @@
+import { documentoAtual, documentoDoRq } from "../servicos/treinamento";
 import type { RqModelo } from "@prisma/client";
 import { codigoAtual } from "../rq/codigos";
 import { prisma } from "../db";
@@ -160,6 +161,17 @@ export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | nu
   if (rq.observacoes) {
     espaco(doc, 30);
     doc.moveDown(0.4).fillColor(PRETO).font("Helvetica-Bold").fontSize(8.5).text("Observações: ", M, doc.y, { continued: true }).font("Helvetica").text(t(rq.observacoes), { width: W });
+  }
+  const documento = documentoDoRq(rq.codigoRq, camposRq);
+  if (documento) {
+    const anexo = await documentoAtual(rq.id);
+    espaco(doc, 24);
+    doc.moveDown(0.4).fillColor(anexo ? PRETO : VERMELHO).font("Helvetica").fontSize(8).text(
+      t(anexo ? `${documento.titulo}: anexado em ${fmtDataHora(anexo.dataHora)} por ${anexo.userNome} (SHA-256 ${anexo.hashArquivo.slice(0, 16)}…).` : `${documento.titulo}: ainda não anexado.`),
+      M,
+      doc.y,
+      { width: W },
+    );
   }
 
   if (rq.fotos.length) {

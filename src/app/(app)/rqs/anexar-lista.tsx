@@ -3,8 +3,8 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { acaoAnexarListaPresenca } from "./actions";
 
-/** Botão para anexar a lista de presença assinada (PDF escaneado ou foto) ao RQ 3.3. */
-export function AnexarLista({ id, trocar, compacto }: { id: string; trocar?: boolean; compacto?: boolean }) {
+/** Botão para anexar a lista de presença assinada (RQ 3.3) ou o laudo (RQ 4.2): PDF ou foto. */
+export function AnexarLista({ id, trocar, compacto, nome = "lista", rotulo = "lista assinada" }: { id: string; trocar?: boolean; compacto?: boolean; nome?: string; rotulo?: string }) {
   const router = useRouter();
   const ref = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export function AnexarLista({ id, trocar, compacto }: { id: string; trocar?: boo
         }}
       />
       <button type="button" onClick={() => ref.current?.click()} disabled={pendente} className={trocar || compacto ? `${compacto ? "text-xs" : "text-sm"} font-medium text-marca-700` : "btn-primario px-3 py-1.5 text-sm"}>
-        {pendente ? "Enviando…" : trocar ? "Trocar lista anexada" : "Anexar lista assinada"}
+        {pendente ? "Enviando…" : trocar ? `Trocar ${nome} anexad${nome === "lista" ? "a" : "o"}` : `Anexar ${rotulo}`}
       </button>
       {erro && <span className="text-xs text-red-600">{erro}</span>}
     </span>

@@ -14,7 +14,7 @@ import { data, dataHora } from "@/lib/formato";
 import { AvisoExcluido, BlocoControle } from "@/components/bloco-controle";
 import { exclusaoDe } from "@/lib/servicos/controles";
 import { historicoCorrecoes } from "@/lib/servicos/correcao";
-import { exigeListaPresenca, listaPresencaAtual, participantesDe } from "@/lib/servicos/treinamento";
+import { documentoAtual, documentoDoRq, exigeListaPresenca, participantesDe } from "@/lib/servicos/treinamento";
 import { AnexarLista } from "../anexar-lista";
 
 export const metadata = { title: "Registro da qualidade" };
@@ -35,7 +35,9 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
   const respostas = rq.respostas as unknown as Respostas;
   const periodo = (rq.cabecalho as { periodo?: string }).periodo;
   const temLista = exigeListaPresenca(campos);
-  const [exclusao, historico, anexoLista] = await Promise.all([exclusaoDe("RQ", rq.id), historicoCorrecoes("RQ", rq.id), temLista ? listaPresencaAtual(rq.id) : null]);
+  const documento = documentoDoRq(rq.codigoRq, campos);
+  const laudo = !!documento && !documento.imprimir; // laudo (RQ 4.2) ou comprovante (RQ 4.3)
+  const [exclusao, historico, anexoLista] = await Promise.all([exclusaoDe("RQ", rq.id), historicoCorrecoes("RQ", rq.id), documento ? documentoAtual(rq.id) : null]);
   const participantes = temLista ? participantesDe(campos, respostas) : [];
 
   return (
@@ -47,7 +49,9 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
       />
       <AvisoExcluido exclusao={exclusao} />
       {alterado && <Alerta tipo="sucesso">Registro alterado e assinado de novo pelo Monitorado por. Aguarda a conferência do RT.</Alerta>}
-      {lista && temLista && !anexoLista && <Alerta tipo="aviso">Registro salvo. Imprima a lista de presença, colha as assinaturas dos participantes e anexe a lista assinada abaixo.</Alerta>}
+      {lista && documento && !anexoLista && (
+        <Alerta tipo="aviso">{laudo ? `Registro salvo. Anexe ${documento.artigo} ${documento.rotulo} (PDF ou foto) abaixo.` : "Registro salvo. Imprima a lista de presença, colha as assinaturas dos participantes e anexe a lista assinada abaixo."}</Alerta>
+      )}
       {novo && (
         <Alerta tipo={rq.status === "CONFORME" ? "sucesso" : "aviso"}>
           Registro assinado.{rq.naoConformidades.length > 0 && ` ${rq.naoConformidades.length} não conformidade(s) aberta(s) para tratamento do RT.`}
@@ -119,6 +123,25 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
             {!rq.verificacao && !rq.excluidoEm && <AnexarLista id={rq.id} trocar={!!anexoLista} />}
           </div>
           {!anexoLista && !rq.verificacao && <p className="mt-3 text-xs text-slate-500">O RT só confere o registro depois que a lista assinada for anexada.</p>}
+        </section>
+      )}
+
+      {laudo && documento && (
+        <section className="cartao">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">{documento.titulo}</h2>
+            {anexoLista ? <Selo cor="verde">Anexado</Selo> : <Selo cor="amarelo">Falta anexar {documento.artigo} {documento.nome}</Selo>}
+          </div>
+          {anexoLista && (
+            <p className="mb-3 text-sm text-slate-600">
+              {anexoLista.nome ?? documento.nome} · anexado em {dataHora(anexoLista.dataHora)} por {anexoLista.userNome} · <span className="font-mono text-xs">SHA-256 {anexoLista.hashArquivo.slice(0, 16)}…</span>
+            </p>
+          )}
+          <div className="flex flex-wrap items-start gap-3">
+            {anexoLista && <a href={`/api/rq/${rq.id}/anexo`} target="_blank" className="btn-secundario px-3 py-1.5 text-sm">Ver {documento.nome}</a>}
+            {!rq.verificacao && !rq.excluidoEm && <AnexarLista id={rq.id} trocar={!!anexoLista} nome={documento.nome} rotulo={`${documento.nome} (PDF ou foto)`} />}
+          </div>
+          {!anexoLista && !rq.verificacao && <p className="mt-3 text-xs text-slate-500">O RT só confere o registro depois que {documento.artigo} {documento.nome} for anexad{documento.artigo}.</p>}
         </section>
       )}
 

@@ -1,4 +1,4 @@
-import { exigeListaPresenca } from "./treinamento";
+import { documentoDoRq, type DocumentoRq } from "./treinamento";
 import { Prisma, type ControleCorrecao, type ControleLiberacao } from "@prisma/client";
 import { prisma, type Tx } from "../db";
 import { registrarAuditoria } from "../audit";
@@ -350,6 +350,8 @@ export async function corrigirAvaliacao(
 // ───────────────────────── Lançamentos que o monitor ainda pode alterar ─────────────────────────
 
 /** Registros sem a assinatura do verificador (nunca conferidos ou liberados para correção). */
+const comAnexo = (d: DocumentoRq | null, anexada: boolean) => (d ? { ...d, anexada } : null);
+
 export async function lancamentosAlteraveis(ctx: Ctx) {
   const todos = pode(ctx, "rq:verificar");
   const [rqs, avaliacoes, liberadas] = await Promise.all([
@@ -386,7 +388,7 @@ export async function lancamentosAlteraveis(ctx: Ctx) {
       monitor: r.nomeAssinatura,
       alterarHref: `/rqs/${r.id}/alterar`,
       liberacao: pendente(r.id, r.alteradoEm),
-      lista: exigeListaPresenca(((r.campos as unknown as CampoRq[]).length ? r.campos : r.modelo.campos) as unknown as CampoRq[]) ? { anexada: r._count.anexos > 0 } : null,
+      lista: comAnexo(documentoDoRq(r.codigoRq, ((r.campos as unknown as CampoRq[]).length ? r.campos : r.modelo.campos) as unknown as CampoRq[]), r._count.anexos > 0),
     })),
     ...avaliacoes
       .filter((a) => !verificadas.has(a.id))
@@ -398,7 +400,7 @@ export async function lancamentosAlteraveis(ctx: Ctx) {
         monitor: a.nome,
         alterarHref: `/avaliacao-fornecedores/${a.id}/alterar`,
         liberacao: pendente(a.id, a.alteradoEm),
-        lista: null,
+        lista: comAnexo(null, false),
       })),
   ].sort((x, y) => y.dataHora.getTime() - x.dataHora.getTime());
 }

@@ -282,7 +282,8 @@ async function main() {
   for (let diasAtras = 13; diasAtras >= 1; diasAtras--) {
     const dia = meiaNoite(hoje.a, hoje.m, hoje.d - diasAtras);
     for (const codigo of ["RQ 3.1", "RQ 4.1"]) {
-      if (codigo === "RQ 4.1" && (diasAtras === 2 || diasAtras === 1)) continue; // falhas propositais
+      // RQ 4.1 é semanal: um registro em cada uma das duas semanas anteriores (a atual fica pendente)
+      if (codigo === "RQ 4.1" && diasAtras !== 13 && diasAtras !== 6) continue;
       const m = (await modeloEfetivo(fabrica.id, codigo))!;
       await registrarExecucaoRq(
         joao(),

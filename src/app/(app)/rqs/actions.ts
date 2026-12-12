@@ -7,7 +7,7 @@ import { registrarExecucaoRq } from "@/lib/servicos/rq";
 import { verificarRq } from "@/lib/servicos/verificacao";
 import type { Respostas } from "@/lib/rq/campos";
 import { conferirAssinante } from "@/lib/servicos/fornecedor";
-import { anexarListaPresenca } from "@/lib/servicos/treinamento";
+import { anexarDocumentoRq } from "@/lib/servicos/treinamento";
 import { corrigirRq, liberarParaCorrecao, corrigirAvaliacao, type TipoCorrigivel } from "@/lib/servicos/correcao";
 
 /** Monitorado por: a pessoa escolhida digita a própria senha (sem escolha, assina quem está logado). */
@@ -140,10 +140,10 @@ export async function acaoAnexarListaPresenca(form: FormData) {
   const r = await executar(async () => {
     const ctx = await exigirCtx("operacao:registrar");
     const arquivo = form.get("arquivo");
-    if (!(arquivo instanceof File) || !arquivo.size) throw new ErroNegocio("Escolha o arquivo da lista de presença assinada (PDF ou foto).");
-    const a = await anexarListaPresenca(ctx, String(form.get("id") ?? ""), { conteudo: Buffer.from(await arquivo.arrayBuffer()), mimeType: arquivo.type, nome: arquivo.name });
+    if (!(arquivo instanceof File) || !arquivo.size) throw new ErroNegocio("Escolha o arquivo (PDF ou foto).");
+    const a = await anexarDocumentoRq(ctx, String(form.get("id") ?? ""), { conteudo: Buffer.from(await arquivo.arrayBuffer()), mimeType: arquivo.type, nome: arquivo.name });
     return { id: a.id };
-  }, "Lista de presença anexada e arquivada.");
+  }, "Arquivo anexado e arquivado.");
   if (r.ok) {
     revalidatePath("/rqs");
     revalidatePath("/lancamentos");

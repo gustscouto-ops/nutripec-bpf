@@ -269,8 +269,8 @@ export const CATALOGO_POPS: PopCatalogo[] = [
     rqs: [
       {
         codigoRq: "RQ 4.1",
-        titulo: "Monitoramento Diário da Água (Cloro e pH)",
-        frequencia: "DIARIA",
+        titulo: "Monitoramento Semanal da Água (Cloro e pH)",
+        frequencia: "SEMANAL",
         orientacoes:
           "Padrão de potabilidade da Portaria GM/MS nº 888/2021: cloro residual livre de 0,2 a 2,0 mg/L e pH de 6,0 a 9,0. Fora do padrão: suspender o uso da água no processo e corrigir a cloração (IN 04/2007, 6.3.1 e 7.8).",
         campos: [
@@ -283,9 +283,9 @@ export const CATALOGO_POPS: PopCatalogo[] = [
       {
         codigoRq: "RQ 4.2",
         titulo: "Análise Laboratorial da Água",
-        frequencia: "SEMESTRAL",
+        frequencia: "ANUAL",
         orientacoes:
-          "Coletar nos pontos definidos no POP 04 e enviar a laboratório. Padrão microbiológico: coliformes totais e Escherichia coli ausentes em 100 mL (Portaria GM/MS nº 888/2021; IN 04/2007, 7.8).",
+          "Coletar nos pontos definidos no POP 04 e enviar a laboratório, no mínimo uma vez por ano. Padrão microbiológico: coliformes totais e Escherichia coli ausentes em 100 mL (Portaria GM/MS nº 888/2021; IN 04/2007, 7.8). Anexar o laudo da análise (PDF ou foto) ao registro.",
         campos: [
           O("coliformes", "Coliformes totais (ausência em 100 mL)"),
           O("ecoli", "Escherichia coli (ausência em 100 mL)"),
@@ -299,7 +299,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
         titulo: "Higienização do Reservatório de Água",
         frequencia: "SEMESTRAL",
         orientacoes:
-          "Limpar e desinfetar caixas d'água e cisternas no mínimo a cada 6 meses e após qualquer suspeita de contaminação; coletar amostra para análise depois da higienização (IN 04/2007, 7.8).",
+          "Limpar e desinfetar caixas d'água e cisternas no mínimo a cada 6 meses e após qualquer suspeita de contaminação; coletar amostra para análise depois da higienização (IN 04/2007, 7.8). Anexar o comprovante da higienização (certificado da empresa, laudo ou foto) ao registro.",
         campos: [
           O("esvaziado", "Reservatório esvaziado e paredes escovadas sem produtos abrasivos"),
           O("desinfeccao", "Desinfecção com solução clorada na concentração e no tempo da IT"),

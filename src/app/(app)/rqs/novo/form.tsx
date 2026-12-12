@@ -38,6 +38,7 @@ export function FormRq({
   usuarioId,
   edicao,
   participantes,
+  documento,
 }: {
   modelo: Modelo;
   campos: CampoRq[];
@@ -53,6 +54,8 @@ export function FormRq({
   edicao?: Edicao;
   /** RQ 3.3: pessoas para escolher como participantes (cadastro de colaboradores e monitores). */
   participantes?: { colaboradores: PessoaParticipante[]; monitores: PessoaParticipante[] };
+  /** Documento a anexar depois do registro (lista de presença do RQ 3.3, laudo do RQ 4.2). */
+  documento?: string;
 }) {
   const router = useRouter();
   const [respostas, setRespostas] = useState<Respostas>(edicao?.respostas ?? {});
@@ -138,7 +141,7 @@ export function FormRq({
         } catch {}
       }
       if (aba) aba.location.href = `/api/rq/${r.dados!.id}/pdf`;
-      router.push(edicao ? `${edicao.voltar}${edicao.voltar.includes("?") ? "&" : "?"}alterado=1` : campoParticipantes && lancamento ? `/lancamentos?lista=${r.dados!.id}` : `/rqs/${r.dados!.id}?novo=1${campoParticipantes ? "&lista=1" : ""}`);
+      router.push(edicao ? `${edicao.voltar}${edicao.voltar.includes("?") ? "&" : "?"}alterado=1` : documento && lancamento ? `/lancamentos?lista=${r.dados!.id}` : `/rqs/${r.dados!.id}?novo=1${documento ? "&lista=1" : ""}`);
       router.refresh();
     });
   }

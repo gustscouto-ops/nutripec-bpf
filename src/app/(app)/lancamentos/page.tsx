@@ -24,11 +24,18 @@ export default async function Lancamentos({ searchParams }: { searchParams: Prom
         titulo="Alterar lançamentos"
         subtitulo={pode(ctx, "rq:verificar") ? "Registros sem a assinatura do verificador (RT)" : "Registros assinados por você como Monitorado por e ainda não conferidos pelo RT"}
       />
-      {listaNova && lista.some((l) => l.id === listaNova && l.lista && !l.lista.anexada) && (
-        <Alerta tipo="sucesso">
-          Registro de treinamento salvo. Imprima a lista de presença, colha as assinaturas dos participantes e anexe a lista assinada (botão no registro abaixo). O RT só confere depois do anexo.
-        </Alerta>
-      )}
+      {(() => {
+        const nova = listaNova ? lista.find((l) => l.id === listaNova && l.lista && !l.lista.anexada)?.lista : null;
+        if (!nova) return null;
+        return (
+          <Alerta tipo="sucesso">
+            {nova.tipo === "LISTA_PRESENCA"
+              ? "Registro de treinamento salvo. Imprima a lista de presença, colha as assinaturas dos participantes e anexe a lista assinada (botão no registro abaixo)."
+              : `Registro salvo. Anexe ${nova.artigo} ${nova.rotulo} em PDF ou foto (botão no registro abaixo).`}{" "}
+            O RT só confere depois do anexo.
+          </Alerta>
+        );
+      })()}
       <Alerta tipo="info">
         O monitor pode alterar o registro até o RT assinar o Verificado por. Depois disso, só com a liberação para correção dada pelo RT. Cada alteração pede a senha de
         quem assina e a versão anterior fica guardada.
@@ -64,10 +71,10 @@ function Tabela({ titulo, itens, destaque }: { titulo: string; itens: Awaited<Re
                   <div className="font-medium">{l.titulo}</div>
                   {l.lista && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
-                      {l.lista.anexada ? <Selo cor="verde">Lista assinada anexada</Selo> : <Selo cor="amarelo">Falta anexar a lista de presença</Selo>}
-                      <a href={`/api/rq/${l.id}/lista-presenca`} target="_blank" className="font-medium text-marca-700">Imprimir lista</a>
-                      {l.lista.anexada && <a href={`/api/rq/${l.id}/anexo`} target="_blank" className="font-medium text-marca-700">Ver lista assinada</a>}
-                      <AnexarLista id={l.id} trocar={l.lista.anexada} compacto />
+                      {l.lista.anexada ? <Selo cor="verde">{l.lista.imprimir ? "Lista assinada anexada" : `${l.lista.nome[0].toUpperCase()}${l.lista.nome.slice(1)} anexado`}</Selo> : <Selo cor="amarelo">Falta anexar {l.lista.artigo} {l.lista.rotulo}</Selo>}
+                      {l.lista.imprimir && <a href={`/api/rq/${l.id}/lista-presenca`} target="_blank" className="font-medium text-marca-700">Imprimir lista</a>}
+                      {l.lista.anexada && <a href={`/api/rq/${l.id}/anexo`} target="_blank" className="font-medium text-marca-700">{l.lista.imprimir ? "Ver lista assinada" : `Ver ${l.lista.nome}`}</a>}
+                      <AnexarLista id={l.id} trocar={l.lista.anexada} compacto {...(l.lista.imprimir ? {} : { nome: l.lista.nome, rotulo: l.lista.nome })} />
                     </div>
                   )}
                   {l.liberacao && (
