@@ -61,10 +61,10 @@ export default async function Pops({ searchParams }: { searchParams: Promise<{ p
                 <span className="text-slate-400 transition group-open:rotate-90">›</span>
               </summary>
 
-              {p.numeroPop === 4 && (
+              {p.numeroPop === 4 && podeDefinirAbastecimento(ctx) && (
                 <Abastecimento
                   atual={abastecimento}
-                  podeMudar={podeDefinirAbastecimento(ctx)}
+                  podeMudar
                   opcoes={Object.entries(TIPOS_ABASTECIMENTO).map(([tipo, o]) => ({ tipo, rotulo: o.rotulo, descricao: o.descricao }))}
                 />
               )}
