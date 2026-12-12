@@ -55,7 +55,7 @@ export function BlocoControle({
   const v = verificacao;
   const excluir = podeExcluir(ctx, { autorId, verificado: !!v, excluido });
   const ehRq = tipo === "RQ" || tipo === "ENTRADA_MP";
-  const tipoCorrecao = ehRq ? "RQ" : tipo === "AVALIACAO_FORNECEDOR" ? "AVALIACAO_FORNECEDOR" : null;
+  const tipoCorrecao = ehRq ? "RQ" : tipo === "AVALIACAO_FORNECEDOR" || tipo === "FICHA_EPI" ? tipo : null;
   const situacao = { verificado: !!v, excluido };
   const eventos = [
     ...(historico?.correcoes ?? []).map((c) => ({ quando: c.dataHora, texto: `${c.versao}ª alteração por ${c.nome}: ${c.motivo}` })),

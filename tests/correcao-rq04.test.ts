@@ -230,7 +230,7 @@ describe("RQ 2.1 — Avaliação da Higienização dos Equipamentos, Instalaçõ
 
 describe("POP 03 e POP 04 no padrão das fichas SIM / NÃO", () => {
   it("todos os itens de verificação são SIM / NÃO com observação, e o PDF sai com número e padrão", async () => {
-    for (const codigo of ["RQ 3.1", "RQ 3.2", "RQ 3.3", "RQ 4.1", "RQ 4.2", "RQ 4.3"]) {
+    for (const codigo of ["RQ 3.1", "RQ 3.3", "RQ 4.1", "RQ 4.2", "RQ 4.3"]) {
       const m = (await modeloEfetivo(rt.tenantId, codigo))!;
       const itens = (m.campos as unknown as CampoRq[]).filter((x) => x.tipo === "conformidade");
       expect(itens.length, codigo).toBeGreaterThan(0);

@@ -19,7 +19,7 @@ import { CRITERIOS, type IdCriterio, type ItemAvaliacao, LIMITE_FALTAS, type Not
  * O banco só aceita a alteração dentro da transação que gravou a versão anterior (gatilhos da migration).
  */
 
-export type TipoCorrigivel = "RQ" | "AVALIACAO_FORNECEDOR";
+export type TipoCorrigivel = "RQ" | "AVALIACAO_FORNECEDOR" | "FICHA_EPI";
 export type Monitor = { userId: string; nome: string; perfil: Ctx["perfil"]; registroProfissional?: string | null };
 
 const pad = (n: number) => String(n).padStart(4, "0");
@@ -64,6 +64,14 @@ export async function liberarParaCorrecao(ctx: Ctx, tipo: TipoCorrigivel, id: st
       if (!rq.verificacao) throw new ErroNegocio("Este registro ainda não foi assinado pelo verificador: o monitor já pode alterar.");
       verificacao = rq.verificacao;
       descricao = `${rq.codigoRq} nº ${pad(rq.numero)}`;
+    } else if (tipo === "FICHA_EPI") {
+      const f = await tx.fichaEpi.findFirst({ where: { id, tenantId: ctx.tenantId } });
+      if (!f) throw new ErroNegocio("Ficha de EPI não encontrada.");
+      if (f.excluidoEm) throw new ErroNegocio("Esta ficha foi excluída.");
+      const v = await tx.controleVerificacao.findUnique({ where: { tipo_registroId: { tipo, registroId: id } } });
+      if (!v) throw new ErroNegocio("Esta ficha ainda não foi conferida pelo verificador: o monitor já pode alterar.");
+      verificacao = v;
+      descricao = `RQ 3.2 nº ${pad(f.numero)}`;
     } else {
       const a = await tx.avaliacaoFornecedor.findFirst({ where: { id, tenantId: ctx.tenantId } });
       if (!a) throw new ErroNegocio("Avaliação não encontrada.");
@@ -92,7 +100,7 @@ export async function liberarParaCorrecao(ctx: Ctx, tipo: TipoCorrigivel, id: st
     await permitirNaTransacao(tx, "liberacao", verificacao.id);
     if (tipo === "RQ") await tx.rqVerificacao.delete({ where: { id: verificacao.id } });
     else await tx.controleVerificacao.delete({ where: { id: verificacao.id } });
-    await registrarAuditoria(tx, ctx, { tabela: tipo === "RQ" ? "rqExecucao" : "avaliacaoFornecedor", registroId: id, acao: "LIBERACAO_CORRECAO", antes: verificacao, depois: lib });
+    await registrarAuditoria(tx, ctx, { tabela: tipo === "RQ" ? "rqExecucao" : tipo === "FICHA_EPI" ? "fichaEpi" : "avaliacaoFornecedor", registroId: id, acao: "LIBERACAO_CORRECAO", antes: verificacao, depois: lib });
     return { liberacao: lib, descricao };
   });
 }

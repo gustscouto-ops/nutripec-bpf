@@ -128,6 +128,7 @@ export async function acaoLiberarCorrecao(tipo: TipoCorrigivel, id: string, moti
     revalidatePath("/rqs");
     revalidatePath("/recebimento");
     revalidatePath("/avaliacao-fornecedores");
+    revalidatePath("/epi");
     revalidatePath("/conferencia");
     revalidatePath("/lancamentos");
   }

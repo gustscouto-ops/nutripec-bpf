@@ -43,6 +43,8 @@ model Tenant {
   createdAt     DateTime  @default(now()) @map("created_at")
 
   memberships          Membership[]
+  colaboradores        Colaborador[]
+  fichasEpi            FichaEpi[]
   fornecedores         Fornecedor[]
   materiasPrimas       MateriaPrima[]
   produtos             Produto[]
@@ -1111,4 +1113,68 @@ model ControleLiberacao {
   @@index([tipo, registroId])
   @@index([tenantId])
   @@map("controle_liberacoes")
+}
+
+/// POP 03 · Cadastro dos colaboradores (usado na Ficha de Controle de EPI e Uniformes, RQ 3.2).
+/// Excluir não apaga: o colaborador sai das listas e as fichas dele ficam guardadas por 2 anos depois da exclusão.
+model Colaborador {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  nome           String
+  registro       String?
+  setor          String?
+  funcao         String?
+  admissao       String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  excluidoEm     DateTime? @map("excluido_em")
+  motivoExclusao String?   @map("motivo_exclusao")
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id])
+  fichas FichaEpi[]
+
+  @@index([tenantId])
+  @@map("colaboradores")
+}
+
+/// RQ 3.2 · Ficha de Controle de EPI e Uniformes: entregas a um colaborador, assinada pelo Monitorado por,
+/// impressa para a assinatura do colaborador e arquivada com o anexo da ficha assinada. Conferida pelo RT.
+model FichaEpi {
+  id                   String    @id @default(cuid())
+  tenantId             String    @map("tenant_id")
+  numero               Int
+  colaboradorId        String    @map("colaborador_id")
+  // dados do colaborador na data da ficha
+  nomeColaborador      String    @map("nome_colaborador")
+  registroColaborador  String?   @map("registro_colaborador")
+  setor                String?
+  funcao               String?
+  data                 String
+  // [{ motivo, quantidade, data, tipo: EPI|UNIFORME, equipamento, ca }]
+  itens                Json
+  observacoes          String?
+  // Monitorado por
+  userId               String    @map("user_id")
+  nome                 String
+  perfil               Perfil
+  registroProfissional String?   @map("registro_profissional")
+  dataHora             DateTime  @default(now()) @map("data_hora")
+  hash                 String
+  ip                   String?
+  // ficha assinada pelo colaborador (anexo)
+  anexoUrl             String?   @map("anexo_url")
+  anexoMime            String?   @map("anexo_mime")
+  anexoNome            String?   @map("anexo_nome")
+  anexoHash            String?   @map("anexo_hash")
+  anexadoEm            DateTime? @map("anexado_em")
+  anexadoPorNome       String?   @map("anexado_por_nome")
+  alteradoEm           DateTime? @map("alterado_em")
+  correcoes            Int       @default(0)
+  excluidoEm           DateTime? @map("excluido_em")
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  colaborador Colaborador @relation(fields: [colaboradorId], references: [id])
+
+  @@unique([tenantId, numero])
+  @@index([tenantId, colaboradorId])
+  @@map("fichas_epi")
 }

@@ -89,7 +89,7 @@ export function ExcluirControle({ tipo, id, assinado, voltarPara }: { tipo: Tipo
 }
 
 /** O verificador (RT) libera o registro já assinado para o monitor corrigir. A assinatura dele deixa de valer e fica guardada. */
-export function LiberarCorrecao({ tipo, id }: { tipo: "RQ" | "AVALIACAO_FORNECEDOR"; id: string }) {
+export function LiberarCorrecao({ tipo, id }: { tipo: "RQ" | "AVALIACAO_FORNECEDOR" | "FICHA_EPI"; id: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState("");

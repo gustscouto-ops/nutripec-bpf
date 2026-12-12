@@ -5,6 +5,8 @@ export const CODIGO_RQ_FORNECEDORES = "RQ 1.1";
 /** Qualificação e Avaliação dos Fornecedores (avaliação anual pelas faltas da Entrada de MP). */
 export const CODIGO_RQ_AVALIACAO_FORNECEDOR = "RQ 1.3";
 /** Armazenamento de Matérias-Primas e Embalagens. */
+/** POP 03: Ficha de Controle de EPI e Uniformes (tela própria /epi, com o cadastro de colaboradores). */
+export const CODIGO_RQ_EPI = "RQ 3.2";
 export const CODIGO_RQ_ARMAZENAMENTO = "RQ 1.4";
 
 /**

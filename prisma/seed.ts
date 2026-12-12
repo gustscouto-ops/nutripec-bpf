@@ -14,6 +14,7 @@ import { salvarFicha } from "../src/lib/servicos/fornecedor";
 import { registrarRecebimento } from "../src/lib/servicos/recebimento";
 import { registrarOrdem, registrarExpedicao, lotesDisponiveis } from "../src/lib/servicos/producao";
 import type { Ctx } from "../src/lib/auth";
+import { salvarColaborador } from "../src/lib/servicos/epi";
 
 const prisma = new PrismaClient();
 
@@ -290,6 +291,13 @@ async function main() {
       );
     }
   }
+  // POP 03: colaboradores para a Ficha de EPI e Uniformes (RQ 3.2)
+  for (const c of [
+    { nome: "Pedro Santos", registro: "0012", setor: "Produção", funcao: "Operador de misturador", admissao: "2024-03-04" },
+    { nome: "Ana Paula Rocha", registro: "0015", setor: "Ensaque", funcao: "Auxiliar de produção", admissao: "2025-07-21" },
+    { nome: "Marcos Lima", registro: "0019", setor: "Expedição", funcao: "Conferente", admissao: "2026-02-02" },
+  ])
+    await salvarColaborador(joao(), c);
   const m71 = (await modeloEfetivo(fabrica.id, "RQ 7.1"))!;
   await registrarExecucaoRq(
     joao(),

@@ -230,15 +230,16 @@ export const CATALOGO_POPS: PopCatalogo[] = [
       },
       {
         codigoRq: "RQ 3.2",
-        titulo: "Controle de Saúde dos Colaboradores (ASO)",
-        frequencia: "ANUAL",
+        titulo: "Ficha de Controle de EPI e Uniformes",
+        frequencia: "QUANDO_OCORRE",
         orientacoes:
-          "Exames médicos e laboratoriais antes do início da atividade e repetidos no mínimo anualmente. Atestados e afastamentos arquivados (IN 04/2007, 5.4 e 7.7).",
+          "Registrar cada entrega de EPI (com o CA) e de uniforme ao colaborador, imprimir a ficha para a assinatura do colaborador e arquivar anexando a ficha assinada (NR 6 e IN 04/2007, 5.2 e 5.5).",
         campos: [
-          O("aso_vigente", "ASO vigente para todos os colaboradores (5.4)"),
-          { id: "aso_vencido", rotulo: "Colaboradores com ASO vencido", tipo: "numerico", unidade: "pessoas", min: 0, max: 0 },
-          O("admissional", "Novos colaboradores examinados antes do início das atividades (5.4)"),
-          O("afastamentos", "Afastamentos por doença registrados com atestado (7.7)"),
+          T("motivo", "Motivo"),
+          { id: "quantidade", rotulo: "Quantidade", tipo: "numerico", min: 1 },
+          T("tipo", "Tipo (EPI ou uniforme)"),
+          T("equipamento", "Tipo de equipamento / uniforme"),
+          T("ca", "CA (Certificado de Aprovação do EPI)"),
         ],
       },
       {

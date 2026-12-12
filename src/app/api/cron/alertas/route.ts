@@ -2,6 +2,7 @@ import { enviarAlertas } from "@/lib/servicos/alertas";
 import { excluirEntradasVencidas } from "@/lib/servicos/recebimento";
 import { excluirAvaliacoesVencidas } from "@/lib/servicos/avaliacao-fornecedor";
 import { excluirRqsVencidos } from "@/lib/servicos/rq";
+import { excluirFichasEpiVencidas } from "@/lib/servicos/epi";
 
 /**
  * Disparo diário dos alertas (agende no provedor: Vercel Cron, GitHub Actions, crontab…):
@@ -16,6 +17,7 @@ export async function GET(req: Request) {
   const expurgo = await excluirEntradasVencidas();
   const avaliacoesExcluidas = await excluirAvaliacoesVencidas();
   const rqsExcluidos = await excluirRqsVencidos();
+  const fichasEpiExcluidas = await excluirFichasEpiVencidas();
   const relatorio = await enviarAlertas({ urlBase: new URL(req.url).origin });
-  return Response.json({ enviados: relatorio.length, relatorio, entradasExcluidasPorPrazo: expurgo.length, avaliacoesExcluidasPorPrazo: avaliacoesExcluidas, rqsExcluidosPorPrazo: rqsExcluidos.length });
+  return Response.json({ enviados: relatorio.length, relatorio, entradasExcluidasPorPrazo: expurgo.length, avaliacoesExcluidasPorPrazo: avaliacoesExcluidas, rqsExcluidosPorPrazo: rqsExcluidos.length, fichasEpiExcluidasPorPrazo: fichasEpiExcluidas });
 }
