@@ -116,7 +116,7 @@ describe("Ordem do Dia → Produção → Venda Direta → rastreabilidade", () 
     expect(o.hash).toHaveLength(64);
     const [eq, bov] = o.itens.sort((a, b) => a.sequencia - b.sequencia);
     expect(eq.limpezaPrevia).toBe(true);
-    expect(eq.loteFlushing).toMatch(/^FLS-\d{6}-1\.1$/);
+    expect(eq.loteFlushing).toMatch(/^FL-01-\d{6}$/);
     expect(bov.limpezaPrevia).toBe(false);
     itemEq = eq.id;
     itemBov = bov.id;

@@ -118,8 +118,8 @@ export function EditorProduto({
         ...dados,
         pesoSacariaKg: n(dados.pesoSacariaKg),
         validadeDias: dados.validadeDias ? n(dados.validadeDias) : null,
-        grupoSensibilidade: dados.grupoSensibilidade ? n(dados.grupoSensibilidade) : null,
         tamanhoBateladaKg: n(batelada),
+        grupoSensibilidade: undefined, // definido no PL 01 pelo RT
         niveisGarantia: niveis.map((x) => ({ ...x, valor: Number(x.valor) })),
         base,
         itens: linhas.map((l) => ({ materiaPrimaId: l.materiaPrimaId, percentual: n(l.percentual), quantidadeBateladaKg: n(l.kg) })),
@@ -240,7 +240,7 @@ export function EditorProduto({
           </div>
           <Campo rotulo="Nº de registro do produto no MAPA" ajuda='Ou "Produto isento de registro".'><input value={dados.registroProduto} onChange={set("registroProduto")} className="campo" /></Campo>
           <Campo rotulo="Prazo de validade (dias após a fabricação)"><input value={dados.validadeDias} onChange={set("validadeDias")} inputMode="numeric" className="campo" /></Campo>
-          <Campo rotulo="Grupo da matriz de sensibilidade (POP 05)" ajuda="1 = mais sensível (produzido primeiro). Voltar de um grupo maior para um menor exige limpeza com fubá."><input value={dados.grupoSensibilidade} onChange={set("grupoSensibilidade")} inputMode="numeric" className="campo" placeholder="Ex.: 1" /></Campo>
+          <Campo rotulo="Grupo da matriz de sensibilidade (POP 05)" ajuda="Definido pelo RT no PL 01 · Matriz de Sensibilidade."><input value={dados.grupoSensibilidade ? `Grupo ${dados.grupoSensibilidade}` : "Fora da matriz"} readOnly className="campo bg-slate-50" /></Campo>
           <div className="sm:col-span-2">
             <Campo rotulo="Condições de conservação"><input value={dados.conservacao} onChange={set("conservacao")} className="campo" /></Campo>
           </div>

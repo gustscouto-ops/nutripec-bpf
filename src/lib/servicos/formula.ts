@@ -107,6 +107,8 @@ function validarGrupo(g: number | null | undefined) {
  * Não mexe na fórmula: não exige nova aprovação do RT.
  */
 export async function definirGrupoSensibilidade(ctx: Ctx, produtoId: string, grupo: number | null) {
+  // a matriz de sensibilidade (PL 01) é do Responsável Técnico
+  if (ctx.perfil !== "RT") throw new ErroNegocio("Somente o Responsável Técnico altera o grupo da matriz (PL 01).");
   const g = validarGrupo(grupo);
   return prisma.$transaction(async (tx) => {
     const atual = await tx.produto.findFirst({ where: { id: produtoId, tenantId: ctx.tenantId } });
@@ -137,7 +139,8 @@ export async function salvarProduto(ctx: Ctx, id: string | null, input: ProdutoI
     restricoes: input.restricoes || null,
     registroProduto: input.registroProduto?.trim() || null,
     validadeDias: input.validadeDias ? Math.round(Number(input.validadeDias)) : null,
-    grupoSensibilidade: validarGrupo(input.grupoSensibilidade),
+    // o grupo da matriz é do PL 01 (só o RT): o cadastro do produto só o define quando informado
+    ...(input.grupoSensibilidade !== undefined ? { grupoSensibilidade: validarGrupo(input.grupoSensibilidade) } : {}),
     conservacao: input.conservacao?.trim() || null,
     niveisGarantia: (input.niveisGarantia ?? []).filter((n) => n.nutriente?.trim()) as unknown as Prisma.InputJsonValue,
   };

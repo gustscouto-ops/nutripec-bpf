@@ -33,7 +33,10 @@ const TELAS_POR_POP: Record<number, LinkMenu[]> = {
     { href: "/colaboradores", rotulo: "Cadastro de Colaboradores", icone: "usuarios" },
     { href: "/epi", rotulo: `Ficha de Controle de EPI e Uniformes (${CODIGO_RQ_EPI})`, icone: "tarefas" },
   ],
-  5: [{ href: "/ordem-do-dia", rotulo: "Ordem do Dia", icone: "tarefas" }],
+  5: [
+    { href: "/matriz-sensibilidade", rotulo: "PL 01 · Matriz de Sensibilidade", icone: "formula" },
+    { href: "/ordem-do-dia", rotulo: "Montagem da Ordem de Produção do Dia (RQ 5.1)", icone: "tarefas" },
+  ],
   9: [
     { href: "/producao", rotulo: "Produção", icone: "fabrica" },
     { href: "/expedicao", rotulo: "Expedição", icone: "saida" },

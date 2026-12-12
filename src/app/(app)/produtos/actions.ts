@@ -32,7 +32,7 @@ export async function acaoDefinirGrupo(produtoId: string, grupo: number | null) 
   }, "Grupo atualizado.");
   if (r.ok) {
     revalidatePath("/produtos");
-    revalidatePath("/ordem-do-dia/nova");
+    revalidatePath("/ordem-do-dia");
   }
   return r;
 }

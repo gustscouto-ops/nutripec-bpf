@@ -338,7 +338,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
     rqs: [
       {
         codigoRq: "RQ 5.1",
-        titulo: "Sequenciamento Diário de Bateladas",
+        titulo: "Montagem da Ordem de Produção do Dia",
         frequencia: "QUANDO_OCORRE",
         orientacoes:
           "Seguir a sequência fixa de fabricação definida no POP 05, considerando ingredientes de origem animal, aditivos, produtos veterinários e a sensibilidade das espécies. É proibido usar proteína de origem animal em produtos para ruminantes (IN 04/2007, 6.2.2).",

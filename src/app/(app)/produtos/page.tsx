@@ -46,7 +46,7 @@ export default async function Produtos() {
                   </td>
                   <td>{p.tipoEmbalagem ?? `${num(p.pesoSacariaKg)} kg`}</td>
                   <td>{kg(num(p.tamanhoBateladaKg))}</td>
-                  <td><GrupoSensibilidade produtoId={p.id} grupo={p.grupoSensibilidade} editavel={pode(ctx, "cadastros:editar")} /></td>
+                  <td><GrupoSensibilidade produtoId={p.id} grupo={p.grupoSensibilidade} editavel={false} /></td>
                   <td>{p._count.itens}</td>
                   <td>
                     <Selo cor={COR_FORMULA[p.statusFormula]}>{ROTULO_FORMULA[p.statusFormula]}</Selo>

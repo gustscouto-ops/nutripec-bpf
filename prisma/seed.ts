@@ -7,7 +7,8 @@ import bcrypt from "bcryptjs";
 import { sincronizarCatalogo } from "../src/lib/rq/sincronizar";
 import { registrarExecucaoRq, modeloEfetivo } from "../src/lib/servicos/rq";
 import { chaveDia, meiaNoite, partesBrt } from "../src/lib/agenda";
-import { salvarProduto, aprovarFormula, definirGrupoSensibilidade } from "../src/lib/servicos/formula";
+import { salvarProduto, aprovarFormula } from "../src/lib/servicos/formula";
+import { salvarMatriz, tiposFlushing } from "../src/lib/servicos/matriz";
 import { criarOrdemDia, flushingDisponivel } from "../src/lib/servicos/ordem-dia";
 import { registrarVendaDireta } from "../src/lib/servicos/venda-direta";
 import { salvarFicha } from "../src/lib/servicos/fornecedor";
@@ -199,9 +200,13 @@ async function main() {
   });
 
   await aprovarFormula(ctx("RT"), sm80.id);
-  // POP 05 — matriz de sensibilidade: o sal mineral (grupo 2) vem antes do concentrado com ureia (grupo 3)
-  await definirGrupoSensibilidade(ctx("RT"), sm80.id, 2);
-  await definirGrupoSensibilidade(ctx("RT"), c130.id, 3);
+  // POP 05 — PL 01 matriz de sensibilidade: o sal mineral (grupo 2) vem antes do concentrado com ureia (grupo 3);
+  // depois do concentrado de bovinos, o flushing é o de bovinos (FLBO)
+  const flbo = (await tiposFlushing(fabrica.id)).find((t) => t.codigo === "FLBO")!;
+  await salvarMatriz(ctx("RT"), [
+    { produtoId: sm80.id, grupo: 2, tipoFlushingId: flbo.id },
+    { produtoId: c130.id, grupo: 3, tipoFlushingId: flbo.id },
+  ], "Implantação do PL 01");
 
   // Recebimentos de demonstração (todos conformes, exceto um milho com umidade alta → quarentena)
   const conforme = (umidade: number) => ({
@@ -236,11 +241,11 @@ async function main() {
     fotos: [],
   });
 
-  // POP 05 — Ordem do Dia de hoje: ontem terminou no C130 (grupo 3), então o SM80 (grupo 2) exige limpeza com fubá
+  // POP 05 — RQ 5.1 de hoje: ontem terminou no C130 (grupo 3), então o SM80 (grupo 2) exige Flushing Bovinos (FLBO-02-DDMMAA)
   const ordemDia = await criarOrdemDia(ctx("MONITOR"), {
     data: chaveDia(new Date()),
     ultimaRacaoAnteriorId: c130.id,
-    itens: [{ produtoId: c130.id, quantidadeKg: 4000 }, { produtoId: sm80.id, quantidadeKg: 1500 }],
+    itens: [{ produtoId: c130.id, batidas: 4 }, { produtoId: sm80.id, batidas: 1 }],
   });
   const itemC130 = ordemDia.itens.find((i) => i.produtoId === c130.id)!;
 

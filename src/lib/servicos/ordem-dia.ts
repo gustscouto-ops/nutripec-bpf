@@ -12,10 +12,12 @@ import type { Ctx } from "../auth";
  * reaproveitável só em rações do grupo que deixou o resíduo.
  */
 
-export { FUBA_POR_LIMPEZA_PADRAO_KG, exigeLimpeza, ordenarPelaMatriz, planejar, type ItemPlanejado } from "../ordem-dia-regras";
-import { FUBA_POR_LIMPEZA_PADRAO_KG, planejar } from "../ordem-dia-regras";
+export { FUBA_POR_LIMPEZA_PADRAO_KG, codigoLoteFlushing, exigeLimpeza, ordenarPelaMatriz, planejar, type ItemPlanejado } from "../ordem-dia-regras";
+import { FUBA_POR_LIMPEZA_PADRAO_KG, codigoLoteFlushing, planejar } from "../ordem-dia-regras";
 
-export type ItemOrdemInput = { produtoId: string; quantidadeKg: number; limpezaPrevia?: boolean };
+/** Item da montagem: nº de batidas × batida (kg) da fórmula = quantidade; ou a quantidade direto (kg). */
+export type ItemOrdemInput = { produtoId: string; quantidadeKg?: number | null; batidas?: number | null; sacariaKg?: number | null; limpezaPrevia?: boolean };
+
 export type OrdemDiaInput = {
   data: string; // AAAA-MM-DD
   fubaPorLimpezaKg?: number | null;
@@ -31,17 +33,25 @@ function validarData(v: string) {
   return d;
 }
 
-/** Cria e assina a Ordem do Dia. */
-export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new Date()) {
+/** Cria e assina a Ordem do Dia (RQ 5.1 — Montagem da Ordem de Produção do Dia). */
+export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new Date(), opcoes: { monitor?: { userId: string; nome: string; perfil: Ctx["perfil"] } } = {}) {
   const dataProducao = validarData(input.data);
-  const itensEntrada = (input.itens ?? []).filter((i) => i.produtoId);
-  if (!itensEntrada.length) throw new ErroNegocio("Inclua ao menos uma ração na Ordem do Dia.");
-  if (itensEntrada.some((i) => !(i.quantidadeKg > 0))) throw new ErroNegocio("Informe a quantidade (kg) de cada ração.");
+  const itensBrutos = (input.itens ?? []).filter((i) => i.produtoId);
+  if (!itensBrutos.length) throw new ErroNegocio("Inclua ao menos uma ração na Ordem do Dia.");
+  if (itensBrutos.some((i) => !((i.batidas ?? 0) > 0) && !((i.quantidadeKg ?? 0) > 0))) throw new ErroNegocio("Informe o nº de batidas de cada ração.");
+  if (itensBrutos.some((i) => i.sacariaKg != null && !(i.sacariaKg > 0))) throw new ErroNegocio("Sacaria inválida.");
   const fuba = input.fubaPorLimpezaKg && input.fubaPorLimpezaKg > 0 ? input.fubaPorLimpezaKg : FUBA_POR_LIMPEZA_PADRAO_KG;
 
-  const ids = [...new Set([...itensEntrada.map((i) => i.produtoId), ...(input.ultimaRacaoAnteriorId ? [input.ultimaRacaoAnteriorId] : [])])];
-  const produtos = await prisma.produto.findMany({ where: { tenantId: ctx.tenantId, id: { in: ids } } });
+  const ids0 = [...new Set([...itensBrutos.map((i) => i.produtoId), ...(input.ultimaRacaoAnteriorId ? [input.ultimaRacaoAnteriorId] : [])])];
+  const produtos = await prisma.produto.findMany({ where: { tenantId: ctx.tenantId, id: { in: ids0 } }, include: { tipoFlushing: true } });
   const porId = new Map(produtos.map((p) => [p.id, p]));
+  const itensEntrada = itensBrutos.map((i) => {
+    const p = porId.get(i.produtoId);
+    const bateladaKg = p ? num(p.tamanhoBateladaKg) : 0;
+    const batidas = i.batidas && i.batidas > 0 ? Math.round(i.batidas * 1000) / 1000 : null;
+    const quantidadeKg = batidas ? Math.round(batidas * bateladaKg * 1000) / 1000 : Number(i.quantidadeKg);
+    return { ...i, batidas, bateladaKg, quantidadeKg, sacariaKg: i.sacariaKg ?? (p ? num(p.pesoSacariaKg) : 1) };
+  });
   for (const i of itensEntrada) {
     const p = porId.get(i.produtoId);
     if (!p || !p.ativo) throw new ErroNegocio("Produto não encontrado.");
@@ -51,7 +61,7 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
   const plano = planejar(
     itensEntrada.map((i) => {
       const p = porId.get(i.produtoId)!;
-      return { ...i, grupo: p.grupoSensibilidade, pesoSacariaKg: num(p.pesoSacariaKg) };
+      return { produtoId: i.produtoId, quantidadeKg: i.quantidadeKg, limpezaPrevia: i.limpezaPrevia, grupo: p.grupoSensibilidade, pesoSacariaKg: i.sacariaKg };
     }),
     anterior?.grupoSensibilidade ?? null,
     fuba,
@@ -62,7 +72,22 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
     const ultimo = await tx.ordemDia.aggregate({ where: { tenantId: ctx.tenantId }, _max: { numero: true } });
     const numero = (ultimo._max.numero ?? 0) + 1;
     const { DD, MM, AA } = partesData(dataProducao);
-    const itens = plano.map((p) => ({ ...p, loteFlushing: p.limpezaPrevia ? `FLS-${DD}${MM}${AA}-${numero}.${p.sequencia}` : null }));
+    // o flushing é do tipo definido no PL 01 para o produto que deixou o resíduo (o anterior na sequência)
+    const itens = plano.map((p, idx) => {
+      const residuo = idx === 0 ? anterior : porId.get(itensEntrada[idx - 1].produtoId);
+      const tipo = p.limpezaPrevia ? (residuo?.tipoFlushing ?? null) : null;
+      const e = itensEntrada[idx];
+      return {
+        ...p,
+        batidas: e.batidas,
+        bateladaKg: e.bateladaKg,
+        sacariaKg: e.sacariaKg,
+        tipoFlushingNome: p.limpezaPrevia ? (tipo?.nome ?? "Flushing") : null,
+        tipoFlushingCodigo: p.limpezaPrevia ? (tipo?.codigo ?? "FL") : null,
+        loteFlushing: p.limpezaPrevia ? codigoLoteFlushing(tipo?.codigo ?? "FL", p.sequencia, DD, MM, AA) : null,
+      };
+    });
+    const assinante = opcoes.monitor ?? { userId: ctx.userId, nome: ctx.nome, perfil: ctx.perfil };
     const conteudo = {
       tenantId: ctx.tenantId,
       numero,
@@ -70,7 +95,7 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
       fubaPorLimpezaKg: fuba,
       ultimaRacaoAnterior: anterior ? `${anterior.codigo} · ${anterior.nome}` : null,
       itens,
-      assinante: { id: ctx.userId, nome: ctx.nome, perfil: ctx.perfil },
+      assinante: { id: assinante.userId, nome: assinante.nome, perfil: assinante.perfil },
       dataHora: agora.toISOString(),
     };
     const ordem = await tx.ordemDia.create({
@@ -82,9 +107,9 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
         ultimaRacaoAnterior: conteudo.ultimaRacaoAnterior,
         grupoAnterior: anterior?.grupoSensibilidade ?? null,
         observacoes: input.observacoes?.trim() || null,
-        userId: ctx.userId,
-        userNome: ctx.nome,
-        perfil: ctx.perfil,
+        userId: assinante.userId,
+        userNome: assinante.nome,
+        perfil: assinante.perfil,
         hash: hashAssinatura(conteudo),
         createdAt: agora,
         itens: {
@@ -98,6 +123,11 @@ export async function criarOrdemDia(ctx: Ctx, input: OrdemDiaInput, agora = new 
             fubaKg: i.fubaKg,
             loteFlushing: i.loteFlushing,
             grupoFlushing: i.grupoFlushing,
+            batidas: i.batidas,
+            bateladaKg: i.bateladaKg || null,
+            sacariaKg: i.sacariaKg,
+            tipoFlushingNome: i.tipoFlushingNome,
+            tipoFlushingCodigo: i.tipoFlushingCodigo,
           })),
         },
       },
@@ -155,4 +185,40 @@ export async function flushingDisponivel(db: Tx, tenantId: string) {
       saldoKg: Math.round((num(i.fubaKg) - i.reaproveitos.reduce((s, r) => s + num(r.flushingKg), 0)) * 1000) / 1000,
     }))
     .filter((f) => f.saldoKg > 0);
+}
+
+/** Guarda do RQ 5.1: 2 anos a partir da data de produção; depois, exclusão automática (soft delete com registro). */
+export const ANOS_GUARDA_ORDEM_DIA = 2;
+export function ordemDiaArquivadaAte(data: string) {
+  const [a, m, d] = data.split("-").map(Number);
+  return `${a + ANOS_GUARDA_ORDEM_DIA}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+export async function excluirOrdensDiaVencidas(agora = new Date()) {
+  const { DD, MM, AAAA } = partesData(agora);
+  const limite = `${Number(AAAA) - ANOS_GUARDA_ORDEM_DIA}-${MM}-${DD}`;
+  const vencidas = await prisma.ordemDia.findMany({ where: { excluidoEm: null, data: { lt: limite } }, select: { id: true, tenantId: true, numero: true, data: true } });
+  for (const o of vencidas) {
+    await prisma.$transaction(async (tx) => {
+      await tx.ordemDia.update({ where: { id: o.id }, data: { excluidoEm: agora } });
+      const motivo = `Prazo de guarda: ${ANOS_GUARDA_ORDEM_DIA} anos (RQ 5.1).`;
+      await tx.controleExclusao.create({
+        data: {
+          tenantId: o.tenantId,
+          tipo: "ORDEM_DIA",
+          registroId: o.id,
+          descricao: `Ordem do Dia nº ${String(o.numero).padStart(4, "0")} de ${o.data.split("-").reverse().join("/")}`,
+          motivo,
+          estavaAssinado: true,
+          userId: "sistema",
+          nome: "Sistema (prazo de guarda)",
+          perfil: null,
+          dataHora: agora,
+          hash: hashAssinatura({ tipo: "ORDEM_DIA", registroId: o.id, motivo, dataHora: agora.toISOString() }),
+          ip: null,
+        },
+      });
+    });
+  }
+  return vencidas.length;
 }

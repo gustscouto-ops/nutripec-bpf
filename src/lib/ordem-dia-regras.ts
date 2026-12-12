@@ -57,3 +57,7 @@ export function planejar(
   });
 }
 
+
+/** Lote do flushing: código do tipo (ex.: FLBO) + nº da ordem (duas casas) + data de fabricação (DDMMAA). Ex.: FLBO-03-191126. */
+export const codigoLoteFlushing = (codigoTipo: string, sequencia: number, DD: string, MM: string, AA: string) =>
+  `${codigoTipo}-${String(sequencia).padStart(2, "0")}-${DD}${MM}${AA}`;

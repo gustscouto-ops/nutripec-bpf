@@ -56,6 +56,8 @@ model Tenant {
   expedicoes           ExpedicaoEnvio[]
   auditLogs            AuditLog[]
   rqModelos            RqModelo[]
+  tiposFlushing        TipoFlushing[]
+  plMatrizRevisoes     PlMatrizRevisao[]
   naoConformidades     NaoConformidade[]
   instrucoes           InstrucaoTrabalho[]
   notificacoes         Notificacao[]
@@ -275,6 +277,9 @@ model Produto {
   niveisGarantia     Json          @default("[]") @map("niveis_garantia")
   // Matriz de sensibilidade (POP 05): grupo 1 = mais sensível, vem primeiro na Ordem do Dia
   grupoSensibilidade Int?          @map("grupo_sensibilidade")
+  // PL 01 (POP 05): posição no sentido fixo da ordem de produção e flushing que o produto exige depois dele
+  ordemMatriz        Int?          @map("ordem_matriz")
+  tipoFlushingId     String?       @map("tipo_flushing_id")
   statusFormula      StatusFormula @default(RASCUNHO) @map("status_formula")
   versaoFormula      Int           @default(1) @map("versao_formula")
   aprovadoRtUserId   String?       @map("aprovado_rt_user_id")
@@ -285,6 +290,7 @@ model Produto {
   createdAt          DateTime      @default(now()) @map("created_at")
 
   tenant        Tenant          @relation(fields: [tenantId], references: [id])
+  tipoFlushing  TipoFlushing?   @relation(fields: [tipoFlushingId], references: [id])
   itens         FormulaItem[]
   ordens        ProducaoOrdem[]
   itensOrdemDia OrdemDiaItem[]
@@ -919,6 +925,12 @@ model OrdemDiaItem {
   loteFlushing  String? @map("lote_flushing")
   // grupo da ração que deixou o resíduo: o flushing só volta para rações desse grupo
   grupoFlushing Int?    @map("grupo_flushing")
+  // RQ 5.1 (Montagem da Ordem de Produção do Dia): batidas × batida (kg) = quantidade; sacaria escolhida na montagem
+  batidas            Decimal? @db.Decimal(10, 3)
+  bateladaKg         Decimal? @map("batelada_kg") @db.Decimal(12, 3)
+  sacariaKg          Decimal? @map("sacaria_kg") @db.Decimal(10, 3)
+  tipoFlushingNome   String?  @map("tipo_flushing_nome")
+  tipoFlushingCodigo String?  @map("tipo_flushing_codigo")
 
   ordemDia     OrdemDia        @relation(fields: [ordemDiaId], references: [id])
   produto      Produto         @relation(fields: [produtoId], references: [id])
@@ -927,6 +939,39 @@ model OrdemDiaItem {
 
   @@unique([ordemDiaId, sequencia])
   @@map("ordens_dia_itens")
+}
+
+/// Tipos de flushing (POP 05): o código entra no lote do flushing (ex.: FLBO = Flushing Bovinos).
+model TipoFlushing {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  nome      String
+  codigo    String
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  produtos Produto[]
+
+  @@unique([tenantId, codigo])
+  @@map("tipos_flushing")
+}
+
+/// PL 01 / POP 05 — Matriz de Sensibilidade: cada alteração do RT gera uma revisão (imutável) com a matriz completa.
+model PlMatrizRevisao {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  revisao   Int
+  conteudo  Json
+  motivo    String?
+  userId    String   @map("user_id")
+  userNome  String   @map("user_nome")
+  dataHora  DateTime @default(now()) @map("data_hora")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, revisao])
+  @@map("pl_matriz_revisoes")
 }
 
 // ───────────────────────── POP 01: Venda direta de matéria-prima ─────────────────────────

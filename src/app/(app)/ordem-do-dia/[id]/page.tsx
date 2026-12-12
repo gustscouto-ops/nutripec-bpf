@@ -12,7 +12,9 @@ import { AvisoExcluido, BlocoControle } from "@/components/bloco-controle";
 import { dataHora, kg, numero } from "@/lib/formato";
 import { codigoLoteProduto } from "@/lib/lote";
 
-export const metadata = { title: "Ordem do Dia" };
+import { ordemDiaArquivadaAte } from "@/lib/servicos/ordem-dia";
+
+export const metadata = { title: "Ordem de Produção do Dia (RQ 5.1)" };
 
 export default async function OrdemDiaDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
   const { id } = await params;
@@ -45,9 +47,14 @@ export default async function OrdemDiaDetalhe({ params, searchParams }: { params
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <Cabecalho
-        titulo={`Ordem do Dia · ${dataBr}`}
-        subtitulo={`Nº ${String(o.numero).padStart(4, "0")} · POP 05 · Registro 02 — Montagem da ordem de produção`}
-        acoes={<BotaoImprimir />}
+        titulo={`Ordem de Produção do Dia · ${dataBr}`}
+        subtitulo={`Nº ${String(o.numero).padStart(4, "0")} · POP 05 · RQ 5.1 — Montagem da Ordem de Produção do Dia · arquivada até ${ordemDiaArquivadaAte(o.data).split("-").reverse().join("/")}`}
+        acoes={
+          <div className="flex gap-2">
+            <a href={`/api/ordem-dia/${o.id}/pdf`} target="_blank" className="btn-primario">PDF (RQ 5.1)</a>
+            <BotaoImprimir />
+          </div>
+        }
       />
       <AvisoExcluido exclusao={exclusao} />
       {novo && <Alerta tipo="sucesso">Ordem do Dia assinada. O operador já pode lançar a produção de cada ração (POP 09).</Alerta>}
@@ -55,17 +62,17 @@ export default async function OrdemDiaDetalhe({ params, searchParams }: { params
       <section className="cartao">
         <div className="mb-3 hidden text-center print:block">
           <div className="text-lg font-bold">{ident.nomeCabecalho}</div>
-          <div className="font-semibold">POP 05 · REGISTRO 02: MONTAGEM DA ORDEM DE PRODUÇÃO</div>
+          <div className="font-semibold">POP 05 · RQ 5.1: MONTAGEM DA ORDEM DE PRODUÇÃO DO DIA</div>
         </div>
         <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
           <div><div className="rotulo">Data</div><b>{dataBr}</b></div>
           <div><div className="rotulo">Rações</div><b>{o.itens.length}</b></div>
           <div><div className="rotulo">Volume</div><b>{kg(total)}</b></div>
           <div><div className="rotulo">Sacos</div><b>{numero(sacos, 0)}</b></div>
-          <div><div className="rotulo">Limpezas</div><b>{limpezas.length} · {kg(limpezas.reduce((s, i) => s + num(i.fubaKg), 0))} de fubá</b></div>
+          <div><div className="rotulo">Flushing</div><b>{limpezas.length} · {kg(limpezas.reduce((s, i) => s + num(i.fubaKg), 0))}</b></div>
         </div>
         <p className="mt-2 text-xs text-slate-500">
-          Última ração do dia anterior: {o.ultimaRacaoAnterior ?? "não informada"}{o.grupoAnterior != null ? ` (grupo ${o.grupoAnterior})` : ""} · Fubá por limpeza: {kg(num(o.fubaPorLimpezaKg))}
+          Última ração do dia anterior: {o.ultimaRacaoAnterior ?? "não informada"}{o.grupoAnterior != null ? ` (grupo ${o.grupoAnterior})` : ""} · Quantidade de cada flushing: {kg(num(o.fubaPorLimpezaKg))}
         </p>
         <div className="mt-4 overflow-x-auto">
           <table className="tabela">
@@ -73,11 +80,11 @@ export default async function OrdemDiaDetalhe({ params, searchParams }: { params
               <tr>
                 <th>Ordem</th>
                 <th>Produto a fabricar</th>
+                <th className="text-right">Batidas</th>
                 <th className="text-right">Quantidade</th>
                 <th className="text-right">Sacos</th>
                 <th>Grupo</th>
-                <th>Limpeza prévia</th>
-                <th className="text-right">Fubá</th>
+                <th>Flushing antes</th>
                 <th>Lote da ordem</th>
                 <th className="hidden print:table-cell">Visto operador</th>
               </tr>
@@ -87,11 +94,11 @@ export default async function OrdemDiaDetalhe({ params, searchParams }: { params
                 <tr key={i.id}>
                   <td className="font-semibold">{i.sequencia}º</td>
                   <td>{i.produto.codigo} · {i.produto.nome}</td>
+                  <td className="text-right tabular-nums">{i.batidas != null ? numero(num(i.batidas), 2) : "—"}{i.bateladaKg != null && <div className="text-xs text-slate-500">× {kg(num(i.bateladaKg))}</div>}</td>
                   <td className="text-right tabular-nums">{kg(num(i.quantidadeKg))}</td>
-                  <td className="text-right tabular-nums">{numero(num(i.sacos), 0)}</td>
+                  <td className="text-right tabular-nums">{numero(num(i.sacos), 0)}{i.sacariaKg != null && <div className="text-xs text-slate-500">de {kg(num(i.sacariaKg))}</div>}</td>
                   <td>{i.grupo ?? "—"}</td>
-                  <td>{i.limpezaPrevia ? <Selo cor="amarelo">Sim · {i.loteFlushing}</Selo> : "Não"}</td>
-                  <td className="text-right tabular-nums">{num(i.fubaKg) ? kg(num(i.fubaKg)) : "—"}</td>
+                  <td>{i.limpezaPrevia ? <Selo cor="amarelo">{(i.tipoFlushingNome ?? "Flushing").toUpperCase()} · {i.loteFlushing} · {kg(num(i.fubaKg))}</Selo> : "Não"}</td>
                   <td>
                     {i.producao && !i.producao.excluidoEm ? (
                       verTudo ? <Link href={`/producao/${i.producao.id}`} className="link font-mono">{i.producao.codigoLoteProduzido}</Link> : <span className="font-mono">{i.producao.codigoLoteProduzido}</span>
@@ -115,7 +122,7 @@ export default async function OrdemDiaDetalhe({ params, searchParams }: { params
         <p className="font-mono text-xs break-all text-slate-500">Assinatura SHA-256: {o.hash}</p>
         {verificacao && <p className="mt-1 text-sm">Conferida por <b>{verificacao.nome}</b> em {dataHora(verificacao.dataHora)}.</p>}
         <p className="mt-3 text-xs text-slate-500">
-          A ordem de produção evita resíduos de aditivos prejudiciais a outra espécie. Limpeza prévia (flushing): passar o fubá no sistema de mistura antes da ração indicada.
+          A ordem de produção evita resíduos de aditivos prejudiciais a outra espécie. Flushing: passar o material de limpeza no sistema de mistura antes da ração indicada, conforme a matriz de sensibilidade (PL 01).
         </p>
       </section>
 
