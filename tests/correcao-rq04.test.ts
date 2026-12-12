@@ -239,7 +239,7 @@ describe("POP 03 e POP 04 no padrão das fichas SIM / NÃO", () => {
     const r31 = (await modeloEfetivo(rt.tenantId, "RQ 3.1"))!;
     expect(r31.titulo).toBe("Registro das Condições de Higiene dos Colaboradores");
     expect(r31.frequencia).toBe("DIARIA");
-    expect((r31.campos as unknown as CampoRq[]).map((x) => x.id)).toEqual(["h01", "h02", "h03", "h04", "h05", "h06", "h07", "h08", "h09"]);
+    expect((r31.campos as unknown as CampoRq[]).map((x) => x.id)).toEqual(["h01", "h02", "h03", "h04", "h05", "h06", "h07", "h08", "h09", "h10", "h11"]);
     const m = (await modeloEfetivo(rt.tenantId, "RQ 4.1"))!;
     expect(avaliarRespostas(m.campos as unknown as CampoRq[], { cloro: { valor: 1 }, ph: { valor: 7 }, aspecto: { valor: "NA" }, ponto_coleta: { valor: "Torneira" } } as never).erros.aspecto).toMatch(/SIM ou NÃO/);
     const { execucao } = await registrarExecucaoRq(

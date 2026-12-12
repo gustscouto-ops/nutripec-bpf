@@ -226,6 +226,8 @@ export const CATALOGO_POPS: PopCatalogo[] = [
           O("h07", "Cumprem as recomendações de lavar e sanificar as mãos e antebraços ao realizarem o uso dos sanitários?"),
           O("h08", "Os uniformes são trocados diariamente e se encontram limpos, completos e em bom estado de conservação?"),
           O("h09", "Está sendo realizado o exame médico anual das condições de saúde dos colaboradores?"),
+          O("h10", "Há sabonete líquido em quantidade suficiente nos locais de acesso para lavar as mãos?"),
+          O("h11", "Há papel toalha e papel higiênico em quantidade suficiente?"),
         ],
       },
       {
@@ -254,7 +256,7 @@ export const CATALOGO_POPS: PopCatalogo[] = [
           T("instrutor", "Instrutor e qualificação"),
           T("participantes", "Participantes", { participantes: true }),
           O("lista_presenca", "Lista de presença assinada e arquivada"),
-          O("avaliacao_eficacia", "Avaliação de eficácia realizada (prova ou observação prática) (6.4.1)"),
+          O("avaliacao_eficacia", "Avaliação de eficácia realizada (prova ou observação prática)"),
         ],
       },
     ],

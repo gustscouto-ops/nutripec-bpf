@@ -26,8 +26,7 @@ export async function pdfListaPresenca(tenantId: string, rqId: string): Promise<
   const nomes = participantesDe(campos, respostas);
   const dataTreino = rq.dataHoraExecucao.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
   const carga = valor("carga_horaria");
-  const assuntos = valor("tema").split(/\n/).map((s) => s.trim()).filter(Boolean);
-  while (assuntos.length < 2) assuntos.push("");
+  const assuntos = valor("tema");
 
   const doc = novoFormulario(`${rq.codigoRq} nº ${numero} — Lista de presença`);
   const rot = (texto: string, v: string): Celula => ({ texto: `${texto} ${v}`, fonte: 9.5 });
@@ -36,8 +35,9 @@ export async function pdfListaPresenca(tenantId: string, rqId: string): Promise<
   grade(
     doc,
     [{ titulo: "Assuntos abordados", peso: 78 }, { titulo: "Carga horária", peso: 22, alinhar: "center" }],
-    assuntos.map((a, i): Celula[] => [`${i + 1}. ${a}`, i === 0 && carga ? { texto: `${carga.replace(".", ",")} h`, alinhar: "center" } : ""]),
-    { fonte: 9, alturaMin: 20 },
+    // uma linha só: a célula cresce conforme o texto
+    [[assuntos, { texto: carga ? `${carga.replace(".", ",")} h` : "", alinhar: "center" }]],
+    { fonte: 9, alturaMin: 26 },
   );
   // quadro livre (observações do treinamento / material usado)
   doc.moveDown(0.4);
