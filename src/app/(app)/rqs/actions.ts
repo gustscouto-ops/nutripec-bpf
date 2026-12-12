@@ -64,13 +64,22 @@ export async function acaoCorrigirRq(form: FormData) {
   const r = await executar(async () => {
     const ctx = await exigirCtx("operacao:registrar");
     const monitor = await monitorDoForm(ctx, form);
-    let dados: { id: string; respostas: Respostas; observacoes?: string; motivo: string; carga?: { numeroNf?: string; placaVeiculo?: string; motorista?: string } };
+    let dados: { id: string; respostas: Respostas; observacoes?: string; motivo: string; carga?: { numeroNf?: string; placaVeiculo?: string; motorista?: string }; fotosRemover?: string[] };
     try {
       dados = JSON.parse(String(form.get("dados")));
     } catch {
       throw new ErroNegocio("Dados do formulário inválidos.");
     }
-    const { execucao } = await corrigirRq(ctx, dados.id, { respostas: dados.respostas, observacoes: dados.observacoes, motivo: dados.motivo, carga: dados.carga }, monitor);
+    const arquivos = form.getAll("fotos").filter((f): f is File => f instanceof File && f.size > 0);
+    const descricoes = form.getAll("descricoes").map(String);
+    const fotosNovas = await Promise.all(arquivos.map(async (f, i) => ({ conteudo: Buffer.from(await f.arrayBuffer()), mimeType: f.type, descricao: descricoes[i] })));
+    const fotosRemover = Array.isArray(dados.fotosRemover) ? dados.fotosRemover.map(String) : [];
+    const { execucao } = await corrigirRq(
+      ctx,
+      dados.id,
+      { respostas: dados.respostas, observacoes: dados.observacoes, motivo: dados.motivo, carga: dados.carga, fotosNovas, fotosRemover },
+      monitor,
+    );
     return { id: execucao.id };
   }, "Registro alterado.");
   if (r.ok) {

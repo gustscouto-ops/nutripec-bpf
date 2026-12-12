@@ -420,6 +420,10 @@ model RqExecucaoFoto {
   descricao    String?
   hashArquivo  String   @map("hash_arquivo")
   createdAt    DateTime @default(now()) @map("created_at")
+  // Alteração do registro: foto incluída ou retirada na correção nº N (a retirada não apaga a foto)
+  incluidaNaCorrecao Int?      @map("incluida_na_correcao")
+  removidaNaCorrecao Int?      @map("removida_na_correcao")
+  removidaEm         DateTime? @map("removida_em")
 
   execucao RqExecucao @relation(fields: [rqExecucaoId], references: [id])
 

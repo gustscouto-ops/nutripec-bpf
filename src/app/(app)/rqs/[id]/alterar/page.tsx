@@ -8,6 +8,7 @@ import { agendada } from "@/lib/agenda";
 import type { CampoRq, Limites, Respostas } from "@/lib/rq/campos";
 import { assinantesDaEmpresa } from "@/lib/servicos/fornecedor";
 import { podeAlterar } from "@/lib/servicos/correcao";
+import { MAX_FOTOS } from "@/lib/servicos/rq";
 import { Alerta, BotaoLink } from "@/components/ui";
 import { FormRq } from "../../novo/form";
 
@@ -18,7 +19,7 @@ export default async function AlterarRq({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const ctx = await exigirCtx();
   if (!pode(ctx, "operacao:registrar")) return <Alerta>Seu perfil não altera registros.</Alerta>;
-  const rq = await prisma.rqExecucao.findFirst({ where: { id, tenantId: ctx.tenantId }, include: { verificacao: true, modelo: { include: { pop: true } } } });
+  const rq = await prisma.rqExecucao.findFirst({ where: { id, tenantId: ctx.tenantId }, include: { verificacao: true, modelo: { include: { pop: true } }, fotos: { where: { removidaEm: null }, orderBy: { createdAt: "asc" } } } });
   if (!rq) notFound();
   const recebimento = codigoAtual(rq.codigoRq) === CODIGO_RQ_RECEBIMENTO;
   const voltar = pode(ctx, "controles:ver") ? (recebimento ? `/recebimento/${rq.id}` : `/rqs/${rq.id}`) : "/lancamentos";
@@ -50,7 +51,7 @@ export default async function AlterarRq({ params }: { params: Promise<{ id: stri
       modelo={{ id: rq.modelo.id, codigoRq: rq.codigoRq, titulo: rq.modelo.titulo, versao: rq.versaoModelo, popNumero: rq.modelo.pop.numeroPop, popTitulo: rq.modelo.pop.titulo, frequencia: ROTULO_FREQUENCIA[rq.modelo.frequencia], agendado: agendada(rq.modelo.frequencia) }}
       campos={campos}
       referencia={{ rotulo: recebimento ? `entrada do lote ${String(c.codigoLoteInterno ?? "")}` : (c.periodo ?? "—"), atrasado: rq.atrasado, chave: "" }}
-      maxFotos={0}
+      maxFotos={MAX_FOTOS}
       usuario={ctx.nome}
       chaveRascunho={`alterar-${rq.id}`}
       its={[]}
@@ -63,6 +64,7 @@ export default async function AlterarRq({ params }: { params: Promise<{ id: stri
         observacoes: rq.observacoes ?? "",
         liberacao: liberacao ? { nome: liberacao.nome, motivo: liberacao.motivo } : null,
         voltar,
+        fotos: rq.fotos.map((f) => ({ id: f.id, descricao: f.descricao })),
         recebimento: recebimento
           ? {
               limites: (c.limites as Limites) ?? {},

@@ -25,7 +25,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
   if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Registro da qualidade" novo={!!novo} />;
   const rq = await prisma.rqExecucao.findFirst({
     where: { id, tenantId: ctx.tenantId },
-    include: { modelo: { include: { pop: true } }, fotos: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
+    include: { modelo: { include: { pop: true } }, fotos: { where: { removidaEm: null }, orderBy: { createdAt: "asc" } }, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
   });
   if (!rq) notFound();
   if (codigoAtual(rq.codigoRq) === CODIGO_RQ_RECEBIMENTO) redirect(`/recebimento/${rq.id}${novo ? "?novo=1" : ""}`);

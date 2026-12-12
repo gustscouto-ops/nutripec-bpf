@@ -7,7 +7,7 @@ import { pode } from "../permissions";
 import type { Ctx } from "../auth";
 import { avaliarRespostas, type CampoRq, type Limites, type Respostas } from "../rq/campos";
 import { CODIGO_RQ_RECEBIMENTO, codigoAtual } from "../rq/codigos";
-import { abrirNcsDaExecucao } from "./rq";
+import { abrirNcsDaExecucao, gravarFotos, MAX_FOTOS, type FotoEntrada } from "./rq";
 import { CRITERIOS, type IdCriterio, type ItemAvaliacao, LIMITE_FALTAS, type Nota, type RegistroMapa } from "./avaliacao-fornecedor-regras";
 
 /**
@@ -105,13 +105,16 @@ export type CorrecaoRqInput = {
   motivo: string;
   /** Só na Entrada de MP: dados do veículo e da nota (produto, lote e quantidade não mudam: para isso, exclua e lance de novo). */
   carga?: { numeroNf?: string | null; placaVeiculo?: string | null; motorista?: string | null };
+  /** Fotos novas e fotos retiradas (ids). A foto retirada não é apagada: fica marcada com a versão da correção. */
+  fotosNovas?: FotoEntrada[];
+  fotosRemover?: string[];
 };
 
 export async function corrigirRq(ctx: Ctx, id: string, input: CorrecaoRqInput, monitor: Monitor, agora = new Date()) {
   if (!pode(ctx, "operacao:registrar")) throw new ErroNegocio("Seu perfil não altera registros.");
   const motivo = (input.motivo ?? "").trim();
   if (motivo.length < MIN_MOTIVO) throw new ErroNegocio("Escreva o motivo da alteração.", { motivo: "Obrigatório" });
-  const rq = await prisma.rqExecucao.findFirst({ where: { id, tenantId: ctx.tenantId }, include: { verificacao: true, loteMp: true, modelo: { include: { pop: true } }, naoConformidades: true } });
+  const rq = await prisma.rqExecucao.findFirst({ where: { id, tenantId: ctx.tenantId }, include: { verificacao: true, loteMp: true, modelo: { include: { pop: true } }, naoConformidades: true, fotos: { where: { removidaEm: null } } } });
   if (!rq) throw new ErroNegocio("Registro não encontrado.");
   if (rq.excluidoEm) throw new ErroNegocio("Este registro foi excluído.");
   if (rq.verificacao) throw new ErroNegocio(`Registro já assinado pelo verificador (${rq.verificacao.nome}). Para alterar, peça ao RT que libere para correção.`);
@@ -143,6 +146,12 @@ export async function corrigirRq(ctx: Ctx, id: string, input: CorrecaoRqInput, m
   }
   if (Object.keys(avaliacao.erros).length) throw new ErroNegocio("Checklist incompleto. Revise os itens destacados.", avaliacao.erros);
 
+  const remover = new Set((input.fotosRemover ?? []).filter((fid) => rq.fotos.some((f) => f.id === fid)));
+  const novasEntradas = input.fotosNovas ?? [];
+  if (rq.fotos.length - remover.size + novasEntradas.length > MAX_FOTOS) throw new ErroNegocio(`O registro pode ter no máximo ${MAX_FOTOS} fotos.`);
+  const fotosNovas = await gravarFotos(ctx.tenantId, novasEntradas);
+  const fotosFinais = [...rq.fotos.filter((f) => !remover.has(f.id)).map((f) => f.hashArquivo), ...fotosNovas.map((f) => f.hashArquivo)];
+
   const feito = await prisma.$transaction(async (tx) => {
     const versao = rq.correcoes + 1;
     const anterior = {
@@ -150,6 +159,7 @@ export async function corrigirRq(ctx: Ctx, id: string, input: CorrecaoRqInput, m
       observacoes: rq.observacoes,
       cabecalho: rq.cabecalho,
       status: rq.status,
+      fotos: rq.fotos.map((f) => ({ id: f.id, descricao: f.descricao, hash: f.hashArquivo })),
       assinatura: { userId: rq.userIdAssinatura, nome: rq.nomeAssinatura, perfil: rq.perfilAssinatura, dataHora: rq.alteradoEm ?? rq.dataHoraExecucao, hash: rq.hashAssinatura, ip: rq.ipOrigem },
     };
     const hash = hashAssinatura({
@@ -164,6 +174,7 @@ export async function corrigirRq(ctx: Ctx, id: string, input: CorrecaoRqInput, m
       cabecalho,
       respostas: avaliacao.respostas,
       observacoes,
+      fotos: fotosFinais,
       motivo,
     });
     await tx.controleCorrecao.create({
@@ -199,7 +210,13 @@ export async function corrigirRq(ctx: Ctx, id: string, input: CorrecaoRqInput, m
         correcoes: versao,
       },
     });
-    await registrarAuditoria(tx, ctx, { tabela: "rqExecucao", registroId: rq.id, acao: "CORRECAO", antes: anterior, depois: atualizado });
+    if (remover.size) {
+      await tx.rqExecucaoFoto.updateMany({ where: { id: { in: [...remover] }, rqExecucaoId: rq.id }, data: { removidaEm: agora, removidaNaCorrecao: versao } });
+    }
+    if (fotosNovas.length) {
+      await tx.rqExecucaoFoto.createMany({ data: fotosNovas.map((f) => ({ ...f, rqExecucaoId: rq.id, incluidaNaCorrecao: versao })) });
+    }
+    await registrarAuditoria(tx, ctx, { tabela: "rqExecucao", registroId: rq.id, acao: "CORRECAO", antes: anterior, depois: { ...atualizado, fotos: fotosFinais } });
     // item que passou a ser NÃO abre a sua NC (as já abertas seguem o próprio tratamento)
     const jaAbertas = new Set(rq.naoConformidades.map((n) => n.campoId));
     const novas = { ...avaliacao, naoConformidades: avaliacao.naoConformidades.filter((n) => !jaAbertas.has(n.campoId)) };

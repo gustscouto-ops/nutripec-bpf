@@ -49,7 +49,7 @@ export function prazoDoModelo(m: Pick<RqModelo, "frequencia" | "diaSemana" | "di
 export async function pdfRq(tenantId: string, rqId: string): Promise<Buffer | null> {
   const rq = await prisma.rqExecucao.findFirst({
     where: { id: rqId, tenantId },
-    include: { modelo: { include: { pop: true } }, fotos: true, loteMp: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
+    include: { modelo: { include: { pop: true } }, fotos: { where: { removidaEm: null }, orderBy: { createdAt: "asc" } }, loteMp: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
   });
   if (!rq) return null;
   const [ident, revisao, assinante] = await Promise.all([

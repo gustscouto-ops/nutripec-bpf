@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { prisma } from "@/lib/db";
 import type { Ctx } from "@/lib/auth";
 import { sincronizarCatalogo } from "@/lib/rq/sincronizar";
@@ -16,6 +17,27 @@ import { conferirControle } from "@/lib/servicos/controles";
 import { pdfRq } from "@/lib/pdf/rq";
 import { salvarModelo } from "@/lib/servicos/modelos";
 import { pode } from "@/lib/permissions";
+
+function pngMinimo() {
+  const crc = (b: Buffer) => {
+    let c = ~0;
+    for (const x of b) {
+      c ^= x;
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return ~c >>> 0;
+  };
+  const bloco = (tipo: string, dados: Buffer) => {
+    const t = Buffer.concat([Buffer.from(tipo), dados]);
+    const tam = Buffer.alloc(4);
+    tam.writeUInt32BE(dados.length);
+    const c = Buffer.alloc(4);
+    c.writeUInt32BE(crc(t));
+    return Buffer.concat([tam, t, c]);
+  };
+  const ihdr = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco("IHDR", ihdr), bloco("IDAT", deflateSync(Buffer.from([0, 19, 106, 61]))), bloco("IEND", Buffer.alloc(0))]);
+}
 
 const uid = randomUUID().slice(0, 8);
 let rt: Ctx;
@@ -140,6 +162,42 @@ describe("Correção dos registros (todas as RQs)", () => {
     expect(rqTemGuardaDoisAnos("RQ 1.1")).toBe(false);
     expect(rqTemGuardaDoisAnos("RQ 1.2")).toBe(false);
     expect(rqTemGuardaDoisAnos("RQ 1.2")).toBe(false);
+  });
+});
+
+describe("Fotos na alteração do registro", () => {
+  const foto = (descricao: string) => ({ conteudo: pngMinimo(), mimeType: "image/png", descricao });
+  it("o monitor retira e inclui fotos até o limite de 5; a retirada não apaga; depois do RT só com liberação", async () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 15 * ++semana);
+    const { execucao } = await registrarExecucaoRq(
+      monitorCtx,
+      { modeloId, referencia: d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }), respostas: respostas(), fotos: [foto("Silo 1"), foto("Silo 2")] },
+      { monitor },
+    );
+    const [f1] = await prisma.rqExecucaoFoto.findMany({ where: { rqExecucaoId: execucao.id }, orderBy: { createdAt: "asc" } });
+    await expect(
+      corrigirRq(monitorCtx, execucao.id, { respostas: respostas(), motivo: "Fotos demais", fotosNovas: [foto("a"), foto("b"), foto("c"), foto("d")] }, monitor),
+    ).rejects.toThrow(/no máximo 5 fotos/);
+    await corrigirRq(monitorCtx, execucao.id, { respostas: respostas(), motivo: "Troca da foto do silo", fotosRemover: [f1.id], fotosNovas: [foto("Silo 1 limpo"), foto("Galpão")] }, monitor);
+    const ativas = await prisma.rqExecucaoFoto.findMany({ where: { rqExecucaoId: execucao.id, removidaEm: null }, orderBy: { createdAt: "asc" } });
+    expect(ativas.map((f) => f.descricao)).toEqual(["Silo 2", "Silo 1 limpo", "Galpão"]);
+    expect(ativas.filter((f) => f.incluidaNaCorrecao === 1)).toHaveLength(2);
+    const retirada = await prisma.rqExecucaoFoto.findUniqueOrThrow({ where: { id: f1.id } });
+    expect(retirada).toMatchObject({ removidaNaCorrecao: 1, descricao: "Silo 1" });
+    const c = await prisma.controleCorrecao.findFirstOrThrow({ where: { registroId: execucao.id } });
+    expect((c.anterior as { fotos: { id: string }[] }).fotos.map((f) => f.id)).toContain(f1.id);
+    expect((await pdfRq(rt.tenantId, execucao.id))!.subarray(0, 4).toString()).toBe("%PDF");
+    // fora da correção a foto não muda nem some
+    await expect(prisma.rqExecucaoFoto.update({ where: { id: ativas[0].id }, data: { removidaEm: new Date() } })).rejects.toThrow(/imutável/);
+    await expect(prisma.rqExecucaoFoto.delete({ where: { id: ativas[0].id } })).rejects.toThrow(/imutável/);
+
+    await verificarRq(rt, execucao.id, "Conferido");
+    await expect(corrigirRq(monitorCtx, execucao.id, { respostas: respostas(), motivo: "Outra foto", fotosRemover: [ativas[0].id] }, monitor)).rejects.toThrow(/libere para correção/);
+    await expect(prisma.rqExecucaoFoto.create({ data: { rqExecucaoId: execucao.id, fotoUrl: "x", mimeType: "image/png", hashArquivo: "x" } })).rejects.toThrow(/já assinado/);
+    await liberarParaCorrecao(rt, "RQ", execucao.id, "Trocar a foto do galpão");
+    await corrigirRq(monitorCtx, execucao.id, { respostas: respostas(), motivo: "Foto do galpão trocada", fotosRemover: [ativas[2].id], fotosNovas: [foto("Galpão 2")] }, monitor);
+    expect((await prisma.rqExecucaoFoto.findMany({ where: { rqExecucaoId: execucao.id, removidaEm: null } })).map((f) => f.descricao).sort()).toEqual(["Galpão 2", "Silo 1 limpo", "Silo 2"]);
   });
 });
 

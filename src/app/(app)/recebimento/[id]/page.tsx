@@ -25,7 +25,7 @@ export default async function RecebimentoDetalhe({ params, searchParams }: { par
   if (!pode(ctx, "controles:ver")) return <SoAdminRt titulo="Recebimento de carga" novo={!!novo} lancar={{ href: "/recebimento", rotulo: "+ Registrar outra entrada" }} />;
   const rq = await prisma.rqExecucao.findFirst({
     where: { id, tenantId: ctx.tenantId },
-    include: { modelo: { include: { pop: true } }, fotos: true, loteMp: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
+    include: { modelo: { include: { pop: true } }, fotos: { where: { removidaEm: null }, orderBy: { createdAt: "asc" } }, loteMp: true, naoConformidades: { orderBy: { numero: "asc" } }, verificacao: true },
   });
   if (!rq) notFound();
   const c = rq.cabecalho as unknown as CabecalhoRecebimento;

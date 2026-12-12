@@ -31,7 +31,7 @@ export default async function Rqs({ searchParams }: { searchParams: Promise<{ po
       include: {
         modelo: { select: { titulo: true, pop: { select: { numeroPop: true } } } },
         verificacao: { select: { nome: true } },
-        _count: { select: { naoConformidades: true, fotos: true } },
+        _count: { select: { naoConformidades: true, fotos: { where: { removidaEm: null } } } },
       },
       orderBy: { dataHoraExecucao: "desc" },
       skip: (pagina - 1) * 50,

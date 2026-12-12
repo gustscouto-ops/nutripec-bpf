@@ -18,6 +18,8 @@ export type Edicao = {
   recebimento?: { limites: Limites; numeroNf: string; placaVeiculo: string; motorista: string; resumo: string };
   liberacao?: { nome: string; motivo: string } | null;
   voltar: string;
+  /** Fotos já anexadas ao registro: na alteração o monitor pode retirar e incluir outras (até o máximo). */
+  fotos?: { id: string; descricao: string | null }[];
 };
 
 type Modelo = { id: string; codigoRq: string; titulo: string; versao: number; popNumero: number; popTitulo: string; frequencia: string; agendado: boolean };
@@ -57,6 +59,10 @@ export function FormRq({
   // ficha só SIM / NÃO (RQ 1.4, RQ 2.1): lista compacta, com a resposta na frente de cada item
   const fichaSimNao = campos.some((c) => c.tipo === "conformidade" && c.semNa);
   const [fotos, setFotos] = useState<Foto[]>([]);
+  const [remover, setRemover] = useState<string[]>([]);
+  const fotosAtuais = edicao?.fotos ?? [];
+  const mostrarFotos = !edicao || !receb || fotosAtuais.length > 0;
+  const vagasFotos = Math.max(0, maxFotos - (fotosAtuais.length - remover.length));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
@@ -107,11 +113,9 @@ export function FormRq({
     const fd = new FormData();
     fd.set("senha", senha);
     fd.set("monitorUserId", monitorId);
-    if (edicao) fd.set("dados", JSON.stringify({ id: edicao.id, respostas, observacoes, motivo, carga: receb ? carga : undefined }));
-    else {
-      fd.set("dados", JSON.stringify({ modeloId: modelo.id, referencia: referencia.chave, respostas, observacoes }));
-      anexarFotos(fd, fotos);
-    }
+    if (edicao) fd.set("dados", JSON.stringify({ id: edicao.id, respostas, observacoes, motivo, carga: receb ? carga : undefined, fotosRemover: remover }));
+    else fd.set("dados", JSON.stringify({ modeloId: modelo.id, referencia: referencia.chave, respostas, observacoes }));
+    anexarFotos(fd, fotos);
     const aba = gerarPdf ? window.open("", "_blank") : null;
     iniciar(async () => {
       const r = edicao ? await acaoCorrigirRq(fd) : await acaoRegistrarRq(fd);
@@ -204,10 +208,37 @@ export function FormRq({
         <Campo rotulo="Observações gerais">
           <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} className="campo" />
         </Campo>
-        {!edicao && (
-          <div>
+        {mostrarFotos && (
+          <div className="space-y-3">
             <div className="rotulo">Evidências fotográficas (opcional, até {maxFotos})</div>
-            <Fotos fotos={fotos} onChange={setFotos} max={maxFotos} />
+            {fotosAtuais.length > 0 && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {fotosAtuais.map((f, i) => {
+                  const sai = remover.includes(f.id);
+                  return (
+                    <div key={f.id} className={`overflow-hidden rounded-lg border ${sai ? "border-red-300 opacity-50" : "border-slate-200"}`}>
+                      <img src={`/api/fotos/${f.id}`} alt={f.descricao ?? `Foto ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
+                      <div className="space-y-1 p-2 text-sm">
+                        <div className="truncate text-slate-600">{f.descricao || `Foto ${i + 1}`}</div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (sai) {
+                              if (fotos.length > vagasFotos - 1) return setErro(`O registro pode ter no máximo ${maxFotos} fotos. Retire uma foto nova antes.`);
+                              setRemover(remover.filter((x) => x !== f.id));
+                            } else setRemover([...remover, f.id]);
+                          }}
+                          className={`font-medium ${sai ? "text-marca-700" : "text-red-600"}`}
+                        >
+                          {sai ? "Manter foto" : "Retirar"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {(vagasFotos > 0 || fotos.length > 0) && <Fotos fotos={fotos} onChange={setFotos} max={vagasFotos} />}
           </div>
         )}
         {edicao && (
