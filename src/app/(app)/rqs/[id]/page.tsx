@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { exigirCtx } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ROTULO_PERFIL } from "@/lib/permissions";
-import { CODIGO_RQ_RECEBIMENTO, RQS_GUARDA_DOIS_ANOS, rqArquivadoAte } from "@/lib/servicos/rq";
+import { CODIGO_RQ_RECEBIMENTO, rqArquivadoAte, rqTemGuardaDoisAnos } from "@/lib/servicos/rq";
 import { COR_STATUS_NC, ROTULO_STATUS_NC } from "@/lib/servicos/nc";
 import type { CampoRq, Respostas } from "@/lib/rq/campos";
 import { Alerta, Cabecalho, Dl, Selo } from "@/components/ui";
@@ -59,7 +59,7 @@ export default async function RqDetalhe({ params, searchParams }: { params: Prom
             ["Referência", periodo ?? "—"],
             ["Monitorado por", `${rq.nomeAssinatura} (${ROTULO_PERFIL[rq.perfilAssinatura]})`],
             ["Data/hora", dataHora(rq.dataHoraExecucao)],
-            ...(RQS_GUARDA_DOIS_ANOS.includes(codigoAtual(rq.codigoRq)) ? [["Arquivado até", `${data(rqArquivadoAte(rq.dataHoraExecucao))} (exclusão automática depois de 2 anos)`] as [string, string]] : []),
+            ...(rqTemGuardaDoisAnos(rq.codigoRq) ? [["Arquivado até", `${data(rqArquivadoAte(rq.dataHoraExecucao))} (exclusão automática depois de 2 anos)`] as [string, string]] : []),
             ...(rq.alteradoEm ? [["Última alteração", `${dataHora(rq.alteradoEm)} (${rq.correcoes}ª)`] as [string, string]] : []),
           ]}
         />

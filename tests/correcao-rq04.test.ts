@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 import type { Ctx } from "@/lib/auth";
 import { sincronizarCatalogo } from "@/lib/rq/sincronizar";
 import { avaliarRespostas, type CampoRq } from "@/lib/rq/campos";
-import { excluirRqsVencidos, modeloEfetivo, registrarExecucaoRq } from "@/lib/servicos/rq";
+import { excluirRqsVencidos, modeloEfetivo, registrarExecucaoRq, rqTemGuardaDoisAnos } from "@/lib/servicos/rq";
 import { verificarRq } from "@/lib/servicos/verificacao";
 import { corrigirAvaliacao, corrigirRq, lancamentosAlteraveis, liberarParaCorrecao } from "@/lib/servicos/correcao";
 import { registrarAvaliacao } from "@/lib/servicos/avaliacao-fornecedor";
@@ -122,7 +122,7 @@ describe("Correção dos registros (todas as RQs)", () => {
     expect(c.correcoes).toBe(2);
   });
 
-  it("RQ 04 fica guardado 2 anos e depois é excluído automaticamente", async () => {
+  it("RQ fica guardado 2 anos e depois é excluído automaticamente", async () => {
     const { execucao } = await registrar();
     const daqui = new Date(execucao.dataHoraExecucao);
     daqui.setFullYear(daqui.getFullYear() + 2);
@@ -131,5 +131,12 @@ describe("Correção dos registros (todas as RQs)", () => {
     expect(excluidos.map((e) => e.id)).toContain(execucao.id);
     expect((await prisma.rqExecucao.findUniqueOrThrow({ where: { id: execucao.id } })).excluidoEm).not.toBeNull();
     expect(await prisma.controleExclusao.findFirst({ where: { registroId: execucao.id, nome: "Sistema (prazo de guarda)" } })).not.toBeNull();
+  });
+
+  it("a guarda de 2 anos vale para todos os RQs, menos o RQ 01 (e o RQ 02, que tem regra própria)", () => {
+    expect(["RQ 03", "RQ 04", "RQ 2.1", "RQ 6.3", "RQ 9.1"].every(rqTemGuardaDoisAnos)).toBe(true);
+    expect(rqTemGuardaDoisAnos("RQ 01")).toBe(false);
+    expect(rqTemGuardaDoisAnos("RQ 02")).toBe(false);
+    expect(rqTemGuardaDoisAnos("RQ 1.2")).toBe(false);
   });
 });

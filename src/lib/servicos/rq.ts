@@ -14,7 +14,7 @@ import type { Ctx } from "../auth";
  */
 
 export { CODIGO_RQ_RECEBIMENTO } from "../rq/codigos";
-import { CODIGO_RQ_RECEBIMENTO, codigoAtual, codigosEquivalentes } from "../rq/codigos";
+import { CODIGO_RQ_FORNECEDORES, CODIGO_RQ_RECEBIMENTO, codigoAtual, codigosEquivalentes } from "../rq/codigos";
 export const MAX_FOTOS = 5;
 const MAX_BYTES_FOTO = 8 * 1024 * 1024;
 const TIPOS_FOTO: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
@@ -270,8 +270,13 @@ export async function tarefas(tenantId: string, agora = new Date()) {
 
 // ───────────────────────── Prazo de guarda ─────────────────────────
 
-/** RQs guardados por 2 anos e depois excluídos automaticamente (a marca de exclusão e o motivo ficam no banco). */
-export const RQS_GUARDA_DOIS_ANOS = ["RQ 04"];
+/**
+ * Todos os RQs ficam guardados por 2 anos e depois são excluídos automaticamente (a marca de exclusão e o motivo
+ * ficam no banco). Ficam de fora o RQ 01 (cadastro de fornecedores, excluído só quando for necessário) e o RQ 02,
+ * que tem regra própria (a entrada só sai depois de 2 anos e sem saldo no estoque).
+ */
+export const RQS_FORA_DA_GUARDA = [CODIGO_RQ_FORNECEDORES, CODIGO_RQ_RECEBIMENTO];
+export const rqTemGuardaDoisAnos = (codigoRq: string) => !RQS_FORA_DA_GUARDA.includes(codigoAtual(codigoRq));
 export const ANOS_GUARDA_RQ = 2;
 
 export function rqArquivadoAte(d: Date) {
@@ -287,7 +292,7 @@ export async function excluirRqsVencidos(agora = new Date(), somenteEmpresa?: st
     where: {
       ...(somenteEmpresa ? { tenantId: somenteEmpresa } : {}),
       excluidoEm: null,
-      codigoRq: { in: RQS_GUARDA_DOIS_ANOS.flatMap((c) => codigosEquivalentes(c)) },
+      codigoRq: { notIn: RQS_FORA_DA_GUARDA.flatMap((c) => codigosEquivalentes(c)) },
       dataHoraExecucao: { lt: limite },
       loteMp: null,
     },
